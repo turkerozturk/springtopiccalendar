@@ -429,7 +429,7 @@ background-image: url("data:image/svg+xml,%3Csvg width='60' height='60' viewBox=
 
         // Copy butonunu bağla
         document.getElementById('copyNoteBtn').onclick = function() {
-          var text = modalEl.querySelector('.modal-body').innerText;
+          var text = (modalEl.querySelector('.entry-note-markdown') || modalEl.querySelector('.modal-body')).innerText;
           navigator.clipboard.writeText(text)
             .then(() => {/* dilerseniz kullanıcıya bildirim gösterin */});
         };

@@ -12,6 +12,7 @@ import com.turkerozturk.dtt.repository.CategoryRepository;
 import com.turkerozturk.dtt.repository.EntryRepository;
 import com.turkerozturk.dtt.repository.TopicRepository;
 import com.turkerozturk.dtt.service.TopicService;
+import com.turkerozturk.dtt.service.EntryEventService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -42,6 +43,7 @@ public class CommandCaptureService {
     private final CategoryRepository categories;
     private final CategoryGroupRepository groups;
     private final TopicService topicService;
+    private final EntryEventService events;
 
     @Transactional(readOnly = true)
     public Preview preview(String raw) {
@@ -91,7 +93,7 @@ public class CommandCaptureService {
         }
 
         Map<EntryKey, Entry> saved = new LinkedHashMap<>();
-        // Allocate the entries before writing notes, so cross-references also work for new topics and dates.
+        // Allocate entries before recording event membership for newly created topics.
         plan.existing().forEach((key, id) -> {
             Entry entry = id == null ? new Entry() : entries.findById(id).orElseThrow();
             if (id == null) {
@@ -108,13 +110,10 @@ public class CommandCaptureService {
             line.targets().forEach((topic, content) -> {
                 Entry entry = saved.get(new EntryKey(topic, line.date()));
                 entry.setStatus(line.status());
-                var related = line.targets().keySet().stream().filter(other -> !other.equals(topic))
-                        .map(other -> reference(other.name(), saved.get(new EntryKey(other, line.date())))).toList();
-                if (!related.isEmpty()) {
-                    content = join(content, "Related: " + String.join(" · ", related));
-                }
                 append(entry, content);
             });
+            events.recordCommand(line.date(), line.targets().keySet().stream()
+                    .map(topic -> saved.get(new EntryKey(topic, line.date())).getId()).toList());
         }
 
         Entry archive = saved.get(plan.archive());
@@ -232,12 +231,6 @@ public class CommandCaptureService {
     private static String join(String first, String second) {
         if (first == null || first.isEmpty()) return second;
         return second.isEmpty() ? first : first + "\n" + second;
-    }
-
-    private static String reference(String name, Entry entry) {
-        String label = name.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
-                .replace("\\", "\\\\").replace("[", "\\[").replace("]", "\\]");
-        return "[" + label + "](/topics/" + entry.getTopic().getId() + ") ([entry](/entries/edit/" + entry.getId() + "))";
     }
 
     private static SavedEntry result(EntryKey key, Entry entry) {

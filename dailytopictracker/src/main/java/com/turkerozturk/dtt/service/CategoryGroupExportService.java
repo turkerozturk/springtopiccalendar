@@ -5,8 +5,8 @@ import com.turkerozturk.dtt.repository.CategoryGroupRepository;
 import lombok.RequiredArgsConstructor;
 import org.flywaydb.core.Flyway;
 import org.springframework.stereotype.Service;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 
-import javax.sql.DataSource;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -17,13 +17,16 @@ import java.sql.PreparedStatement;
 import java.sql.SQLException;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 @Service
 @RequiredArgsConstructor
 public class CategoryGroupExportService {
 
-    private final DataSource mainDataSource;
+    private final NamedParameterJdbcTemplate jdbc;
   //  private final Flyway flyway;
     private final CategoryGroupRepository categoryGroupRepository;
     private final TopicTagService topicTags;
@@ -46,7 +49,10 @@ public class CategoryGroupExportService {
         try (Connection conn = DriverManager.getConnection("jdbc:sqlite:" + exportPath.toAbsolutePath())) {
             conn.setAutoCommit(false);
             try {
-                insertData(conn, groups, includeEntries);
+                Set<Long> copiedEntries = insertData(conn, groups, includeEntries);
+                if (!copiedEntries.isEmpty()) {
+                    copyEntryEvents(conn, groups.stream().map(CategoryGroup::getId).toList(), copiedEntries);
+                }
                 conn.commit();
             } catch (Exception e) {
                 conn.rollback();
@@ -96,7 +102,8 @@ public class CategoryGroupExportService {
         }
     }
 
-    private void insertData(Connection conn, List<CategoryGroup> groups, boolean includeEntries) throws SQLException {
+    private Set<Long> insertData(Connection conn, List<CategoryGroup> groups, boolean includeEntries) throws SQLException {
+        Set<Long> copiedEntries = new HashSet<>();
         for (CategoryGroup cg : groups) {
             insertCategoryGroup(conn, cg);
             for (Category cat : cg.getCategories()) {
@@ -107,6 +114,7 @@ public class CategoryGroupExportService {
                     if(includeEntries) {
                         for (Entry entry : topic.getActivities()) {
                             insertEntry(conn, entry, topic.getId());
+                            copiedEntries.add(entry.getId());
                             if (entry.getNote() != null) {
                                 insertNote(conn, entry.getNote(), entry.getId());
                             }
@@ -114,6 +122,40 @@ public class CategoryGroupExportService {
                     }
                 }
             }
+        }
+        return copiedEntries;
+    }
+
+    private void copyEntryEvents(Connection output, List<Long> groupIds, Set<Long> copiedEntries) throws SQLException {
+        try (var insertEvent = output.prepareStatement("INSERT INTO entry_events (id, event_date, source) VALUES (?, ?, ?)");
+             var insertMember = output.prepareStatement("INSERT INTO entry_event_members (event_id, entry_id) VALUES (?, ?)")) {
+            jdbc.query("""
+                    SELECT ev.id, ev.event_date, ev.source, m.entry_id
+                    FROM entry_events ev JOIN entry_event_members m ON m.event_id = ev.id
+                    JOIN entries e ON e.id = m.entry_id
+                    JOIN topics t ON t.id = e.topic_id
+                    JOIN categories c ON c.id = t.category_id
+                    WHERE c.category_group_number IN (:groups)
+                    ORDER BY ev.id, m.entry_id
+                    """, Map.of("groups", groupIds), rows -> {
+                Long current = null;
+                while (rows.next()) {
+                    long entryId = rows.getLong("entry_id");
+                    if (!copiedEntries.contains(entryId)) continue;
+                    long id = rows.getLong("id");
+                    if (current == null || current != id) {
+                        insertEvent.setLong(1, id);
+                        insertEvent.setString(2, rows.getString("event_date"));
+                        insertEvent.setString(3, rows.getString("source"));
+                        insertEvent.executeUpdate();
+                        current = id;
+                    }
+                    insertMember.setLong(1, id);
+                    insertMember.setLong(2, entryId);
+                    insertMember.executeUpdate();
+                }
+                return null;
+            });
         }
     }
 

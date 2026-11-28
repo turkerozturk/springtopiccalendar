@@ -1,0 +1,23 @@
+<th:block xmlns:th="http://www.thymeleaf.org" th:fragment="noteDetails">
+    <div class="entry-note-markdown" th:utext="${noteHtml}"></div>
+    <div th:replace="~{entries/entry-related :: related(${relatedEvents}, ${entryTopicId})}"></div>
+</th:block>
+
+<section xmlns:th="http://www.thymeleaf.org" th:fragment="related(events, topicId)"
+         th:if="${!events.isEmpty()}" aria-label="Related entries" class="border-top pt-2 mt-3 entry-related" style="white-space: normal;">
+    <h2 class="h6">Related</h2>
+    <a th:href="@{/entry-network(topicId=${topicId})}" class="small">View in Entry Network</a>
+    <ul class="list-unstyled mb-0 mt-2">
+        <li th:each="event : ${events}" class="mb-2">
+            <time th:datetime="${event.date}" th:text="${event.date}"></time>
+            <span class="small text-body-secondary"> · Event <span th:text="${event.id}"></span></span>
+            <ul class="small">
+                <li th:each="member : ${event.members}">
+                    <a th:href="@{/topics/{id}(id=${member.topicId})}" th:text="${member.name}">Topic</a>
+                    <a th:href="@{/entries/edit/{id}(id=${member.entryId},returnPage='entries',topicId=${member.topicId})}"
+                       th:aria-label="|Open entry for ${member.name}|">Entry</a>
+                </li>
+            </ul>
+        </li>
+    </ul>
+</section>

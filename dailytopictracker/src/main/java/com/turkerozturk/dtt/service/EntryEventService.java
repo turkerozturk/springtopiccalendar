@@ -1,0 +1,137 @@
+package com.turkerozturk.dtt.service;
+
+import lombok.RequiredArgsConstructor;
+import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.HashSet;
+
+@Service
+@RequiredArgsConstructor
+public class EntryEventService {
+    private static final int EDGE_LIMIT = 80;
+    private static final int EVENT_LIMIT = 100;
+    private final NamedParameterJdbcTemplate jdbc;
+
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void recordCommand(LocalDate date, List<Long> entryIds) {
+        long eventId = jdbc.queryForObject("""
+                INSERT INTO entry_events (event_date, source) VALUES (:date, 'quick_commands') RETURNING id
+                """, Map.of("date", date.toString()), Long.class);
+        jdbc.batchUpdate("INSERT INTO entry_event_members (event_id, entry_id) VALUES (:eventId, :entryId)",
+                entryIds.stream().map(id -> new MapSqlParameterSource("eventId", eventId).addValue("entryId", id))
+                        .toArray(MapSqlParameterSource[]::new));
+    }
+
+    public Set<Long> withRelatedEntries(List<Long> entryIds) {
+        if (entryIds.isEmpty()) return Set.of();
+        return new HashSet<>(jdbc.queryForList("""
+                SELECT DISTINCT own.entry_id FROM entry_event_members own
+                WHERE own.entry_id IN (:entryIds)
+                  AND EXISTS (SELECT 1 FROM entry_event_members other
+                      WHERE other.event_id = own.event_id AND other.entry_id <> own.entry_id)
+                """, Map.of("entryIds", entryIds), Long.class));
+    }
+
+    public List<Event> relatedToEntry(long entryId) {
+        return loadEvents("""
+                SELECT own.event_id AS id FROM entry_event_members own WHERE own.entry_id = :entryId
+                  AND EXISTS (SELECT 1 FROM entry_event_members other
+                      WHERE other.event_id = own.event_id AND other.entry_id <> :entryId)
+                """, new MapSqlParameterSource("entryId", entryId), entryId);
+    }
+
+    public Network network(Long focus, LocalDate from, LocalDate to) {
+        var parameters = dateParameters(from, to).addValue("focus", focus).addValue("limit", EDGE_LIMIT + 1);
+        List<Edge> edges = jdbc.query("""
+                SELECT ta.id AS first_id, ta.name AS first_name, tb.id AS second_id, tb.name AS second_name,
+                       COUNT(DISTINCT ev.id) AS weight
+                FROM entry_events ev
+                JOIN entry_event_members a ON a.event_id = ev.id
+                JOIN entries ea ON ea.id = a.entry_id
+                JOIN topics ta ON ta.id = ea.topic_id
+                JOIN entry_event_members b ON b.event_id = ev.id
+                JOIN entries eb ON eb.id = b.entry_id AND ea.topic_id < eb.topic_id
+                JOIN topics tb ON tb.id = eb.topic_id
+                WHERE (:fromDate IS NULL OR ev.event_date >= :fromDate)
+                  AND (:toDate IS NULL OR ev.event_date <= :toDate)
+                  AND (:focus IS NULL OR ta.id = :focus OR tb.id = :focus)
+                GROUP BY ta.id, ta.name, tb.id, tb.name
+                ORDER BY weight DESC, ta.id, tb.id
+                LIMIT :limit
+                """, parameters, (rs, row) -> new Edge(rs.getLong("first_id"), title(rs, "first_name"),
+                rs.getLong("second_id"), title(rs, "second_name"), rs.getLong("weight")));
+        return new Network(edges.stream().limit(EDGE_LIMIT).toList(), edges.size() > EDGE_LIMIT);
+    }
+
+    public EventHistory sharedEvents(long first, long second, LocalDate from, LocalDate to) {
+        var parameters = dateParameters(from, to).addValue("first", first).addValue("second", second)
+                .addValue("limit", EVENT_LIMIT + 1);
+        List<Event> events = loadEvents("""
+                SELECT ev.id FROM entry_events ev
+                WHERE (:fromDate IS NULL OR ev.event_date >= :fromDate)
+                  AND (:toDate IS NULL OR ev.event_date <= :toDate)
+                  AND EXISTS (SELECT 1 FROM entry_event_members a JOIN entries e ON e.id = a.entry_id
+                      WHERE a.event_id = ev.id AND e.topic_id = :first)
+                  AND EXISTS (SELECT 1 FROM entry_event_members b JOIN entries e ON e.id = b.entry_id
+                      WHERE b.event_id = ev.id AND e.topic_id = :second)
+                ORDER BY ev.event_date DESC, ev.id DESC
+                LIMIT :limit
+                """, parameters, null);
+        return new EventHistory(events.stream().limit(EVENT_LIMIT).toList(), events.size() > EVENT_LIMIT);
+    }
+
+    private List<Event> loadEvents(String ids, MapSqlParameterSource parameters, Long omitEntry) {
+        parameters.addValue("omitEntry", omitEntry);
+        return jdbc.query("""
+                WITH selected AS (%s)
+                SELECT ev.id, ev.event_date, ev.source, e.id AS entry_id, t.id AS topic_id, t.name AS topic_name
+                FROM selected s
+                JOIN entry_events ev ON ev.id = s.id
+                JOIN entry_event_members m ON m.event_id = ev.id
+                JOIN entries e ON e.id = m.entry_id
+                JOIN topics t ON t.id = e.topic_id
+                WHERE (:omitEntry IS NULL OR e.id <> :omitEntry)
+                ORDER BY ev.event_date DESC, ev.id DESC, t.name, t.id, e.id
+                """.formatted(ids), parameters, rs -> {
+            Map<Long, Event> result = new LinkedHashMap<>();
+            while (rs.next()) {
+                long eventId = rs.getLong("id");
+                Event event = result.get(eventId);
+                if (event == null) {
+                    event = new Event(eventId, LocalDate.parse(rs.getString("event_date")), rs.getString("source"), new ArrayList<>());
+                    result.put(eventId, event);
+                }
+                event.members().add(new Member(rs.getLong("entry_id"), rs.getLong("topic_id"), title(rs, "topic_name")));
+            }
+            return List.copyOf(result.values());
+        });
+    }
+
+    private static MapSqlParameterSource dateParameters(LocalDate from, LocalDate to) {
+        return new MapSqlParameterSource("fromDate", from == null ? null : from.toString())
+                .addValue("toDate", to == null ? null : to.toString());
+    }
+
+    private static String title(ResultSet rs, String column) throws SQLException {
+        String name = rs.getString(column);
+        return name == null || name.isBlank() ? "Untitled topic" : name;
+    }
+
+    public record Member(long entryId, long topicId, String name) {}
+    public record Event(long id, LocalDate date, String source, List<Member> members) {}
+    public record Edge(long firstId, String firstName, long secondId, String secondName, long events) {}
+    public record Network(List<Edge> edges, boolean truncated) {}
+    public record EventHistory(List<Event> events, boolean truncated) {}
+}

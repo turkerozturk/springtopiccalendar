@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Entry Network</title>
+    <link rel="stylesheet" th:href="@{/webjars/bootstrap/css/bootstrap.min.css}">
+    <script defer th:src="@{/js/entry-network.js}"></script>
+    <style>
+        #entry-network-map { width: 100%; height: clamp(20rem, 53vh, 37rem); touch-action: manipulation; cursor: pointer; }
+        #entry-network-pairs { max-height: 23rem; overflow: auto; }
+        #entry-network-events { max-height: 26rem; overflow: auto; }
+    </style>
+</head>
+<body class="bg-body-tertiary">
+<main id="entry-network" class="container-fluid px-3 px-xl-4 py-3"
+      th:attr="data-network-url=@{/entry-network},data-data-url=@{/entry-network/data},data-events-url=@{/entry-network/events},
+               data-topic-url=@{/topics/},data-entry-url=@{/entries/edit/}">
+    <header class="d-flex flex-wrap align-items-center gap-2 mb-3">
+        <a th:href="@{/}" class="btn btn-sm btn-outline-secondary">Home</a>
+        <h1 class="h4 mb-0">Entry Network</h1>
+    </header>
+    <form id="entry-network-filter" method="get" th:action="@{/entry-network}"
+          class="d-flex flex-wrap align-items-end gap-2 mb-3">
+        <th:block th:if="${focusTopic != null}">
+            <input type="hidden" name="topicId" th:value="${focusTopic.id}">
+            <span class="align-self-center me-1 text-break" th:text="${focusTopic.name}">Topic</span>
+            <a class="btn btn-sm btn-outline-secondary" th:href="@{/entry-network(from=${from},to=${to})}">All topics</a>
+        </th:block>
+        <div>
+            <label for="network-from" class="form-label small mb-1">From</label>
+            <input type="date" id="network-from" name="from" class="form-control form-control-sm" th:value="${from}">
+        </div>
+        <div>
+            <label for="network-to" class="form-label small mb-1">To</label>
+            <input type="date" id="network-to" name="to" class="form-control form-control-sm" th:value="${to}">
+        </div>
+        <button class="btn btn-sm btn-primary" type="submit">Apply</button>
+    </form>
+    <div class="row g-3">
+        <section class="col-xl-8" aria-label="Network map">
+            <div class="bg-body border rounded p-2">
+                <canvas id="entry-network-map" role="img" aria-label="Topic network. The pairs list provides the same connections."></canvas>
+                <p class="small mb-1 px-2">Lines connect topics recorded in the same event. Select a topic to focus or a line to see its events.</p>
+                <p id="entry-network-status" class="small mb-1 px-2" role="status">Loading network…</p>
+            </div>
+        </section>
+        <aside class="col-xl-4" aria-label="Connections and events">
+            <div class="bg-body border rounded p-3 mb-3">
+                <h2 class="h6">Connections</h2>
+                <div id="entry-network-pairs" class="list-group list-group-flush"></div>
+            </div>
+            <section class="bg-body border rounded p-3">
+                <h2 id="entry-network-selection" class="h6">Shared events</h2>
+                <div id="entry-network-events" aria-live="polite">Select a connection.</div>
+            </section>
+        </aside>
+    </div>
+</main>
+</body>
+</html>

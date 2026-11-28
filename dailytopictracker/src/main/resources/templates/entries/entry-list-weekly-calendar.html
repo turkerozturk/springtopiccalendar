@@ -262,7 +262,7 @@
                                     th:attr="data-tooltip=${entry.key} + '&lt;br&gt;entry id: ' + ${entry.value.id},
                                              onmouseenter='showCustomTooltip(this)',
                                              onmouseleave='hideCustomTooltip()',
-                                             hx-get=@{/entries/{id}/note-full(id=${entry.value.id})}"
+                                             hx-get=@{/entries/{id}/note-full(id=${entry.value.id},details=true)}"
                                     th:class="'weekly-table-entry-cell status-' + ${entry.value.status}"
                                     th:data-ymd="${entry.key}"
                                     style="padding:0;"
@@ -996,7 +996,7 @@
 
             // Copy butonunu bağla
             document.getElementById('copyNoteBtn2').onclick = function() {
-              var text = modalEl.querySelector('.modal-body').innerText;
+              var text = (modalEl.querySelector('.entry-note-markdown') || modalEl.querySelector('.modal-body')).innerText;
               navigator.clipboard.writeText(text)
                 .then(() => {/* dilerseniz kullanıcıya bildirim gösterin */});
             };

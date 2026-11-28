@@ -269,7 +269,7 @@
     });
     preview.addEventListener("click", () => {
         if (!active?.entryId) return;
-        const noteUrl = dialog.dataset.entryUrl + "/" + active.entryId + "/note-full";
+        const noteUrl = dialog.dataset.entryUrl + "/" + active.entryId + "/note-full?details=true";
         dialog.addEventListener("hidden.bs.modal", () => {
             htmx.ajax("GET", noteUrl, { target: "#noteModal .modal-body", swap: "innerHTML" });
         }, { once: true });
@@ -282,6 +282,6 @@
         if (event.detail.target === noteBody) bootstrap.Modal.getOrCreateInstance(noteModal).show();
     });
     document.getElementById("copyNoteBtn").addEventListener("click", () => {
-        navigator.clipboard.writeText(noteBody.innerText);
+        navigator.clipboard.writeText((noteBody.querySelector(".entry-note-markdown") ?? noteBody).innerText);
     });
 })();

@@ -40,7 +40,7 @@ noteModal.addEventListener('hide.bs.modal', () => noteRequest?.abort());
 
 copyButton.addEventListener('click', async () => {
     try {
-        await navigator.clipboard.writeText(noteContent.innerText);
+        await navigator.clipboard.writeText((noteContent.querySelector(".entry-note-markdown") ?? noteContent).innerText);
         copyStatus.textContent = 'Note copied.';
     } catch (error) {
         copyStatus.textContent = 'Could not copy the note.';

@@ -211,6 +211,10 @@
         </fieldset>
     </form>
 
+    <div th:if="${relatedEvents != null and !relatedEvents.isEmpty()}" class="mt-3">
+        <div th:replace="~{entries/entry-related :: related(${relatedEvents}, ${entry.topic.id})}"></div>
+    </div>
+
 
     <a th:if="${entryReturnPath != null}" th:href="@{${entryReturnPath}}" class="btn btn-outline-secondary">
         Cancel

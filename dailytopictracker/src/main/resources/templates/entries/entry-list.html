@@ -106,11 +106,13 @@
                        th:href="@{/entries/edit/{id}(id=${entry.id},categoryId=${entry.topic.category.id},
                                                       returnPage='entryList',listTopicId=${topicId},
                                                       listPage=${entriesPage.number},listSize=${entriesPage.size})}">Edit</a>
-                    <a th:if="${hasNote}" class="btn btn-sm btn-outline-secondary entry-note-link"
-                       th:href="@{/entries/{id}/note-full(id=${entry.id})}"
+                    <a th:if="${hasNote or (relatedEntryIds != null and relatedEntryIds.contains(entry.id))}"
+                       class="btn btn-sm btn-outline-secondary entry-note-link"
+                       th:href="@{/entries/{id}/note-full(id=${entry.id},details=true)}"
                        th:attr="data-bs-toggle='modal',data-bs-target='#entry-note-modal',
                                 data-topic-name=${entry.topic.name},data-entry-date=${entry.date},
-                                data-tracker-url=@{/entry-filter/form(categoryId=${entry.topic.category.id})}">Read note</a>
+                                data-tracker-url=@{/entry-filter/form(categoryId=${entry.topic.category.id})}"
+                       th:text="${hasNote ? 'Read note' : 'Related'}">Read note</a>
                 </div>
             </li>
         </ul>

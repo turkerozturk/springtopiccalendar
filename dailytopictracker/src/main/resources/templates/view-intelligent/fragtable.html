@@ -291,7 +291,7 @@ https://github.com/turkerozturk/springtopiccalendar
                     <!--/* bu htmx in javascripti report-all-statuses.html sayfasinda. bu kodlar entries-list.html'de de var. */-->
                     <span   style="cursor: pointer;"
                             class="note-snippet"
-                            th:attr="hx-get=@{/entries/{id}/note-full(id=${item.entry.id})}"
+                            th:attr="hx-get=@{/entries/{id}/note-full(id=${item.entry.id},details=true)}"
                             hx-trigger="click"
                             hx-target="#noteModal .modal-body"
                             hx-swap="innerHTML">

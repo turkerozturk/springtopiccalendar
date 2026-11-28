@@ -35,6 +35,7 @@
                th:href="@{/entries/new(topicId=${topic.id},returnPage='topicDetail',listCategoryId=${listCategoryId},listReturn=${listReturn},
                                       fromDate=${fromDate},toDate=${toDate},historyPage=${historyPage})}">Add entry</a>
             <a class="btn btn-outline-secondary" th:href="@{/entries(topicId=${topic.id})}">All entries</a>
+            <a class="btn btn-outline-secondary" th:href="@{/entry-network(topicId=${topic.id})}">Entry network</a>
         </div>
     </header>
 

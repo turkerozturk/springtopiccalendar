@@ -54,6 +54,7 @@ import com.turkerozturk.dtt.helper.DateUtils;
 import com.turkerozturk.dtt.repository.CategoryRepository;
 import com.turkerozturk.dtt.repository.EntryRepository;
 import com.turkerozturk.dtt.service.EntryService;
+import com.turkerozturk.dtt.service.EntryEventService;
 import com.turkerozturk.dtt.service.FilterService;
 import com.turkerozturk.dtt.service.TopicService;
 
@@ -89,13 +90,14 @@ public class EntryController {
 
 
     private final MarkdownService markdownService;
+    private final EntryEventService entryEvents;
 
     @Value("${week.start.day:MONDAY}")
     private String startDayOfWeek;
 
 
     public EntryController(AppTimeZoneProvider timeZoneProvider, EntryRepository entryRepository, FilterService entryService, EntryService entryService1, TopicService topicService, CategoryRepository categoryRepository, CategoryGroupRepository categoryGroupRepository, CategoryService categoryService, MarkdownService markdownService,
-                           CategoryProfileService profileService) {
+                           CategoryProfileService profileService, EntryEventService entryEvents) {
         this.timeZoneProvider = timeZoneProvider;
         this.entryRepository = entryRepository;
         this.filterService = entryService;
@@ -106,6 +108,7 @@ public class EntryController {
         this.categoryService = categoryService;
         this.profileService = profileService;
         this.markdownService = markdownService;
+        this.entryEvents = entryEvents;
     }
 
     @GetMapping
@@ -156,6 +159,8 @@ public class EntryController {
             entriesPage = loadEntriesPage(topicId, profileId, PageRequest.of(lastPage, size));
         }
         model.addAttribute("entriesPage", entriesPage);
+        model.addAttribute("relatedEntryIds", entryEvents.withRelatedEntries(entriesPage.getContent().stream()
+                .map(Entry::getId).toList()));
         model.addAttribute("topicId", topicId);
         model.addAttribute("topic", topic);
         if (topic != null) {
@@ -1572,6 +1577,7 @@ public class EntryController {
                 ? topicService.findByCategoryIdOrderByPinnedDescNameAsc(categoryId)
                 : topicService.getAllTopics();
         model.addAttribute("entry", entry);
+        model.addAttribute("relatedEvents", entryEvents.relatedToEntry(entry.getId()));
         model.addAttribute("topics", topics);
         model.addAttribute("returnPage", returnPage);
 
@@ -1632,6 +1638,7 @@ public class EntryController {
                 ? topicService.findByCategoryIdOrderByPinnedDescNameAsc(categoryId)
                 : topicService.getAllTopics();
         model.addAttribute("entry", entry);
+        model.addAttribute("relatedEvents", entryEvents.relatedToEntry(entry.getId()));
         model.addAttribute("topics", topics);
         model.addAttribute("returnPage", returnPage);
         model.addAttribute("categoryId", categoryId);
@@ -1687,6 +1694,16 @@ public class EntryController {
         return entryRepository.findById(id)
                 .map(e -> e.getNote() != null ? convertToMarkdownHtml(e.getNote().getContent()) : "")
                 .orElse("");
+    }
+
+    @GetMapping(value = "/{id}/note-full", params = "details=true")
+    public String entryNoteDetails(@PathVariable long id, Model model) {
+        Entry entry = entryRepository.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        model.addAttribute("noteHtml", entry.getNote() == null ? "" : markdownService.render(entry.getNote().getContent()));
+        model.addAttribute("relatedEvents", entryEvents.relatedToEntry(id));
+        model.addAttribute("entryTopicId", entry.getTopic().getId());
+        return "entries/entry-related :: noteDetails";
     }
 
     public String convertToMarkdownHtml(String text) {
