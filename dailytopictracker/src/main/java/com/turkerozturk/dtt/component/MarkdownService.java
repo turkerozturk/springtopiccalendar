@@ -4,6 +4,9 @@ import com.vladsch.flexmark.html.HtmlRenderer;
 import com.vladsch.flexmark.parser.Parser;
 import com.vladsch.flexmark.util.ast.Node;
 import org.jsoup.nodes.Document;
+import org.jsoup.nodes.Attribute;
+import org.jsoup.nodes.Element;
+import java.util.regex.Pattern;
 import org.springframework.stereotype.Component;
 
 import org.jsoup.Jsoup;
@@ -11,6 +14,18 @@ import org.jsoup.safety.Safelist;
 
 @Component
 public class MarkdownService {
+    private static final Pattern INTERNAL_ENTRY_LINK = Pattern.compile("/(?:topics|entries/edit)/[0-9]+");
+    private static final Safelist SAFE_MARKDOWN = new Safelist(Safelist.basicWithImages()) {
+        @Override
+        public boolean isSafeAttribute(String tag, Element element, Attribute attribute) {
+            if ("a".equals(tag) && "href".equals(attribute.getKey())
+                    && INTERNAL_ENTRY_LINK.matcher(attribute.getValue()).matches()) {
+                return true;
+            }
+            return super.isSafeAttribute(tag, element, attribute);
+        }
+    }.addAttributes("a", "target", "rel");
+
     private final Parser parser;
     private final HtmlRenderer renderer;
 
@@ -33,8 +48,7 @@ public class MarkdownService {
         jsoupDoc.select("a[href]").forEach(a -> a.attr("target", "_blank"));
 
         // HTML'i temizle (XSS korumasi)
-        String safeHtml = Jsoup.clean(jsoupDoc.body().html(),
-                Safelist.basicWithImages().addAttributes("a", "target", "rel")); // güvenlik için rel de eklenebilir
+        String safeHtml = Jsoup.clean(jsoupDoc.body().html(), SAFE_MARKDOWN); // güvenlik için rel de eklenebilir
 
 
         return safeHtml;

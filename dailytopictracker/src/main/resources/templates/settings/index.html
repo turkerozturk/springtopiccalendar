@@ -52,6 +52,15 @@
             <button type="submit" class="btn btn-sm btn-outline-primary">Save</button>
         </form>
 
+        <form class="d-flex flex-wrap align-items-end gap-2 my-3" th:action="@{/settings/raw-commands-topic}" method="post">
+            <div>
+                <label class="form-label mb-1" for="raw-commands-topic">Raw commands archive topic</label>
+                <input class="form-control form-control-sm" id="raw-commands-topic" name="topicName"
+                       maxlength="255" required th:value="${rawCommandsTopic}">
+            </div>
+            <button type="submit" class="btn btn-sm btn-outline-primary">Save</button>
+        </form>
+
         <div class="row g-2">
             <div class="col-sm-8">
                 <label for="setting-search" class="form-label mb-1">Filter by key or value</label>

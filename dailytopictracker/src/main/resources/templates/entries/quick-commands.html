@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="_csrf" th:content="${_csrf.token}">
+    <meta name="_csrf_header" th:content="${_csrf.headerName}">
+    <title>Quick Commands</title>
+    <link rel="stylesheet" th:href="@{/webjars/bootstrap/css/bootstrap.min.css}">
+    <script defer th:src="@{/js/quick-commands.js}"></script>
+    <style>
+        #command-preview { max-height: 65vh; overflow: auto; }
+        .command-note { white-space: pre-wrap; overflow-wrap: anywhere; }
+    </style>
+</head>
+<body class="bg-body-tertiary">
+<main id="quick-commands" class="container-fluid px-3 px-xl-4 py-3"
+      th:attr="data-preview-url=@{/quick-commands/preview},data-save-url=@{/quick-commands/save},
+               data-topic-url=@{/topics/},data-entry-url=@{/entries/edit/}">
+    <header class="d-flex flex-wrap align-items-center gap-2 mb-3">
+        <a th:href="@{/}" class="btn btn-sm btn-outline-secondary">Home</a>
+        <h1 class="h4 mb-0">Quick Commands</h1>
+        <a th:href="@{/settings}" class="ms-auto">Settings</a>
+    </header>
+    <div class="row g-3">
+        <section class="col-lg-6" aria-labelledby="command-input-label">
+            <form id="command-form" class="border rounded bg-body p-3">
+                <label class="form-label fw-semibold" id="command-input-label" for="command-input">Commands</label>
+                <textarea id="command-input" class="form-control font-monospace mb-2"
+                          rows="14" maxlength="32768" aria-describedby="command-help" spellcheck="false"
+                          placeholder="'today' Taksim den Sirkeci ye &quot;3 km Yürüyüş&quot; yaptım."></textarea>
+                <details id="command-help" class="small mb-3">
+                    <summary>Command syntax</summary>
+                    <ul class="mb-0 mt-2">
+                        <li>One command per line. Dates in single quotes use today, yesterday, tomorrow, or YYYY-MM-DD. Undated lines use today.</li>
+                        <li>Uppercase words mark topics. Use CamelCase, *word, or *{multi-word topic}.</li>
+                        <li>Double quotes hold notes or measurements. Text shared with a topic in quotes goes to that topic.</li>
+                        <li>A final period means Done. An exclamation mark means Warning. Without either, the entry is Not marked.</li>
+                    </ul>
+                </details>
+                <button type="submit" id="command-save" class="btn btn-primary" disabled>Save commands</button>
+                <span id="command-message" class="small ms-2" role="status"></span>
+            </form>
+        </section>
+        <section class="col-lg-6" aria-labelledby="command-preview-title">
+            <div class="border rounded bg-body p-3">
+                <h2 class="h6" id="command-preview-title">Preview</h2>
+                <p id="command-archive" class="small text-body-secondary mb-2"></p>
+                <div id="command-preview"><p class="text-body-secondary mb-0">Type a command to see what will be saved.</p></div>
+            </div>
+        </section>
+    </div>
+</main>
+</body>
+</html>

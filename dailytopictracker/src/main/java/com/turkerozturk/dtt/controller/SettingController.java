@@ -25,6 +25,7 @@ package com.turkerozturk.dtt.controller;
 import com.turkerozturk.dtt.dto.ActivityLevel;
 import com.turkerozturk.dtt.dto.Gender;
 import com.turkerozturk.dtt.entity.Setting;
+import com.turkerozturk.dtt.commands.CommandCaptureService;
 import com.turkerozturk.dtt.helper.EntityIcons;
 import com.turkerozturk.dtt.service.SettingService;
 import lombok.RequiredArgsConstructor;
@@ -49,6 +50,8 @@ public class SettingController {
     public String page(Model model) {
 
         model.addAttribute("settings", settingService.findAll());
+        model.addAttribute("rawCommandsTopic", settingHelper.get(CommandCaptureService.ARCHIVE_SETTING,
+                CommandCaptureService.DEFAULT_ARCHIVE));
         model.addAttribute("showTreeDate", settingHelper.getBoolean(TopicTreeController.SHOW_DATE, true));
         model.addAttribute("showTreeTags", settingHelper.getBoolean(TopicTreeController.SHOW_TAGS, true));
 
@@ -70,6 +73,16 @@ public class SettingController {
                                           @RequestParam(defaultValue = "false") boolean showTags) {
         settingService.setValue(TopicTreeController.SHOW_DATE, Boolean.toString(showLastEntryDate));
         settingService.setValue(TopicTreeController.SHOW_TAGS, Boolean.toString(showTags));
+        return "redirect:/settings";
+    }
+
+    @PostMapping("/raw-commands-topic")
+    public String setRawCommandsTopic(@RequestParam String topicName) {
+        String name = topicName.strip();
+        if (name.isBlank() || name.length() > 255 || name.lines().count() != 1) {
+            throw new org.springframework.web.server.ResponseStatusException(HttpStatus.BAD_REQUEST, "Enter one topic name");
+        }
+        settingService.setValue(CommandCaptureService.ARCHIVE_SETTING, name);
         return "redirect:/settings";
     }
 
