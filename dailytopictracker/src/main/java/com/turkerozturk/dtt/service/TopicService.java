@@ -154,18 +154,14 @@ public class TopicService {
 
 
         List<Entry> entries = entryRepository.findByTopicIdAndStatus(topic.getId(), 1);
-        if (entries.isEmpty()) {
+        var maxDate = entries.stream().map(Entry::getDateMillisYmd).filter(Objects::nonNull).max(Long::compareTo);
+        if (maxDate.isEmpty()) {
             topic.setPredictionDateMillisYmd(null);
             return;
         }
 
-        long maxDateMillis = entries.stream()
-                .mapToLong(Entry::getDateMillisYmd)
-                .max()
-                .getAsLong();
-
         LocalDate lastDate = Instant
-                .ofEpochMilli(maxDateMillis)
+                .ofEpochMilli(maxDate.get())
                 .atZone(ZoneId.systemDefault())
                 .toLocalDate();
 
@@ -192,6 +188,7 @@ public class TopicService {
         // Geçmişte kalan, bugüne en yakın tarihli entry'yi bul
         Optional<Long> closestPastMillisOpt = entries.stream()
                 .map(Entry::getDateMillisYmd)
+                .filter(Objects::nonNull)
                 .filter(millis -> {
                     LocalDate entryDate = Instant.ofEpochMilli(millis)
                             .atZone(zoneId)
@@ -212,8 +209,10 @@ public class TopicService {
         ZoneId zoneId = AppTimeZoneProvider.getZone();
 
         Optional<LocalDate> maybeEarliestDate = topic.getActivities().stream()
-                .filter(activity -> activity.getStatus() == 2)
-                .map(activity -> Instant.ofEpochMilli(activity.getDateMillisYmd())
+                .filter(activity -> Integer.valueOf(2).equals(activity.getStatus()))
+                .map(Entry::getDateMillisYmd)
+                .filter(Objects::nonNull)
+                .map(millis -> Instant.ofEpochMilli(millis)
                         .atZone(zoneId)
                         .toLocalDate())
                 .min(Comparator.naturalOrder());
@@ -241,8 +240,10 @@ public class TopicService {
 
         // status = 0 olan ve tarihi bugünden büyük olan ilk activity tarihi
         Optional<LocalDate> firstFutureNeutralDateOpt = topic.getActivities().stream()
-                .filter(activity -> activity.getStatus() == 0)
-                .map(activity -> Instant.ofEpochMilli(activity.getDateMillisYmd()).atZone(zoneId).toLocalDate())
+                .filter(activity -> Integer.valueOf(0).equals(activity.getStatus()))
+                .map(Entry::getDateMillisYmd)
+                .filter(Objects::nonNull)
+                .map(millis -> Instant.ofEpochMilli(millis).atZone(zoneId).toLocalDate())
                 .filter(entryDate -> (entryDate.isAfter(today) || entryDate.isEqual(today)))
                 .sorted()
                 .findFirst();

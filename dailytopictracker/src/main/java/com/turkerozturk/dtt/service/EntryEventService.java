@@ -150,6 +150,20 @@ public class EntryEventService {
                 """, new MapSqlParameterSource("entryId", entryId), entryId);
     }
 
+    List<Event> eventsForArchive(long entryId) {
+        return loadEvents("SELECT event_id AS id FROM entry_event_members WHERE entry_id = :entryId",
+                new MapSqlParameterSource("entryId", entryId), null);
+    }
+
+    void copyMemberships(long sourceEntryId, long targetEntryId) {
+        // Add the replacement before the source is deleted so the manual-event cleanup trigger sees both members.
+        jdbc.update("""
+                INSERT INTO entry_event_members (event_id, entry_id)
+                SELECT event_id, :target FROM entry_event_members WHERE entry_id = :source
+                ON CONFLICT (event_id, entry_id) DO NOTHING
+                """, Map.of("source", sourceEntryId, "target", targetEntryId));
+    }
+
     public Network network(Long focus, LocalDate from, LocalDate to) {
         var parameters = dateParameters(from, to).addValue("focus", focus).addValue("limit", EDGE_LIMIT + 1);
         List<Edge> edges = jdbc.query("""

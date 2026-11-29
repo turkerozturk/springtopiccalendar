@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Merge Topics</title>
+    <link rel="stylesheet" th:href="@{/webjars/bootstrap/css/bootstrap.min.css}">
+    <script defer th:src="@{/js/topic-merge.js}"></script>
+</head>
+<body>
+<main class="container py-3" style="max-width: 58rem;">
+    <a th:href="@{/topics}">← Topics</a>
+    <h1 class="h3 mt-2">Merge Topics</h1>
+    <p th:if="${mergeError != null}" class="alert alert-warning" role="status" th:text="${mergeError}"></p>
+    <form id="topic-merge-selection" th:action="@{/topics/merge}" method="get" th:data-search-url="@{/quick-commands/topics}">
+        <div class="row g-3">
+            <div th:replace="~{:: topicPicker('sourceId', 'Source topic', ${source}, ${selection.sourceId})}"></div>
+            <div th:replace="~{:: topicPicker('targetId', 'Target topic', ${target}, ${selection.targetId})}"></div>
+        </div>
+        <fieldset class="my-3">
+            <legend class="h6">Entry dates</legend>
+            <p class="small mb-2">Leave both dates empty to merge the entire topic, including description, tags and undated entries.</p>
+            <div class="d-flex flex-wrap gap-2">
+                <label>From <input type="date" class="form-control" name="from" th:value="${selection.from}"></label>
+                <label>Through <input type="date" class="form-control" name="through" th:value="${selection.through}"></label>
+            </div>
+        </fieldset>
+        <button type="submit" class="btn btn-primary">Preview merge</button>
+    </form>
+    <section th:if="${preview != null}" class="card mt-4" aria-labelledby="topic-merge-review-title">
+        <div class="card-body">
+            <h2 class="h5" id="topic-merge-review-title">Review merge</h2>
+            <p class="text-break" th:text="|${preview.source.name} (#${preview.source.id}) → ${preview.target.name} (#${preview.target.id})|"></p>
+            <ul>
+                <li th:text="|${preview.moved} entries will move with their existing IDs.|"></li>
+                <li th:text="|${preview.collisions} source entries will be archived in a surviving entry on the same date.|"></li>
+                <li th:if="${selection.full()}">The source topic will be removed. Its description, tags and settings snapshot will be kept with the target topic.</li>
+                <li th:unless="${selection.full()}" th:text="|${preview.remaining} entries will stay in the source topic.|"></li>
+            </ul>
+            <p th:if="${preview.collisions > 0}">For each shared date, the surviving entry keeps its status and original note at the top. The source entry is appended as JSON and its event memberships are transferred.</p>
+            <div th:if="${!preview.examples.isEmpty()}" class="table-responsive">
+                <table class="table table-sm align-middle">
+                    <caption th:text="|${preview.examples.size()} of ${preview.collisions} collisions|"></caption>
+                    <thead><tr><th scope="col">Date</th><th scope="col">Source entry</th><th scope="col">Surviving entry</th></tr></thead>
+                    <tbody>
+                    <tr th:each="collision : ${preview.examples}">
+                        <td th:text="${collision.date}"></td>
+                        <td th:text="|#${collision.sourceEntryId}|"></td>
+                        <td th:text="|#${collision.targetEntryId}|"></td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+            <p th:if="${!selection.full() and preview.moved + preview.collisions == 0}">There are no source entries in this date range.</p>
+            <form th:if="${selection.full() or preview.moved + preview.collisions > 0}" th:action="@{/topics/merge}" method="post" id="topic-merge-submit">
+                <input type="hidden" name="sourceId" th:value="${selection.sourceId}">
+                <input type="hidden" name="targetId" th:value="${selection.targetId}">
+                <input type="hidden" name="from" th:value="${selection.from}">
+                <input type="hidden" name="through" th:value="${selection.through}">
+                <input type="hidden" name="revision" th:value="${preview.revision}">
+                <label class="form-check my-3">
+                    <input type="checkbox" name="confirmed" value="true" class="form-check-input" required>
+                    Apply this merge
+                </label>
+                <button type="submit" class="btn btn-danger">Merge topics</button>
+            </form>
+        </div>
+    </section>
+</main>
+<th:block th:remove="all">
+    <div th:fragment="topicPicker(field, label, topic, value)" class="col-md-6" data-topic-merge-picker>
+        <fieldset class="border rounded p-2 h-100">
+            <legend class="h6 float-none w-auto px-1" th:text="${label}"></legend>
+            <label class="form-label" th:for="|${field}-search|">Search topic names</label>
+            <input class="form-control" th:id="|${field}-search|" type="search" autocomplete="off" maxlength="512" data-topic-search>
+            <div class="small text-body-secondary mt-1" role="status" data-topic-search-status></div>
+            <div class="list-group overflow-auto mb-2" style="max-height: 12rem;" data-topic-search-results></div>
+            <label class="form-label" th:for="${field}">Topic ID</label>
+            <input type="number" min="1" required class="form-control mb-1" th:id="${field}" th:name="${field}"
+                   th:value="${value}" data-topic-id>
+            <p class="small mb-0 text-break" data-topic-selected
+               th:text="${topic != null ? topic.name + ' · ' + topic.category : ''}"></p>
+        </fieldset>
+    </div>
+</th:block>
+</body>
+</html>
