@@ -72,16 +72,18 @@ public class TopicWebController {
     private final MarkdownService markdownService;
     private final TopicListService topicListService;
     private final CategoryProfileService profileService;
+    private final EntityIcons icons;
     private final TopicTagService topicTags;
 
     public TopicWebController(AppTimeZoneProvider timeZoneProvider, TopicDetailsService topicDetailsService,
                               MarkdownService markdownService, TopicListService topicListService,
-                              CategoryProfileService profileService, TopicTagService topicTags) {
+                              CategoryProfileService profileService, TopicTagService topicTags, EntityIcons icons) {
         this.timeZoneProvider = timeZoneProvider;
         this.topicDetailsService = topicDetailsService;
         this.markdownService = markdownService;
         this.topicListService = topicListService;
         this.profileService = profileService;
+        this.icons = icons;
         this.topicTags = topicTags;
     }
 
@@ -250,7 +252,7 @@ public class TopicWebController {
         topic.setCategory(category);
 
         // Kaydet
-        topic.setIconKey(EntityIcons.selection(null, iconKey));
+        topic.setIconKey(icons.selection(null, iconKey));
         Topic saved = topicService.saveTopic(topic);
         topicTags.addTags(saved.getId(), topicTags.parseTags(tagLines));
         if (categoryPath != null) {
@@ -374,7 +376,7 @@ public class TopicWebController {
                 .orElseThrow(() -> new RuntimeException("Topic not found!"));
 
         // Topic bilgilerini güncelle
-        existingTopic.setIconKey(EntityIcons.selection(existingTopic.getIconKey(), iconKey));
+        existingTopic.setIconKey(icons.selection(existingTopic.getIconKey(), iconKey));
         existingTopic.setName(topic.getName());
         existingTopic.setDescription(topic.getDescription());
 

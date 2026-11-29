@@ -1,6 +1,8 @@
 # Daily Topic Tracker
 Daily Topic Tracker, a Java Spring Boot application with SQLite database.
 
+[Icon sets, licenses and custom icons](dailytopictracker/src/main/resources/META-INF/dtt-icons.md).
+
 ## HOW TO DOWNLOAD
 
 Current version is 1.0.3.

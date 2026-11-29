@@ -9,14 +9,16 @@
     <!-- Fancytree 2.38.5 assets are bundled with the application. -->
     <link rel="stylesheet" th:href="@{/css/vendor/fancytree/2.38.5/skin-win8/ui.fancytree.min.css}">
     <link rel="stylesheet" th:href="@{/css/topic-tree.css}">
+    <link rel="stylesheet" th:href="@{/css/entity-icons.css}">
     <script defer th:src="@{/webjars/jquery/3.7.1/jquery.min.js}"></script>
     <script defer th:src="@{/js/vendor/fancytree/2.38.5/jquery.fancytree-all-deps.min.js}"></script>
     <script defer th:src="@{/js/topic-tag-filter.js}"></script>
+    <script defer th:src="@{/js/entity-icons.js}"></script>
     <script defer th:src="@{/js/topic-tree.js}"></script>
 </head>
 <body>
 <main id="topic-tree-page" class="container-fluid topic-tree-page"
-      th:attr="data-nodes-url=@{/topic-tree/nodes},data-panel-url=@{/topic-tree/topic},
+      th:attr="data-nodes-url=@{/topic-tree/nodes},data-panel-url=@{/topic-tree/topic},data-icon-image=@{/entity-icons/image},
                data-show-date=${showTreeDate},data-show-tags=${showTreeTags},data-show-icons=${showTreeIcons}">
     <header class="d-flex align-items-center gap-3 py-2">
         <a th:href="@{/}" class="btn btn-sm btn-outline-secondary">Home</a>

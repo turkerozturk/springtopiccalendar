@@ -55,10 +55,12 @@ public class CategoryWebController {
     private final CategoryListService categoryListService;
 
     private final CategoryProfileService profileService;
+    private final EntityIcons icons;
 
-    public CategoryWebController(CategoryListService categoryListService, CategoryProfileService profileService) {
+    public CategoryWebController(CategoryListService categoryListService, CategoryProfileService profileService, EntityIcons icons) {
         this.categoryListService = categoryListService;
         this.profileService = profileService;
+        this.icons = icons;
     }
 
     @GetMapping
@@ -120,7 +122,7 @@ public class CategoryWebController {
                                HttpServletRequest request,
                                Model model) {
         String listPath = PageReturnPath.categoryList(listReturn);
-        category.setIconKey(EntityIcons.selection(null, iconKey));
+        category.setIconKey(icons.selection(null, iconKey));
         categoryService.saveCategory(category);
         redirectAttrs.addFlashAttribute("success", "Category created successfully.");
         if (listPath != null) {
@@ -172,7 +174,7 @@ public class CategoryWebController {
                 .orElseThrow(() -> new RuntimeException("Category not found!"));
 
         // Sadece adını güncellesin diye basit bir şekilde yazıyoruz
-        category.setIconKey(EntityIcons.selection(category.getIconKey(), iconKey));
+        category.setIconKey(icons.selection(category.getIconKey(), iconKey));
         category.setName(dto.getName());
         category.setArchived(dto.isArchived());
        // category.setCategoryGroupNumber(dto.getCategoryGroupNumber());

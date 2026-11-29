@@ -1,5 +1,5 @@
-/* The glyph has no block height, so it cannot enlarge the existing text line. */
-i.dtt-entity-icon {
+/* Reserve inline width without changing the text row's height. */
+.dtt-entity-icon {
     position: relative;
     display: inline-block;
     width: 1em;
@@ -8,12 +8,18 @@ i.dtt-entity-icon {
     vertical-align: baseline;
 }
 
-i.dtt-entity-icon::before {
+.dtt-entity-icon > .dtt-icon-glyph {
     position: absolute;
     inset-inline-start: 0;
     bottom: -.12em;
     font-size: .82em;
     line-height: 1;
+}
+
+img.dtt-icon-glyph {
+    width: 1em;
+    height: 1em;
+    object-fit: contain;
 }
 
 .dtt-icon-choices {
@@ -25,22 +31,23 @@ i.dtt-entity-icon::before {
     padding: .2rem;
 }
 
-.dtt-icon-choices label > span {
+.dtt-icon-choices > button {
     display: grid;
     place-items: center;
     min-height: 2.5rem;
+    color: inherit;
+    background: var(--bs-body-bg);
     border: 1px solid var(--bs-border-color);
     border-radius: .3rem;
-    cursor: pointer;
 }
 
-.dtt-icon-choices input:checked + span {
+.dtt-icon-choices > button[aria-pressed="true"] {
     color: var(--bs-primary);
     background-color: var(--bs-primary-bg-subtle);
     border-color: currentColor;
 }
 
-.dtt-icon-choices input:focus-visible + span {
+.dtt-icon-choices > button:focus-visible {
     outline: 2px solid var(--bs-primary);
     outline-offset: 1px;
 }

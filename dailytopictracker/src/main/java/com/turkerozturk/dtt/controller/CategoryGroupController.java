@@ -52,14 +52,16 @@ public class CategoryGroupController {
 
     private final CategoryGroupRepository repo;
     private final CategoryProfileService profileService;
+    private final EntityIcons icons;
 
     //  satirlari dile gore dogru siralamak icin
     @Value("${app.locale:en}")
     private String appLocale;
 
-    public CategoryGroupController(CategoryGroupRepository repo, CategoryProfileService profileService) {
+    public CategoryGroupController(CategoryGroupRepository repo, CategoryProfileService profileService, EntityIcons icons) {
         this.repo = repo;
         this.profileService = profileService;
+        this.icons = icons;
     }
 
     // LIST
@@ -154,7 +156,7 @@ public class CategoryGroupController {
         // Otomatik priority ataması
         Integer maxPriority = repo.findMaxPriority().orElse(0);
         formGroup.setPriority(maxPriority + 1);
-        formGroup.setIconKey(EntityIcons.selection(null, iconKey));
+        formGroup.setIconKey(icons.selection(null, iconKey));
 
         repo.save(formGroup);
         redirectAttrs.addFlashAttribute("success", "Category group created successfully.");
@@ -207,7 +209,7 @@ public class CategoryGroupController {
         }
         CategoryGroup managed = repo.findById(id)
                 .orElseThrow(() -> new IllegalArgumentException("Invalid CategoryGroup id: " + id));
-        managed.setIconKey(EntityIcons.selection(managed.getIconKey(), iconKey));
+        managed.setIconKey(icons.selection(managed.getIconKey(), iconKey));
         managed.setName(formGroup.getName());
         managed.setBackgroundColor(formGroup.getBackgroundColor());
         managed.setImageFileName(formGroup.getImageFileName());

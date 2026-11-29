@@ -23,6 +23,5 @@ public class EntityIconModelAttributes {
     @ModelAttribute
     public void entityIconAttributes(Model model) {
         model.addAttribute("entityIconsEnabled", settings.getBoolean(EntityIcons.ENABLED_KEY, true));
-        model.addAttribute("entityIconCatalog", EntityIcons.catalog());
     }
 }

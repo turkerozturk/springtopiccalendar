@@ -24,11 +24,13 @@ public class TopicTreeService {
     private final NamedParameterJdbcTemplate jdbc;
     private final AppTimeZoneProvider timeZone;
     private final Locale locale;
+    private final EntityIcons icons;
 
-    public TopicTreeService(NamedParameterJdbcTemplate jdbc, AppTimeZoneProvider timeZone,
+    public TopicTreeService(NamedParameterJdbcTemplate jdbc, AppTimeZoneProvider timeZone, EntityIcons icons,
                             @Value("${app.locale:en}") String language) {
         this.jdbc = jdbc;
         this.timeZone = timeZone;
+        this.icons = icons;
         this.locale = Locale.forLanguageTag(language);
     }
 
@@ -110,12 +112,12 @@ public class TopicTreeService {
         return rows.wasNull() ? null : Instant.ofEpochMilli(millis).atZone(timeZone.getZoneId()).toLocalDate();
     }
 
-    private static Node folder(String key, String title, String icon, String fallback) {
+    private Node folder(String key, String title, String icon, String fallback) {
         return new Node(key, title, true, knownIcon(icon, fallback), null, null, List.of(), new ArrayList<>());
     }
 
-    private static String knownIcon(String icon, String fallback) {
-        return icon != null && EntityIcons.catalog().containsKey(icon) ? icon : fallback;
+    private String knownIcon(String icon, String fallback) {
+        return icons.find(icon) != null ? icon : fallback;
     }
 
     public record Node(String key, String title, boolean folder, String iconKey, Long topicId,

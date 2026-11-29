@@ -28,9 +28,8 @@
         const { topicId, iconKey, lastEntryDate, tags } = node.data;
 
         if (page.dataset.showIcons === "true" && iconKey) {
-            const icon = document.createElement("i");
-            icon.className = "topic-tree-icon fa-solid fa-" + iconKey;
-            icon.setAttribute("aria-hidden", "true");
+            const icon = window.dttEntityIcon(iconKey, page.dataset.iconImage);
+            icon.classList.add("topic-tree-icon");
             content.append(icon);
         }
         if (topicId && page.dataset.showDate === "true") {
