@@ -1,21 +1,27 @@
 <th:block xmlns:th="http://www.thymeleaf.org" th:fragment="noteDetails">
     <div class="entry-note-markdown" th:utext="${noteHtml}"></div>
-    <div th:replace="~{entries/entry-related :: related(${relatedEvents}, ${entryTopicId})}"></div>
+    <div th:replace="~{entries/entry-related :: related(${relatedEvents}, ${entryTopicId}, false)}"></div>
 </th:block>
 
-<section xmlns:th="http://www.thymeleaf.org" th:fragment="related(events, topicId)"
+<section xmlns:th="http://www.thymeleaf.org" th:fragment="related(events, topicId, editable)"
          th:if="${!events.isEmpty()}" aria-label="Related entries" class="border-top pt-2 mt-3 entry-related" style="white-space: normal;">
-    <h2 class="h6">Related</h2>
+    <h2 class="h6">Related entries</h2>
     <a th:href="@{/entry-network(topicId=${topicId})}" class="small">View in Entry Network</a>
     <ul class="list-unstyled mb-0 mt-2">
         <li th:each="event : ${events}" class="mb-2">
             <time th:datetime="${event.date}" th:text="${event.date}"></time>
-            <span class="small text-body-secondary"> · Event <span th:text="${event.id}"></span></span>
+            <span class="small text-body-secondary"> · <span th:text="${event.source == 'manual' ? 'Manual link' : 'Event ' + event.id}"></span></span>
+            <label th:if="${editable and event.source == 'manual'}" class="small ms-2">
+                <input type="checkbox" name="unlinkEventIds" th:value="${event.id}"
+                       th:checked="${pendingUnlinks != null and pendingUnlinks.contains(event.id)}">
+                Remove on save
+            </label>
             <ul class="small">
                 <li th:each="member : ${event.members}">
                     <a th:href="@{/topics/{id}(id=${member.topicId})}" th:text="${member.name}">Topic</a>
                     <a th:href="@{/entries/edit/{id}(id=${member.entryId},returnPage='entries',topicId=${member.topicId})}"
-                       th:aria-label="|Open entry for ${member.name}|">Entry</a>
+                       th:aria-label="|Open entry for ${member.name} on ${member.date}|"
+                       th:text="${member.date ?: 'Entry'}">Entry</a>
                 </li>
             </ul>
         </li>

@@ -10,14 +10,17 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
-import java.util.regex.MatchResult;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 @Component
 public class CommandParser {
     public static final int MAX_CHARS = 32768;
+    private static final String REFERENCE = "\\*\\{#[0-9]+\\|(?:\\\\[^\\r\\n]|[^\\\\}\\r\\n])*+}";
     private static final Pattern TOKEN = Pattern.compile(
-            "\"([^\"]*)\"|'([^']*)'|\\*\\{([^}]*)}|\\*?\\p{L}[\\p{L}\\p{M}\\p{Nd}_]*(?:['’][\\p{L}\\p{M}\\p{Nd}_]+)*|\\S");
+            "\"(?<quote>(?:" + REFERENCE + "|[^\"*]++|\\*)*+)\"|'(?<date>[^']*)'"
+                    + "|(?<reference>" + REFERENCE + ")|\\*\\{(?<literal>[^}]*)}"
+                    + "|\\*?\\p{L}[\\p{L}\\p{M}\\p{Nd}_]*(?:['’][\\p{L}\\p{M}\\p{Nd}_]+)*|\\S");
     private static final Pattern CAMEL_BOUNDARY = Pattern.compile(
             "(?<=[\\p{Ll}\\p{Nd}])(?=\\p{Lu})|(?<=\\p{Lu})(?=\\p{Lu}\\p{Ll})");
     private static final Pattern MEASUREMENT = Pattern.compile("([+-]?[0-9]+(?:[.,][0-9]+)?)\\h+([^\\s]+)");
@@ -50,18 +53,18 @@ public class CommandParser {
     private Line parseLine(int number, String input, LocalDate today) {
         int status = input.endsWith("!") ? 2 : input.endsWith(".") ? 1 : 0;
         String body = status == 0 ? input : input.substring(0, input.length() - 1);
-        var topics = new LinkedHashMap<String, List<String>>();
+        var topics = new LinkedHashMap<TopicName, List<String>>();
         var shared = new ArrayList<String>();
         LocalDate date = null;
         var tokens = TOKEN.matcher(body);
         while (tokens.find()) {
-            if (tokens.group(1) != null) {
-                parseQuote(tokens.group(1), topics, shared);
-            } else if (tokens.group(2) != null) {
+            if (tokens.group("quote") != null) {
+                parseQuote(tokens.group("quote"), topics, shared);
+            } else if (tokens.group("date") != null) {
                 if (date != null) throw invalid("Use one date per line.");
-                date = parseDate(tokens.group(2), today);
+                date = parseDate(tokens.group("date"), today);
             } else {
-                String name = topicName(tokens.toMatchResult());
+                TopicName name = topicName(tokens);
                 if (name != null) topics.computeIfAbsent(name, key -> new ArrayList<>());
             }
         }
@@ -70,20 +73,20 @@ public class CommandParser {
         topics.forEach((name, notes) -> {
             var content = new ArrayList<>(shared);
             content.addAll(notes);
-            mentions.add(new Mention(name, String.join("\n", content)));
+            mentions.add(new Mention(name.name(), String.join("\n", content), name.id()));
         });
         return new Line(number, date == null ? today : date, status, mentions);
     }
 
-    private void parseQuote(String text, LinkedHashMap<String, List<String>> topics, List<String> shared) {
+    private void parseQuote(String text, LinkedHashMap<TopicName, List<String>> topics, List<String> shared) {
         var tokens = TOKEN.matcher(text);
-        var mentioned = new ArrayList<String>();
+        var mentioned = new ArrayList<TopicName>();
         var content = new StringBuilder();
         int offset = 0;
         while (tokens.find()) {
             // Apostrophes inside notes remain literal.
-            if (tokens.group(2) != null || tokens.group().equals("'")) continue;
-            String name = topicName(tokens.toMatchResult());
+            if (tokens.group("date") != null || tokens.group().equals("'")) continue;
+            TopicName name = topicName(tokens);
             if (name == null) continue;
             content.append(text, offset, tokens.start());
             offset = tokens.end();
@@ -100,17 +103,29 @@ public class CommandParser {
         }
     }
 
-    private String topicName(MatchResult token) {
+    private TopicName topicName(Matcher token) {
+        if (token.group("reference") != null) {
+            String reference = token.group();
+            int separator = reference.indexOf('|');
+            try {
+                long id = Long.parseLong(reference.substring(3, separator));
+                if (id <= 0) throw invalid("Invalid topic reference.");
+                String label = reference.substring(separator + 1, reference.length() - 1);
+                return new TopicName(id, label.replaceAll("\\\\(.)", "$1"));
+            } catch (NumberFormatException e) {
+                throw invalid("Invalid topic reference.");
+            }
+        }
         String value = Normalizer.normalize(token.group(), Normalizer.Form.NFC);
         if (value.equals("\"") || value.equals("'")) throw invalid("Close the quoted text or date.");
         if (value.equals("*")) throw invalid("Put a topic name immediately after *.");
         boolean explicit = value.startsWith("*");
         if (!explicit && !Character.isUpperCase(value.codePointAt(0))) return null;
-        String name = token.group(3) != null ? token.group(3).strip()
+        String name = token.group("literal") != null ? token.group("literal").strip()
                 : splitCamel(value.substring(explicit ? 1 : 0).split("['’]", 2)[0]);
         name = Normalizer.normalize(name.replaceAll("\\h+", " "), Normalizer.Form.NFC);
         if (name.isBlank() || name.length() > 255) throw invalid("A topic name must have 1 to 255 characters.");
-        return name;
+        return new TopicName(null, name);
     }
 
     private LocalDate parseDate(String text, LocalDate today) {
@@ -161,6 +176,11 @@ public class CommandParser {
 
     public record Batch(List<Line> lines, List<Problem> problems) {}
     public record Line(int number, LocalDate date, int status, List<Mention> topics) {}
-    public record Mention(String name, String note) {}
+    private record TopicName(Long id, String name) {}
+    public record Mention(String name, String note, Long topicId) {
+        public Mention(String name, String note) {
+            this(name, note, null);
+        }
+    }
     public record Problem(int line, String message) {}
 }

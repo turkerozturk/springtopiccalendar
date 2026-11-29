@@ -40,6 +40,22 @@ class CommandParserTest {
     }
 
     @Test
+    void readsIdReferencesEvenWithQuotesBracesAndBackslashesInTheirLabels() {
+        var batch = parser.parse("\"200 ml *{#35|Jacobs, \"Cronat\" Gold %100 \\} Kahve\\\\, Kafein}\"!", today);
+        assertTrue(batch.problems().isEmpty());
+        assertEquals(2, batch.lines().get(0).status());
+        assertEquals(List.of(new CommandParser.Mention("Jacobs, \"Cronat\" Gold %100 } Kahve\\, Kafein", "200 ml", 35L)),
+                batch.lines().get(0).topics());
+    }
+
+    @Test
+    void rejectsAnOutOfRangeTopicReferenceWithoutCreatingALiteralTopic() {
+        var batch = parser.parse("*{#99999999999999999999|Coffee}.", today);
+        assertEquals("Invalid topic reference.", batch.problems().get(0).message());
+        assertTrue(batch.lines().isEmpty());
+    }
+
+    @Test
     void reportsLineNumbersWithoutSilentlyAcceptingInvalidSyntax() {
         var batch = parser.parse("'2026-02-30' Uyku\n\nTaksim \"açık not\n*yürüyüş.", today);
         assertEquals(List.of(1, 3), batch.problems().stream().map(CommandParser.Problem::line).toList());

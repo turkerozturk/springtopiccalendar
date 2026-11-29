@@ -134,9 +134,11 @@ public class CommandCaptureService {
         var problems = new ArrayList<>(parsed.problems());
         String archiveName = settings.get(ARCHIVE_SETTING, DEFAULT_ARCHIVE).strip();
         var known = new LinkedHashMap<String, List<Target>>();
+        var byId = new LinkedHashMap<Long, Target>();
         if (!parsed.lines().isEmpty()) {
             jdbc.query("SELECT id, name FROM topics WHERE name IS NOT NULL ORDER BY id", rows -> {
                 var topic = new Target(rows.getLong("id"), rows.getString("name"));
+                byId.put(topic.id(), topic);
                 known.computeIfAbsent(CommandParser.titleKey(topic.name()).replace(" ", ""), ignored -> new ArrayList<>()).add(topic);
             });
         }
@@ -149,7 +151,14 @@ public class CommandCaptureService {
         for (var line : parsed.lines()) {
             var targets = new LinkedHashMap<Target, String>();
             for (var mention : line.topics()) {
-                Target topic = resolve(mention.name(), known, created, problems, line.number());
+                Target topic;
+                if (mention.topicId() == null) {
+                    topic = resolve(mention.name(), known, created, problems, line.number());
+                } else {
+                    topic = byId.get(mention.topicId());
+                    if (topic == null) problems.add(new CommandParser.Problem(line.number(),
+                            "This topic no longer exists: " + mention.name()));
+                }
                 if (topic == null) continue;
                 targets.merge(topic, mention.note(), CommandCaptureService::join);
                 loadEntry(new EntryKey(topic, line.date()), existing, problems, line.number());

@@ -26,6 +26,7 @@
     <link rel="stylesheet" type="text/css" href="/webjars/easymde/2.18.0/dist/easymde.min.css">
 
 
+    <script defer th:src="@{/js/entry-link-picker.js}"></script>
     <style>
         form {
             background-color: WhiteSmoke;
@@ -140,16 +141,10 @@
         <div th:unless="${nativeEntryDate}" class="row mb-3" id="entryDateContainer">
             <div class="input-group entryDateStyle date">
                 <label for="entryDatePicker" class="col-sm-4 col-form-label col-form-label-sm">Select Date:</label>
-                <input type="text" id="entryDatePicker"
+                <input type="text" id="entryDatePicker" name="legacyEntryDate"
                        class="form-control form-control-sm"
                        onchange="convertDateToEpoch()"
-                       th:value="${
-                           entry.dateMillisYmd != null
-                             ? T(java.time.Instant).ofEpochMilli(entry.dateMillisYmd)
-                                .atZone(T(java.time.ZoneId).systemDefault())
-                                .toLocalDate()
-                             : ''
-                       }"
+                       th:value="${entry.date}"
                        th:attr="tabindex=${nativeEntryDate ? null : 4}"
                 />
                 <span class="input-group-append">
@@ -207,14 +202,10 @@
                           th:attr="tabindex=${nativeEntryDate ? null : 10},autofocus=${nativeEntryDate ? null : 'autofocus'}"></textarea>
             </div>
         </div>
+        <div th:replace="~{entries/entry-link-picker :: picker}"></div>
         <button th:if="${nativeEntryDate}" type="submit" class="btn btn-primary mb-3">Save entry</button>
         </fieldset>
     </form>
-
-    <div th:if="${relatedEvents != null and !relatedEvents.isEmpty()}" class="mt-3">
-        <div th:replace="~{entries/entry-related :: related(${relatedEvents}, ${entry.topic.id})}"></div>
-    </div>
-
 
     <a th:if="${entryReturnPath != null}" th:href="@{${entryReturnPath}}" class="btn btn-outline-secondary">
         Cancel

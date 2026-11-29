@@ -108,6 +108,101 @@
         }, 250);
     }
 
+    const completion = document.getElementById("command-completion");
+    const search = document.getElementById("command-topic-search");
+    const searchResults = document.getElementById("command-search-results");
+
+    function lookup(panel, onSelect) {
+        const status = panel.querySelector("[role=status]");
+        const results = panel.querySelector(".list-group");
+        let timer;
+        let request;
+        return query => {
+            clearTimeout(timer);
+            request?.abort();
+            results.replaceChildren();
+            panel.hidden = !query;
+            if (!query) return;
+            status.textContent = "Searching…";
+            timer = setTimeout(async () => {
+                const controller = new AbortController();
+                request = controller;
+                try {
+                    const params = new URLSearchParams({ q: query });
+                    const response = await fetch(page.dataset.lookupUrl + "?" + params, { signal: controller.signal });
+                    if (!response.ok || response.redirected) throw new Error();
+                    const topics = await response.json();
+                    if (controller.signal.aborted) return;
+                    status.textContent = topics.length ? "Select a topic to insert." : "No matching topics.";
+                    for (const topic of topics) {
+                        const button = el("button", topic.name, "list-group-item list-group-item-action py-1 text-break");
+                        button.type = "button";
+                        button.append(el("small", topic.categoryName + " · #" + topic.id, "d-block text-body-secondary"));
+                        button.addEventListener("click", () => onSelect(topic));
+                        results.append(button);
+                    }
+                } catch {
+                    if (!controller.signal.aborted) status.textContent = "Could not search topics.";
+                }
+            }, 180);
+        };
+    }
+
+    function insertTopic(topic, start, end) {
+        if (input.readOnly) return;
+        const label = topic.name.replace(/[\r\n\v\f\u0085\u2028\u2029]+/g, " ").replace(/[\\}]/g, "\\$&");
+        const previous = input.value.slice(0, start);
+        const next = input.value.slice(end);
+        const leading = /[\p{L}\p{N}_}]$/u.test(previous) ? " " : "";
+        const trailing = /^[\p{L}\p{N}_*]/u.test(next) ? " " : "";
+        const token = leading + "*{#" + topic.id + "|" + label + "}" + trailing;
+        if (input.value.length - (end - start) + token.length > input.maxLength) {
+            message.textContent = "Commands are too long to insert this topic.";
+            return;
+        }
+        input.setRangeText(token, start, end, "end");
+        input.focus();
+        input.dispatchEvent(new Event("input"));
+        complete("");
+    }
+
+    let match;
+    const complete = lookup(completion, topic => {
+        if (match && input.value === match.text) insertTopic(topic, match.start, match.end);
+    });
+    const find = lookup(searchResults, topic => insertTopic(topic, input.selectionStart, input.selectionEnd));
+
+    input.addEventListener("input", () => {
+        const { value: text, selectionStart: caret, selectionEnd } = input;
+        const before = text.slice(0, caret);
+        const word = before.match(/(?:^|[^\p{L}\p{N}*_{])(\p{Lu}[\p{L}\p{M}\p{N}_]+)$/u)?.[1];
+        // The selected topic reference already has a stable ID. Leave its label alone.
+        const line = before.slice(before.lastIndexOf("\n") + 1);
+        const openReference = /\*\{#[0-9]+\|(?:\\.|[^\\}])*$/u.test(line);
+        if (!word || caret !== selectionEnd || openReference) {
+            match = null;
+            complete("");
+            return;
+        }
+        const suffix = text.slice(caret).match(/^[\p{L}\p{M}\p{N}_]*/u)[0];
+        match = { text, start: caret - word.length, end: caret + suffix.length };
+        complete(word);
+    });
+    input.addEventListener("keydown", event => {
+        if (completion.hidden) return;
+        if (event.key === "Escape") complete("");
+        if (event.key === "ArrowDown" && completion.querySelector("button")) {
+            event.preventDefault();
+            completion.querySelector("button").focus();
+        }
+    });
+    completion.addEventListener("keydown", event => {
+        if (event.key === "Escape") {
+            complete("");
+            input.focus();
+        }
+    });
+    search.addEventListener("input", () => find(search.value.trim()));
     input.addEventListener("input", schedulePreview);
     window.addEventListener("beforeunload", event => {
         if (!input.value.trim()) return;
@@ -125,6 +220,7 @@
         try {
             const result = await request(page.dataset.saveUrl, raw, undefined, previewDate);
             input.value = "";
+            complete("");
             readyText = null;
             previewTitle.textContent = "Saved";
             archive.replaceChildren("Raw archive · ", link(result.archive.name, page.dataset.entryUrl + result.archive.entryId),

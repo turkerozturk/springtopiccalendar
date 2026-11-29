@@ -16,7 +16,7 @@
 <body class="bg-body-tertiary">
 <main id="quick-commands" class="container-fluid px-3 px-xl-4 py-3"
       th:attr="data-preview-url=@{/quick-commands/preview},data-save-url=@{/quick-commands/save},
-               data-topic-url=@{/topics/},data-entry-url=@{/entries/edit/}">
+               data-lookup-url=@{/quick-commands/topics},data-topic-url=@{/topics/},data-entry-url=@{/entries/edit/}">
     <header class="d-flex flex-wrap align-items-center gap-2 mb-3">
         <a th:href="@{/}" class="btn btn-sm btn-outline-secondary">Home</a>
         <h1 class="h4 mb-0">Quick Commands</h1>
@@ -29,6 +29,10 @@
                 <textarea id="command-input" class="form-control font-monospace mb-2"
                           rows="14" maxlength="32768" aria-describedby="command-help" spellcheck="false"
                           placeholder="'today' Taksim den Sirkeci ye &quot;3 km Yürüyüş&quot; yaptım."></textarea>
+                <div id="command-completion" class="mb-2" hidden>
+                    <p class="small mb-1" role="status"></p>
+                    <div class="list-group overflow-auto" style="max-height: 12rem;"></div>
+                </div>
                 <details id="command-help" class="small mb-3">
                     <summary>Command syntax</summary>
                     <ul class="mb-0 mt-2">
@@ -43,6 +47,15 @@
             </form>
         </section>
         <section class="col-lg-6" aria-labelledby="command-preview-title">
+            <div class="border rounded bg-body p-3 mb-3">
+                <label class="form-label fw-semibold" for="command-topic-search">Find a topic to insert</label>
+                <input type="search" id="command-topic-search" class="form-control" autocomplete="off"
+                       placeholder="Search topic names">
+                <div id="command-search-results" class="mt-2" hidden>
+                    <p class="small mb-1" role="status"></p>
+                    <div class="list-group overflow-auto" style="max-height: 15rem;"></div>
+                </div>
+            </div>
             <div class="border rounded bg-body p-3">
                 <h2 class="h6" id="command-preview-title">Preview</h2>
                 <p id="command-archive" class="small text-body-secondary mb-2"></p>

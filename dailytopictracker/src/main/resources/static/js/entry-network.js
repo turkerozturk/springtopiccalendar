@@ -117,12 +117,12 @@
             const list = element("ul", undefined, "list-unstyled mb-0");
             for (const event of data.events) {
                 const item = element("li", undefined, "border-top pt-2 mb-2");
-                item.append(element("strong", event.date), " · Event " + event.id);
+                item.append(element("strong", event.date), event.source === "manual" ? " · Manual link" : " · Event " + event.id);
                 const members = element("ul", undefined, "small");
                 for (const member of event.members) {
                     const row = element("li");
                     row.append(link(member.name, page.dataset.topicUrl + member.topicId), " · ",
-                        link("Entry", page.dataset.entryUrl + member.entryId + "?returnPage=entries&topicId=" + member.topicId));
+                        link(member.date || "Entry", page.dataset.entryUrl + member.entryId + "?returnPage=entries&topicId=" + member.topicId));
                     members.append(row);
                 }
                 item.append(members);

@@ -46,6 +46,7 @@ import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
+import org.springframework.transaction.annotation.Transactional;
 import com.turkerozturk.dtt.component.AppTimeZoneProvider;
 import com.turkerozturk.dtt.dto.Streak;
 import com.turkerozturk.dtt.dto.TopicDto;
@@ -1344,12 +1345,30 @@ public class EntryController {
     }
 
 
+    @GetMapping("/link-candidates")
+    @ResponseBody
+    public EntryEventService.CandidatePage linkCandidates(
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
+            @RequestParam(defaultValue = "") String q,
+            @RequestParam(required = false) Long entryId,
+            @RequestParam(defaultValue = "0") int page) {
+        if (date.getYear() < 1 || date.getYear() > 9999 || q.length() > 512 || page < 0) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
+        }
+        return entryEvents.candidates(date, q, entryId, page);
+    }
+
     @PostMapping("/save")
+    @Transactional
     public String saveEntry(@ModelAttribute("entry") Entry formEntry,
                             @RequestParam(required = false) Long listCategoryId,
                             @RequestParam(required = false) String listReturn,
                             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
                             LocalDate topicEntryDate,
+                            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
+                            LocalDate legacyEntryDate,
+                            @RequestParam(required = false) List<Long> linkEntryIds,
+                            @RequestParam(required = false) List<Long> unlinkEventIds,
                             @ModelAttribute("historyFilter") TopicHistoryFilter historyFilter,
                             @RequestParam(required = false) String browseReturn,
                             @ModelAttribute("entryListLocation") EntryListLocation entryListLocation,
@@ -1371,6 +1390,9 @@ public class EntryController {
             }
             formEntry.setTopic(topic);
             formEntry.setDateMillisYmd(topicEntryDate.atStartOfDay(timeZoneProvider.getZoneId()).toInstant().toEpochMilli());
+        }
+        if (!fromTopic && !hasReturnLocation && legacyEntryDate != null) {
+            formEntry.setDateMillisYmd(legacyEntryDate.atStartOfDay(timeZoneProvider.getZoneId()).toInstant().toEpochMilli());
         }
         addEntryReturn(model, returnPage, entryListLocation, browseReturn, formEntry);
         // start **** category id nin elde edilmesi (ugly code)
@@ -1412,6 +1434,7 @@ public class EntryController {
                 if (inlineTree) {
                     throw new ResponseStatusException(HttpStatus.CONFLICT, "An entry already exists for this date");
                 }
+                addEntryLinkDraft(model, formEntry, linkEntryIds, unlinkEventIds);
                 // Kayıt varsa formu tekrar göster ve hata mesajı ver
                 if (fromTopic) {
                     model.addAttribute("errorMessage", "An entry already exists for this date. Choose a different date.");
@@ -1444,7 +1467,8 @@ public class EntryController {
             Entry dbEntry = entryRepository.findById(formEntry.getId())
                     .orElseThrow(() -> new RuntimeException("Entry bulunamadı: " + formEntry.getId()));
 
-            if (hasReturnLocation && topicEntryDate.equals(dbEntry.getDate())) {
+            LocalDate requestedDate = hasReturnLocation ? topicEntryDate : legacyEntryDate;
+            if (requestedDate != null && requestedDate.equals(dbEntry.getDate())) {
                 dateMillisYmd = dbEntry.getDateMillisYmd();
                 formEntry.setDateMillisYmd(dateMillisYmd);
             }
@@ -1454,6 +1478,7 @@ public class EntryController {
             // farklı bir kaydın id'siyse problem.
             Optional<Entry> existing = entryRepository.findByTopicIdAndDateMillisYmd(topicId, dateMillisYmd);
             if (existing.isPresent() && !existing.get().getId().equals(formEntry.getId())) {
+                addEntryLinkDraft(model, formEntry, linkEntryIds, unlinkEventIds);
                 // Yine hata mesajını modele ekleyip formu gösteriyoruz
                 model.addAttribute("errorMessage", "There is already an entry for this topic on this date! Select a different topic or date or edit the existing entry.");
                 model.addAttribute("entry", formEntry);
@@ -1498,6 +1523,14 @@ public class EntryController {
 
 
 
+        if (linkEntryIds != null || unlinkEventIds != null) {
+            entryRepository.flush();
+            LocalDate savedDate = Instant.ofEpochMilli(dateMillisYmd).atZone(timeZoneProvider.getZoneId()).toLocalDate();
+            entryEvents.applyManualLinks(formEntry.getId(), savedDate,
+                    linkEntryIds == null ? List.of() : linkEntryIds,
+                    unlinkEventIds == null ? List.of() : unlinkEventIds);
+        }
+
         if (hasReturnLocation) {
             return "redirect:" + entryReturnPath(returnPage, entryListLocation, browseReturn, formEntry.getId());
         }
@@ -1527,6 +1560,12 @@ public class EntryController {
 
     }
 
+
+    private void addEntryLinkDraft(Model model, Entry entry, List<Long> linkEntryIds, List<Long> unlinkEventIds) {
+        if (linkEntryIds != null) model.addAttribute("pendingEntryLinks", entryEvents.choices(linkEntryIds));
+        if (unlinkEventIds != null) model.addAttribute("pendingUnlinks", unlinkEventIds);
+        if (entry.getId() != null) model.addAttribute("relatedEvents", entryEvents.relatedToEntry(entry.getId()));
+    }
 
     private static boolean returnsToTopic(String returnPage) {
         return "topicDetail".equals(returnPage) || "topicList".equals(returnPage);

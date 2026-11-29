@@ -46,6 +46,14 @@ public class TopicListService {
     public record TopicRow(long id, String name, String categoryName, boolean pinned, int weight, String iconKey) {}
 
     @Transactional(readOnly = true)
+    public List<TopicRow> quickSearch(String query) {
+        var criteria = new TopicListCriteria(query, null, null, null, null, null, null,
+                null, null, null, null, null, null);
+        return browse(ALL_CATEGORIES, criteria, null).getContent().stream()
+                .filter(row -> row.name() != null && !row.name().isBlank()).toList();
+    }
+
+    @Transactional(readOnly = true)
     public Page<TopicRow> browse(Long categoryId, TopicListCriteria criteria, Long profileId) {
         if (categoryId == null) {
             return Page.empty(PageRequest.of(0, PAGE_SIZE));

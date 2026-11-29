@@ -1,6 +1,9 @@
 package com.turkerozturk.dtt.service;
 
+import com.turkerozturk.dtt.component.AppTimeZoneProvider;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Service;
@@ -9,9 +12,13 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.Locale;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -22,16 +29,107 @@ import java.util.HashSet;
 public class EntryEventService {
     private static final int EDGE_LIMIT = 80;
     private static final int EVENT_LIMIT = 100;
+    private static final int LINK_LIMIT = 100;
+    private static final int PICKER_PAGE_SIZE = 30;
     private final NamedParameterJdbcTemplate jdbc;
+    private final AppTimeZoneProvider timeZone;
 
     @Transactional(propagation = Propagation.MANDATORY)
     public void recordCommand(LocalDate date, List<Long> entryIds) {
         long eventId = jdbc.queryForObject("""
                 INSERT INTO entry_events (event_date, source) VALUES (:date, 'quick_commands') RETURNING id
                 """, Map.of("date", date.toString()), Long.class);
+        addMembers(eventId, entryIds);
+    }
+
+    private void addMembers(long eventId, List<Long> entryIds) {
         jdbc.batchUpdate("INSERT INTO entry_event_members (event_id, entry_id) VALUES (:eventId, :entryId)",
                 entryIds.stream().map(id -> new MapSqlParameterSource("eventId", eventId).addValue("entryId", id))
                         .toArray(MapSqlParameterSource[]::new));
+    }
+
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void applyManualLinks(long entryId, LocalDate date, List<Long> targets, List<Long> removals) {
+        if (targets.size() > LINK_LIMIT || removals.size() > LINK_LIMIT || targets.contains(entryId)
+                || targets.stream().anyMatch(id -> id == null || id <= 0)
+                || removals.stream().anyMatch(id -> id == null || id <= 0)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid entry links");
+        }
+
+        if (!removals.isEmpty()) {
+            jdbc.update("""
+                    DELETE FROM entry_events
+                    WHERE source = 'manual' AND id IN (:removals)
+                      AND id IN (SELECT event_id FROM entry_event_members WHERE entry_id = :entryId)
+                    """, Map.of("entryId", entryId, "removals", removals));
+        }
+
+        for (long target : new LinkedHashSet<>(targets)) {
+            var params = new MapSqlParameterSource("date", date.toString())
+                    .addValue("entryId", entryId).addValue("target", target);
+            var eventIds = jdbc.queryForList("""
+                    INSERT INTO entry_events (event_date, source)
+                    SELECT :date, 'manual'
+                    WHERE EXISTS (SELECT 1 FROM entries WHERE id = :target)
+                      AND NOT EXISTS (
+                        SELECT 1 FROM entry_event_members own
+                        JOIN entry_events ev ON ev.id = own.event_id AND ev.source = 'manual'
+                        JOIN entry_event_members other ON other.event_id = own.event_id
+                        WHERE own.entry_id = :entryId AND other.entry_id = :target
+                      )
+                    RETURNING id
+                    """, params, Long.class);
+            if (!eventIds.isEmpty()) {
+                addMembers(eventIds.get(0), List.of(entryId, target));
+            } else if (Boolean.FALSE.equals(jdbc.queryForObject(
+                    "SELECT EXISTS (SELECT 1 FROM entries WHERE id = :target)", params, Boolean.class))) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT, "A selected entry was deleted. Look it up again.");
+            }
+        }
+    }
+
+    private static final String CHOICE_COLUMNS = """
+            SELECT e.id, e.date_millis_ymd, e.status, t.name AS topic_name, c.name AS category_name
+            FROM entries e JOIN topics t ON t.id = e.topic_id JOIN categories c ON c.id = t.category_id
+            """;
+
+    public CandidatePage candidates(LocalDate day, String query, Long ownId, int page) {
+        var params = new MapSqlParameterSource("start", midnight(day))
+                .addValue("end", midnight(day.plusDays(1))).addValue("ownId", ownId);
+        var rows = jdbc.query(CHOICE_COLUMNS + """
+                WHERE e.date_millis_ymd >= :start AND e.date_millis_ymd < :end
+                  AND (:ownId IS NULL OR e.id <> :ownId)
+                """, params, (rs, row) -> choice(rs));
+
+        String needle = CatalogText.fold(query.strip(), Locale.ROOT);
+        var matches = rows.stream()
+                .filter(row -> CatalogText.rank(CatalogText.fold(row.name(), Locale.ROOT), needle) >= 0)
+                .sorted(Comparator.comparing((Choice row) -> CatalogText.fold(row.name(), Locale.ROOT))
+                        .thenComparingLong(Choice::entryId))
+                .skip((long) page * PICKER_PAGE_SIZE).limit(PICKER_PAGE_SIZE + 1L).toList();
+        return new CandidatePage(matches.stream().limit(PICKER_PAGE_SIZE).toList(), matches.size() > PICKER_PAGE_SIZE);
+    }
+
+    public List<Choice> choices(List<Long> ids) {
+        if (ids.isEmpty()) return List.of();
+        return jdbc.query(CHOICE_COLUMNS + " WHERE e.id IN (:ids) ORDER BY e.id",
+                Map.of("ids", ids.stream().limit(LINK_LIMIT).toList()), (rs, row) -> choice(rs));
+    }
+
+    private Choice choice(ResultSet rs) throws SQLException {
+        int status = rs.getInt("status");
+        Integer statusCode = rs.wasNull() ? null : status;
+        return new Choice(rs.getLong("id"), entryDate(rs), statusCode,
+                title(rs, "topic_name"), rs.getString("category_name"));
+    }
+
+    private long midnight(LocalDate day) {
+        return day.atStartOfDay(timeZone.getZoneId()).toInstant().toEpochMilli();
+    }
+
+    private LocalDate entryDate(ResultSet rs) throws SQLException {
+        long millis = rs.getLong("date_millis_ymd");
+        return rs.wasNull() ? null : Instant.ofEpochMilli(millis).atZone(timeZone.getZoneId()).toLocalDate();
     }
 
     public Set<Long> withRelatedEntries(List<Long> entryIds) {
@@ -96,7 +194,8 @@ public class EntryEventService {
         parameters.addValue("omitEntry", omitEntry);
         return jdbc.query("""
                 WITH selected AS (%s)
-                SELECT ev.id, ev.event_date, ev.source, e.id AS entry_id, t.id AS topic_id, t.name AS topic_name
+                SELECT ev.id, ev.event_date, ev.source, e.id AS entry_id, e.date_millis_ymd,
+                       t.id AS topic_id, t.name AS topic_name
                 FROM selected s
                 JOIN entry_events ev ON ev.id = s.id
                 JOIN entry_event_members m ON m.event_id = ev.id
@@ -113,7 +212,7 @@ public class EntryEventService {
                     event = new Event(eventId, LocalDate.parse(rs.getString("event_date")), rs.getString("source"), new ArrayList<>());
                     result.put(eventId, event);
                 }
-                event.members().add(new Member(rs.getLong("entry_id"), rs.getLong("topic_id"), title(rs, "topic_name")));
+                event.members().add(new Member(rs.getLong("entry_id"), rs.getLong("topic_id"), title(rs, "topic_name"), entryDate(rs)));
             }
             return List.copyOf(result.values());
         });
@@ -129,7 +228,9 @@ public class EntryEventService {
         return name == null || name.isBlank() ? "Untitled topic" : name;
     }
 
-    public record Member(long entryId, long topicId, String name) {}
+    public record Choice(long entryId, LocalDate date, Integer status, String name, String categoryName) {}
+    public record CandidatePage(List<Choice> entries, boolean hasNext) {}
+    public record Member(long entryId, long topicId, String name, LocalDate date) {}
     public record Event(long id, LocalDate date, String source, List<Member> members) {}
     public record Edge(long firstId, String firstName, long secondId, String secondName, long events) {}
     public record Network(List<Edge> edges, boolean truncated) {}
