@@ -1,3 +1,43 @@
+@font-face {
+    font-family: "DTT Material Icons";
+    src: url("../webjars/material-icons/1.13.2/iconfont/material-icons.woff2") format("woff2");
+    font-style: normal;
+    font-weight: 400;
+    font-display: block;
+}
+
+.dtt-material-icon {
+    display: inline-block;
+    width: 1em;
+    overflow: hidden;
+    font-family: "DTT Material Icons";
+    font-weight: 400;
+    font-style: normal;
+    line-height: 1;
+    letter-spacing: normal;
+    text-transform: none;
+    white-space: nowrap;
+    direction: ltr;
+    font-feature-settings: "liga";
+    vertical-align: -.12em;
+}
+
+.dtt-icon-summary {
+    display: inline-flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: .35rem;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+    vertical-align: middle;
+}
+
+.dtt-icon-summary [data-icon-preview]:not([hidden]) {
+    display: inline-flex;
+    font-size: 3em;
+    line-height: 1;
+}
+
 /* Reserve inline width without changing the text row's height. */
 .dtt-entity-icon {
     position: relative;

@@ -8,8 +8,12 @@ The icon picker uses local assets for topic, category and category group icons.
 | Tabler Icons (outline and filled) | `org.webjars.npm:tabler__icons:3.53.0` | MIT, © 2020–2026 Paweł Kuna. [Upstream license](https://github.com/tabler/tabler-icons/blob/main/LICENSE) |
 | Boxicons (regular and solid) | `org.webjars.npm:boxicons:2.1.4` | MIT, © 2015–2021 Aniket Suvarna. [Upstream project](https://github.com/box-icons/boxicons) |
 | Twemoji Color | `org.webjars.npm:github-com-jdecked-twemoji:14.1.0` | Unmodified graphics © Twitter, Inc. and other contributors, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Package code is MIT. [Upstream release](https://github.com/jdecked/twemoji/tree/v14.1.0) |
+| Icons8 Flat Color Icons | `org.webjars.npm:flat-color-icons:1.1.0` | MIT option for the open Flat Color Icons pack. [Upstream license](https://github.com/icons8/flat-color-icons/blob/master/LICENSE.md) |
+| Bootstrap Icons | `org.webjars.npm:bootstrap-icons:1.13.2` | MIT. [Upstream license](https://github.com/twbs/icons/blob/main/LICENSE) |
+| Google Material Icons (filled) | `org.webjars.npm:material-icons:1.13.2` | Apache-2.0. DTT uses the local Google Material Icons font. [Upstream license](https://github.com/google/material-design-icons/blob/master/LICENSE) |
+| CoreUI Icons Free | `org.webjars.npm:coreui__icons:3.0.1` | Icons CC BY 4.0, fonts SIL OFL 1.1, code MIT. [Upstream license](https://coreui.io/icons/license/) |
 
-The Font Awesome, Tabler and Boxicons WebJars include their license text. The Twemoji notice follows below. The picker uses Tabler's general-purpose glyphs and the regular and solid Boxicons directories. Keep attribution and license notices with any icons you redistribute.
+The Twemoji notice follows below. The other WebJars carry their license notices. The picker uses CoreUI's general-purpose Free SVGs. Icons8's separate online Color gallery has its own [licensing terms](https://icons8.com/license).
 
 ## Add a custom icon
 

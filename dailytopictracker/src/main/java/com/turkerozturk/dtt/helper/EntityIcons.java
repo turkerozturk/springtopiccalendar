@@ -27,6 +27,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.TreeMap;
 import java.util.jar.JarEntry;
 import java.util.regex.Pattern;
@@ -41,6 +42,13 @@ public final class EntityIcons {
     private static final Pattern NAME = Pattern.compile("[a-z0-9][a-z0-9-]{0,79}");
     private static final Pattern CUSTOM_FILE = Pattern.compile("[a-z0-9][a-z0-9-]{0,79}\\.(svg|png|webp)");
     private static final Pattern ACCENTS = Pattern.compile("\\p{M}+");
+    private static final Pattern MATERIAL_CODEPOINT = Pattern.compile("\\s*\"([a-z0-9_]+)\":\\s*([0-9a-f]+),?");
+    // The package shares its codepoint table between styles. These entries are absent from its filled WOFF2.
+    private static final Set<String> MATERIAL_MISSING_FILLED = Set.of("""
+            f008 f08a f08b f098 f09c f09d f09e f09f f0a0 f0a1 f0a2 f0a3 f0a4 f0a5 f0a6 f0a7
+            f0a9 f0aa f0ab f0ad f0ae f0af f0b1 f0b2 f0b3 f0b4 f0b5 f0b6 f0e6 f0e7 f0e8 f0e9
+            f0ea f0ed f0ee f0ef f0f0 f0f1 f0f2 f0f6 f0f7 f0f8
+            """.strip().split("\\s+"));
     private static final MediaType SVG = MediaType.valueOf("image/svg+xml");
 
     private final Path customDirectory;
@@ -52,6 +60,10 @@ public final class EntityIcons {
             new IconSet("box", "Boxicons Regular"),
             new IconSet("box-solid", "Boxicons Solid"),
             new IconSet("twemoji", "Twemoji Color"),
+            new IconSet("icons8-flat", "Icons8 Flat Color"),
+            new IconSet("bootstrap", "Bootstrap Icons"),
+            new IconSet("material", "Google Material Icons"),
+            new IconSet("coreui", "CoreUI Free"),
             new IconSet("custom", "Custom"));
 
     public EntityIcons(@Value("${dtt.icons.custom-directory:custom-icons}") String directory) throws IOException {
@@ -64,6 +76,10 @@ public final class EntityIcons {
         loadSvgSet(catalog, "box", "boxicons/2.1.4", "svg/regular", "bx-");
         loadSvgSet(catalog, "box-solid", "boxicons/2.1.4", "svg/solid", "bxs-");
         loadTwemoji(catalog);
+        loadSvgSet(catalog, "icons8-flat", "flat-color-icons/1.1.0", "svg", "");
+        loadSvgSet(catalog, "bootstrap", "bootstrap-icons/1.13.2", "icons", "");
+        loadMaterial(catalog);
+        loadSvgSet(catalog, "coreui", "coreui__icons/3.0.1", "svg/free", "cil-");
         builtIn = Collections.unmodifiableMap(catalog);
     }
 
@@ -73,6 +89,7 @@ public final class EntityIcons {
         String paths = root + "/" + directory + "/";
         // WebJars can omit directory entries. Locate the jar via a known file in each package.
         var license = new ClassPathResource(root + "/LICENSE");
+        if (!license.exists()) license = new ClassPathResource(root + "/LICENSE.md");
         var connection = license.getURL().openConnection();
         var found = new TreeMap<String, Asset>();
         List<String> names;
@@ -89,7 +106,7 @@ public final class EntityIcons {
         }
         for (String filename : names) {
             if (!filename.startsWith(prefix) || !filename.endsWith(".svg")) continue;
-            String name = filename.substring(prefix.length(), filename.length() - 4);
+            String name = filename.substring(prefix.length(), filename.length() - 4).replace('_', '-');
             if (!NAME.matcher(name).matches() || name.startsWith("brand-")) continue;
             String key = set + ":" + name;
             found.put(key, new Asset(new Icon(key, label(name), set), new ClassPathResource(paths + filename), SVG));
@@ -116,6 +133,24 @@ public final class EntityIcons {
                 }
             }
         }
+    }
+
+    private static void loadMaterial(Map<String, Asset> catalog) throws IOException {
+        var codepoints = new ClassPathResource(
+                "META-INF/resources/webjars/material-icons/1.13.2/css/_codepoints.scss");
+        var icons = new TreeMap<String, Asset>();
+        try (var reader = new BufferedReader(new InputStreamReader(codepoints.getInputStream(), StandardCharsets.UTF_8))) {
+            String line;
+            while ((line = reader.readLine()) != null) {
+                var match = MATERIAL_CODEPOINT.matcher(line);
+                if (!match.matches() || MATERIAL_MISSING_FILLED.contains(match.group(2))) continue;
+                String name = match.group(1).replace('_', '-');
+                String key = "material:" + name;
+                icons.put(key, new Asset(new Icon(key, label(name), "material"), null, null));
+            }
+        }
+        if (icons.isEmpty()) throw new IOException("No Material Icons codepoints found");
+        catalog.putAll(icons);
     }
 
     public List<IconSet> sets() {
@@ -218,8 +253,16 @@ public final class EntityIcons {
             this(key, label, set, "");
         }
 
-        public boolean font() {
+        public boolean fontAwesome() {
             return "fa".equals(set);
+        }
+
+        public boolean material() {
+            return "material".equals(set);
+        }
+
+        public String materialLigature() {
+            return key.substring("material:".length()).replace('-', '_');
         }
     }
     public record IconSet(String key, String label) {}

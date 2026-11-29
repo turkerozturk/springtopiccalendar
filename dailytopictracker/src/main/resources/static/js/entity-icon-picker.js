@@ -6,7 +6,7 @@ document.querySelectorAll("[data-entity-icon-picker]").forEach(picker => {
     const label = picker.querySelector("[data-icon-label]");
     const value = picker.querySelector("[data-icon-value]");
     const status = picker.querySelector("[data-icon-status]");
-    const attribution = picker.querySelector("[data-icon-attribution]");
+    const attributions = picker.querySelectorAll("[data-icon-attribution]");
     const previous = picker.querySelector("[data-icon-prev]");
     const next = picker.querySelector("[data-icon-next]");
     let page = 0;
@@ -18,6 +18,7 @@ document.querySelectorAll("[data-entity-icon-picker]").forEach(picker => {
         updateAttribution();
         const glyph = window.dttEntityIcon(key, picker.dataset.iconImage);
         preview.replaceChildren(...(glyph ? [glyph] : []));
+        preview.hidden = !glyph;
         label.textContent = name;
         choices.querySelectorAll("button").forEach(button => {
             button.setAttribute("aria-pressed", String(button.dataset.key === key));
@@ -25,8 +26,10 @@ document.querySelectorAll("[data-entity-icon-picker]").forEach(picker => {
     }
 
     function updateAttribution() {
-        attribution.hidden = !value.value.startsWith("twemoji:")
-            && !choices.querySelector("[data-key^='twemoji:']");
+        for (const attribution of attributions) {
+            const prefix = attribution.dataset.iconAttribution;
+            attribution.hidden = !value.value.startsWith(prefix) && !choices.querySelector('[data-key^="' + prefix + '"]');
+        }
     }
 
     function load(delay = 0) {

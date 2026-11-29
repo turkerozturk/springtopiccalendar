@@ -6,8 +6,10 @@
 </th:block>
 
 <th:block th:fragment="glyph(icon)">
-    <i th:if="${icon.font()}" class="dtt-icon-glyph fa-solid" th:classappend="'fa-' + ${icon.key}" aria-hidden="true"></i>
-    <img th:unless="${icon.font()}" class="dtt-icon-glyph" th:src="@{/entity-icons/image(key=${icon.key})}"
+    <i th:if="${icon.fontAwesome()}" class="dtt-icon-glyph fa-solid" th:classappend="'fa-' + ${icon.key}" aria-hidden="true"></i>
+    <span th:if="${icon.material()}" class="dtt-icon-glyph dtt-material-icon"
+          th:text="${icon.materialLigature()}" aria-hidden="true"></span>
+    <img th:if="${!icon.fontAwesome() and !icon.material()}" class="dtt-icon-glyph" th:src="@{/entity-icons/image(key=${icon.key})}"
          alt="" decoding="async">
 </th:block>
 
@@ -15,12 +17,14 @@
          th:with="selected=${@entityIcons.find(current)}"
          th:attr="data-icon-catalog=@{/entity-icons/catalog},data-icon-image=@{/entity-icons/image}">
     <summary class="fw-semibold">
-        Icon
-        <span data-icon-preview>
-            <th:block th:if="${selected != null}"><th:block th:replace="~{:: glyph(${selected})}"></th:block></th:block>
+        <span class="dtt-icon-summary">
+            Icon
+            <span data-icon-preview th:hidden="${selected == null}">
+                <th:block th:if="${selected != null}"><th:block th:replace="~{:: glyph(${selected})}"></th:block></th:block>
+            </span>
+            <span data-icon-label class="fw-normal text-body-secondary"
+                  th:text="${selected != null ? selected.label : (current != null and !current.isEmpty() ? 'Unavailable icon' : 'No icon')}">No icon</span>
         </span>
-        <span data-icon-label class="fw-normal text-body-secondary"
-              th:text="${selected != null ? selected.label : (current != null and !current.isEmpty() ? 'Unavailable icon' : 'No icon')}">No icon</span>
     </summary>
     <input type="hidden" name="iconKey" th:value="${current ?: ''}" data-icon-value>
     <div class="d-flex flex-wrap gap-2 my-2">
@@ -39,8 +43,12 @@
     </div>
     <p class="small text-body-secondary mb-2" role="status" data-icon-status></p>
     <div class="dtt-icon-choices" role="group" aria-label="Icon choices" data-icon-choices></div>
-    <p class="small text-body-secondary mt-2 mb-0" data-icon-attribution hidden>
+    <p class="small text-body-secondary mt-2 mb-0" data-icon-attribution="twemoji:" hidden>
         Twemoji graphics © Twitter, Inc. and other contributors ·
+        <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>
+    </p>
+    <p class="small text-body-secondary mt-2 mb-0" data-icon-attribution="coreui:" hidden>
+        <a href="https://coreui.io/icons/">CoreUI Icons Free</a> ·
         <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>
     </p>
     <div class="d-flex flex-wrap gap-2 mt-2">
