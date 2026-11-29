@@ -6,7 +6,7 @@
     Please refer to the project's README.md file for additional details.
     https://github.com/turkerozturk/springtopiccalendar
     -->
-    <title>Entry Filter and Pivot Table</title>
+    <title th:text="${trackerTitle ?: 'Entry Filter and Pivot Table'}">Entry Filter and Pivot Table</title>
 
     <!--/* meta */-->
     <meta charset="UTF-8">
@@ -633,7 +633,7 @@ background: radial-gradient(circle, gainsboro 30%, rgba(255, 255, 255, 1) 100%);
 <body>
 
 
-<div  id="navigation-panel">
+<div id="navigation-panel" th:with="topicView=${trackerMode != null}">
 
 
     <div th:replace="~{fragments/fragnavigation :: fragnavigation}"></div>
@@ -676,6 +676,7 @@ background: radial-gradient(circle, gainsboro 30%, rgba(255, 255, 255, 1) 100%);
 
 
                 <!--/* Önceki & Sonraki & Temizle */-->
+                <th:block th:unless="${topicView}">
                 <form th:action="@{/entry-filter/previous}" th:object="${filterDto}" method="post" style="display:inline;">
                     <!--/* Gizli alanlar */-->
                     <input type="hidden" th:field="*{topicIds}"/>
@@ -741,6 +742,8 @@ background: radial-gradient(circle, gainsboro 30%, rgba(255, 255, 255, 1) 100%);
 
                 </th:block>
 
+                </th:block>
+
         </div>
 
     </div>
@@ -752,7 +755,7 @@ background: radial-gradient(circle, gainsboro 30%, rgba(255, 255, 255, 1) 100%);
 
 
 
-<div class="offcanvas offcanvas-end" tabindex="-1" id="offcanvasTop" aria-labelledby="offcanvasTopLabel">
+<div th:if="${trackerMode == null}" class="offcanvas offcanvas-end" tabindex="-1" id="offcanvasTop" aria-labelledby="offcanvasTopLabel">
     <div class="offcanvas-header">
         <h5 id="offcanvasTopLabel">Filter</h5>
         <button type="button" class="btn-close text-reset" data-bs-dismiss="offcanvas" aria-label="Close"></button>
@@ -961,7 +964,7 @@ background: radial-gradient(circle, gainsboro 30%, rgba(255, 255, 255, 1) 100%);
 
 <!--/* Pivot tablo */-->
 
-<th:block th:if="${filterDto.categoryId == null}" >
+<th:block th:if="${trackerMode == null and filterDto.categoryId == null}" >
 
     <div class="alert alert-success centered">
         <h1><span class="fonbg">Tracker</span></h1>
@@ -976,7 +979,12 @@ background: radial-gradient(circle, gainsboro 30%, rgba(255, 255, 255, 1) 100%);
 
 </th:block>
 
-<div th:if="${filterDto.categoryId != null}" class="centered">
+<th:block th:if="${trackerMode != null}">
+    <section th:replace="~{view-tracker/topic-view-controls :: controls}"></section>
+</th:block>
+
+<div th:if="${trackerMode != null or filterDto.categoryId != null}" class="centered"
+     th:with="entryReturnPage=${trackerMode != null ? 'trackerTopics' : 'pivottable'}">
 
     <div id="tracker-view-controls" class="tracker-view-controls" hidden>
         <label for="tracker-sort-field">Sort by</label>
@@ -1015,6 +1023,8 @@ background: radial-gradient(circle, gainsboro 30%, rgba(255, 255, 255, 1) 100%);
         <div class="table-wrapper">
 
     <table id="pivot-table" data-tracker-entry-container class="table-bordered table-sm caption-top"
+           th:data-tracker-return="${trackerReturn}"
+           th:data-tracker-upcoming-from="${trackerMode == 'upcoming' ? today : null}"
            th:data-tracker-locale="${@environment.getProperty('app.locale', 'en')}">
 
         <colgroup>
@@ -1276,7 +1286,7 @@ background: radial-gradient(circle, gainsboro 30%, rgba(255, 255, 255, 1) 100%);
 
                         <span th:data-href="@{/entries/edit/{id}(id=${entryItem.id},
                                            categoryId=${topic.category.id},
-                                           returnPage=pivottable)}"
+                                           returnPage=${entryReturnPage}, browseReturn=${trackerReturn})}"
                               class="fake-link"
 
                         >
@@ -1306,7 +1316,7 @@ background: radial-gradient(circle, gainsboro 30%, rgba(255, 255, 255, 1) 100%);
                         <span th:data-href="@{/entries/new(topicId=${topic.id},
                                        dateYmd=${day},
                                        categoryId=${topic.category.id},
-                                       returnPage=pivottable)}"
+                                       returnPage=${entryReturnPage}, browseReturn=${trackerReturn})}"
 
                            title="Add New Entry"
                            class="add-new-entry fake-link">+</span>
@@ -1325,7 +1335,7 @@ background: radial-gradient(circle, gainsboro 30%, rgba(255, 255, 255, 1) 100%);
                         <span th:data-href="@{/entries/new(topicId=${topic.id},
                                        dateYmd=${day},
                                        categoryId=${topic.category.id},
-                                       returnPage=pivottable)}"
+                                       returnPage=${entryReturnPage}, browseReturn=${trackerReturn})}"
 
                            title="Add New Entry"
                            class="add-new-entry fake-link">+</span>
@@ -1362,7 +1372,7 @@ background: radial-gradient(circle, gainsboro 30%, rgba(255, 255, 255, 1) 100%);
                                       + ' (every ' + topic.someTimeLater + ' days)'}"
                             class="right-frozen-prediction  prevent-select status-3" data-tracker-prediction="-2"
                             style="text-align: center; white-space: nowrap; overflow: hidden; background-color: white;">
-                            <a th:href="@{/topics/edit/{id}(id=${topic.id}, returnPage= 'pivottable')}">🔥🔥️</a>
+                            <a th:href="@{/topics/edit/{id}(id=${topic.id}, returnPage=${entryReturnPage}, listReturn=${trackerReturn})}">🔥🔥️</a>
                         </td>
                     </th:block>
 
@@ -1374,7 +1384,7 @@ background: radial-gradient(circle, gainsboro 30%, rgba(255, 255, 255, 1) 100%);
                                         .format(topic.predictionDate.atStartOfDay(zoneId)) + ' (every ' + topic.someTimeLater + ' days)'}"
                             class="right-frozen-prediction prevent-select status-3" data-tracker-prediction="2"
                             style="text-align: center; white-space: nowrap; overflow: hidden; background-color: white;">
-                            <a th:href="@{/topics/edit/{id}(id=${topic.id}, returnPage= 'pivottable')}"
+                            <a th:href="@{/topics/edit/{id}(id=${topic.id}, returnPage=${entryReturnPage}, listReturn=${trackerReturn})}"
                                style="">💧💧</a>
                         </td>
                     </th:block>
@@ -1392,7 +1402,7 @@ background: radial-gradient(circle, gainsboro 30%, rgba(255, 255, 255, 1) 100%);
                                         .format(topic.predictionDate.atStartOfDay(zoneId)) + ' (every ' + topic.someTimeLater + ' days)'}"
                             class="right-frozen-prediction prevent-select status-5" data-tracker-prediction="0"
                             style="text-align: center; white-space: nowrap; overflow: hidden; background-color: white;">
-                            <a th:href="@{/topics/edit/{id}(id=${topic.id}, returnPage= 'pivottable')}"
+                            <a th:href="@{/topics/edit/{id}(id=${topic.id}, returnPage=${entryReturnPage}, listReturn=${trackerReturn})}"
                                style="">🔔</a>
                         </td>
                     </th:block>
@@ -1408,7 +1418,7 @@ background: radial-gradient(circle, gainsboro 30%, rgba(255, 255, 255, 1) 100%);
                                         .format(topic.predictionDate.atStartOfDay(zoneId)) + ' (every ' + topic.someTimeLater + ' days)'}"
                                 class="right-frozen-prediction prevent-select status-5" data-tracker-prediction="-1"
                                 style="text-align: center; white-space: nowrap; overflow: hidden; background-color: white;">
-                                <a th:href="@{/topics/edit/{id}(id=${topic.id}, returnPage= 'pivottable')}"
+                                <a th:href="@{/topics/edit/{id}(id=${topic.id}, returnPage=${entryReturnPage}, listReturn=${trackerReturn})}"
                                    style="">🔥</a>
                             </td>
                         </th:block>
@@ -1420,7 +1430,7 @@ background: radial-gradient(circle, gainsboro 30%, rgba(255, 255, 255, 1) 100%);
                                         .format(topic.predictionDate.atStartOfDay(zoneId)) + ' (every ' + topic.someTimeLater + ' days)'}"
                                 class="right-frozen-prediction prevent-select status-5" data-tracker-prediction="1"
                                 style="text-align: center; white-space: nowrap; overflow: hidden; background-color: white;">
-                                <a th:href="@{/topics/edit/{id}(id=${topic.id}, returnPage= 'pivottable')}"
+                                <a th:href="@{/topics/edit/{id}(id=${topic.id}, returnPage=${entryReturnPage}, listReturn=${trackerReturn})}"
                                    style="">💧</a>
                             </td>
                         </th:block>
@@ -1442,7 +1452,7 @@ background: radial-gradient(circle, gainsboro 30%, rgba(255, 255, 255, 1) 100%);
                     style="text-align: center; white-space: nowrap; overflow: hidden; background-color: white;"
                     class="right-frozen-prediction prevent-select"
                     >
-                    <a th:href="@{/topics/edit/{id}(id=${topic.id}, returnPage= 'pivottable')}"
+                    <a th:href="@{/topics/edit/{id}(id=${topic.id}, returnPage=${entryReturnPage}, listReturn=${trackerReturn})}"
                        style="">ℹ️</a>
                 </td>
             </th:block>
@@ -1564,7 +1574,7 @@ background: radial-gradient(circle, gainsboro 30%, rgba(255, 255, 255, 1) 100%);
             </td>
 
             <td class="right-frozen-edit prevent-select">
-                <a title="Edit Topic" th:href="@{/topics/edit/{id}(id=${topic.id}, returnPage= 'pivottable')}">✎️</a>
+                <a title="Edit Topic" th:href="@{/topics/edit/{id}(id=${topic.id}, returnPage=${entryReturnPage}, listReturn=${trackerReturn})}">✎️</a>
             </td>
 
         </tr>
@@ -1577,7 +1587,11 @@ background: radial-gradient(circle, gainsboro 30%, rgba(255, 255, 255, 1) 100%);
     </div>
 
         <!--/* Eger hic topic yoksa bilgilendirici mesaj goster*/-->
-        <th:block th:if="${pivotData.topicList == null or #lists.isEmpty(pivotData.topicList)}">
+        <p th:if="${trackerMode != null and trackerPage.empty}" class="alert alert-light text-center">
+            <span th:if="${trackerMode == 'upcoming'}">No topics with entries today or later match the current filters.</span>
+            <span th:if="${trackerMode == 'all-topics'}">No topics match the current filters.</span>
+        </p>
+        <th:block th:if="${trackerMode == null and (pivotData.topicList == null or #lists.isEmpty(pivotData.topicList))}">
             <br />
             <div class="alert alert-success centered">
                 <p>Add topics to this category.</p>
@@ -1799,6 +1813,7 @@ function createNewEntryLinks(categoryId, topics) {
     (function(){
       const filterInput = document.getElementById('categoryTextFilter');
       const selectEl    = document.getElementById('categorySelect');
+      if (!filterInput || !selectEl) return;
 
       // 1️⃣ Orijinal kategori seçeneklerini (dummy hariç) saklıyoruz
       const dummyOption = { value: '', text: '--Select--' };
@@ -1847,7 +1862,7 @@ function createNewEntryLinks(categoryId, topics) {
     // keep label & input synced if user types manually
     document
       .getElementById('entriesThreshold')
-      .addEventListener('input', updateThresholdValue);
+      ?.addEventListener('input', updateThresholdValue);
 </script>
 
 
@@ -2172,6 +2187,8 @@ new source repository URL is https://git.sheetjs.com/sheetjs/sheetjs*/-->
 
 
 
+<script th:if="${trackerMode != null}" defer th:src="@{/js/topic-tag-filter.js}"></script>
+<script th:if="${trackerMode != null}" defer th:src="@{/js/tracker-topic-views.js}"></script>
 <script defer th:src="@{/js/tracker-view.js}"></script>
 <script defer th:src="@{/js/tracker-cell.js}"></script>
 </body>

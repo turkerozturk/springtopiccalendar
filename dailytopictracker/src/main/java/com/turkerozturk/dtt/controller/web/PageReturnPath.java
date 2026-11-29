@@ -14,6 +14,10 @@ final class PageReturnPath {
         return entryId == null ? path : path + "#result-entry-" + entryId;
     }
 
+    static String trackerTopics(String value) {
+        return localPath(value, "/entry-filter/upcoming", "/entry-filter/all-topics");
+    }
+
     static String topicList(String value) {
         return value == null || value.isEmpty() ? null : localPath(value, "/topics");
     }

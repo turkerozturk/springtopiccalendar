@@ -69,6 +69,11 @@
         return path + "?" + new URLSearchParams(params);
     }
 
+    function pivotReturnParams() {
+        const browseReturn = container.dataset.trackerReturn;
+        return browseReturn ? { returnPage: "trackerTopics", browseReturn } : { returnPage: "pivottable" };
+    }
+
     function paintCell(cell, entry, predictionDate = entry?.predictionDate) {
         const predicted = predictionDate === cell.dataset.dateLocal;
         if (cell.classList.contains("day-tracker-topic")) {
@@ -92,7 +97,7 @@
             cell.dataset.entryId = entry.id;
             cell.dataset.oldStatus = entry.status;
             cell.classList.add("status-" + entry.status);
-            link.dataset.href = entryUrl(dialog.dataset.entryEditUrl + "/" + entry.id, { categoryId, returnPage: "pivottable" });
+            link.dataset.href = entryUrl(dialog.dataset.entryEditUrl + "/" + entry.id, { categoryId, ...pivotReturnParams() });
             const content = document.createElement("span");
             content.title = "Entry ID: " + entry.id;
             if (entry.hasNote) {
@@ -110,7 +115,7 @@
                 cell.dataset.oldStatus = "3";
                 cell.classList.add("status-3");
             }
-            link.dataset.href = entryUrl(dialog.dataset.entryNewUrl, { topicId, dateYmd: dateLocal, categoryId, returnPage: "pivottable" });
+            link.dataset.href = entryUrl(dialog.dataset.entryNewUrl, { topicId, dateYmd: dateLocal, categoryId, ...pivotReturnParams() });
             link.title = "Add New Entry";
             link.classList.add("add-new-entry");
             link.textContent = "+";
@@ -239,6 +244,7 @@
         mutate(async () => {
             const result = await request(dialog.dataset.cellUrl + "/" + entryId + "?" + params, "DELETE");
             paintCell(cell, null, result.predictionDate);
+            cell.dispatchEvent(new Event("tracker-entry-deleted", { bubbles: true }));
         }, "Could not delete the entry.");
     });
 

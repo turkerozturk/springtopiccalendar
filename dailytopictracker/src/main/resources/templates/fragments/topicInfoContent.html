@@ -36,10 +36,19 @@
   <script th:inline="javascript">
     /*<![CDATA[*/
     document.getElementById("topicInfoName").innerText = /*[[${topic.name}]]*/ "";
-    document.getElementById("topicInfoEditLink").href =
-        /*[[@{/topics/edit/{id}(id=${topic.id}, returnPage='pivottable')}]]*/ "#";
-    document.getElementById("topicInfoAddEntryLink").href =
-        /*[[@{/entries/new(topicId=${topic.id}, returnPage='topics', categoryId=${topic.category.id})}]]*/ "#";
+    (function () {
+        const trackerReturn = document.getElementById("pivot-table")?.dataset.trackerReturn;
+        const editUrl = new URL(/*[[@{/topics/edit/{id}(id=${topic.id}, returnPage='pivottable')}]]*/ "#", location.href);
+        const entryUrl = new URL(/*[[@{/entries/new(topicId=${topic.id}, returnPage='topics', categoryId=${topic.category.id})}]]*/ "#", location.href);
+        if (trackerReturn) {
+            editUrl.searchParams.set("returnPage", "trackerTopics");
+            editUrl.searchParams.set("listReturn", trackerReturn);
+            entryUrl.searchParams.set("returnPage", "trackerTopics");
+            entryUrl.searchParams.set("browseReturn", trackerReturn);
+        }
+        document.getElementById("topicInfoEditLink").href = editUrl.href;
+        document.getElementById("topicInfoAddEntryLink").href = entryUrl.href;
+    })();
     document.getElementById("topicInfoEntriesListLink").href =
         /*[[@{/entries(topicId=${topic.id})}]]*/ "#";
     /*]]>*/

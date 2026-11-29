@@ -345,10 +345,12 @@ public class TopicWebController {
 
         model.addAttribute("dateMillisYmd", dateMillisYmd);
         //System.out.println("edit ********* " + dateMillisYmd);
-        String listPath = PageReturnPath.topicList(listReturn);
+        boolean fromTracker = "trackerTopics".equals(returnPage);
+        String listPath = fromTracker ? PageReturnPath.trackerTopics(listReturn) : PageReturnPath.topicList(listReturn);
         if (listPath != null) {
             model.addAttribute("listReturn", listPath);
-            model.addAttribute("topicListPath", topic.getId() == null ? listPath : PageReturnPath.topicAnchor(listPath, topic.getId()));
+            model.addAttribute("topicListPath", fromTracker || topic.getId() == null
+                    ? listPath : PageReturnPath.topicAnchor(listPath, topic.getId()));
         }
         return "topics/topic-form"; // Aynı formu kullanacağız
     }
@@ -364,7 +366,8 @@ public class TopicWebController {
                               @ModelAttribute("topic") Topic topic,
                               Model model,
                               @RequestParam(required = false) Long dateMillisYmd) {
-        String listPath = PageReturnPath.topicList(listReturn);
+        boolean fromTracker = "trackerTopics".equals(returnPage);
+        String listPath = fromTracker ? PageReturnPath.trackerTopics(listReturn) : PageReturnPath.topicList(listReturn);
         // Veritabanından topic bul
         Topic existingTopic = topicService
                 .getTopicById(id)
@@ -402,7 +405,7 @@ public class TopicWebController {
             topicTags.replaceTags(id, topicTags.parseTags(tagLines));
         }
         if (listPath != null) {
-            return "redirect:" + PageReturnPath.topicAnchor(listPath, existingTopic.getId());
+            return "redirect:" + (fromTracker ? listPath : PageReturnPath.topicAnchor(listPath, existingTopic.getId()));
         }
 
 

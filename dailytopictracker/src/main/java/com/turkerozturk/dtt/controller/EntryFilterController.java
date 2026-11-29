@@ -22,14 +22,23 @@ package com.turkerozturk.dtt.controller;
 
 import com.turkerozturk.dtt.entity.CategoryGroup;
 import com.turkerozturk.dtt.service.CategoryService;
+import com.turkerozturk.dtt.service.CategoryProfileService;
+import com.turkerozturk.dtt.service.TopicTagService;
+import com.turkerozturk.dtt.service.TrackerTopicService;
 import com.turkerozturk.dtt.service.TopicService;
 import jakarta.servlet.http.HttpSession;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Controller;
+import org.springframework.util.MultiValueMap;
 import org.springframework.ui.Model;
 import org.springframework.validation.BindingResult;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
+import org.springframework.web.util.UriComponentsBuilder;
+import org.springframework.web.util.UriUtils;
 import com.turkerozturk.dtt.component.AppTimeZoneProvider;
 import com.turkerozturk.dtt.dto.FilterDto;
 import com.turkerozturk.dtt.dto.TopicDto;
@@ -38,12 +47,14 @@ import com.turkerozturk.dtt.entity.Entry;
 import com.turkerozturk.dtt.entity.Topic;
 import com.turkerozturk.dtt.service.FilterService;
 
+import java.nio.charset.StandardCharsets;
 import java.text.Collator;
 import java.time.DayOfWeek;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.*;
+import java.util.function.BiFunction;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
@@ -67,14 +78,21 @@ public class EntryFilterController {
     private final FilterService filterService;
 
     private final CategoryService categoryService;
+    private final CategoryProfileService profiles;
+    private final TopicTagService tags;
+    private final TrackerTopicService trackerTopics;
 
     public EntryFilterController(AppTimeZoneProvider timeZoneProvider,
                                  TopicService topicService,
-                                 FilterService filterService, CategoryService categoryService) {
+                                 FilterService filterService, CategoryService categoryService,
+                                 CategoryProfileService profiles, TopicTagService tags, TrackerTopicService trackerTopics) {
         this.timeZoneProvider = timeZoneProvider;
         this.topicService = topicService;
         this.filterService = filterService;
         this.categoryService = categoryService;
+        this.profiles = profiles;
+        this.tags = tags;
+        this.trackerTopics = trackerTopics;
     }
 
     @Value("${week.start.day:MONDAY}")
@@ -85,6 +103,74 @@ public class EntryFilterController {
 
     @Value("${tracker.date-range.after-days:7}")
     private int nextRangeDays;
+
+    @GetMapping("/{view:upcoming|all-topics}")
+    public String browseTopics(@PathVariable String view, Model model,
+                               @RequestParam(defaultValue = "1") int page,
+                               @RequestParam(defaultValue = "30") int size,
+                               @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+                               @RequestParam MultiValueMap<String, String> query) {
+        boolean upcoming = view.equals("upcoming");
+        ZoneId zone = timeZoneProvider.getZoneId();
+        LocalDate today = LocalDate.now(zone);
+        LocalDate week = filterService.getStartOfWeek(today, DayOfWeek.valueOf(startDayOfWeek.toUpperCase()));
+        LocalDate defaultStart = week.minusDays(previousRangeDays);
+        int days = Math.max(1, previousRangeDays + 7 + nextRangeDays);
+        LocalDate start = from == null ? defaultStart : from;
+        if (start.getYear() < 1 || start.getYear() > 9999 || start.plusDays(days - 1L).getYear() > 9999) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid tracker date range");
+        }
+        var include = query.getOrDefault("includeTag", List.of()).stream().filter(tag -> !tag.isBlank()).distinct().toList();
+        var exclude = query.getOrDefault("excludeTag", List.of()).stream().filter(tag -> !tag.isBlank()).distinct().toList();
+        var profile = profiles.getActiveProfile().orElse(null);
+        Long entryFrom = upcoming ? today.atStartOfDay(zone).toInstant().toEpochMilli() : null;
+        var topics = trackerTopics.browse(profile == null ? null : profile.getId(), entryFrom, include, exclude,
+                Math.max(1, page) - 1, Math.max(1, Math.min(100, size)));
+
+        var filter = new FilterDto();
+        filter.setStartDate(start);
+        filter.setEndDate(start.plusDays(days - 1L));
+        filter.setTopicIds(topics.stream().map(Topic::getId).toList());
+        // The legacy entry filter interprets an empty ID list as all topics.
+        var entries = topics.isEmpty() ? List.<Entry>of() : filterService.filterEntries(filter);
+        var dateRange = filterService.buildDateRangeList(start, filter.getEndDate());
+        var pivot = buildPivotData(entries, dateRange, topics.getContent(), null, true);
+
+        var path = "/entry-filter/" + view;
+        BiFunction<LocalDate, Integer, String> url = (day, number) -> {
+            var builder = UriComponentsBuilder.fromPath(path).queryParam("from", day)
+                    .queryParam("page", number).queryParam("size", topics.getSize()).queryParam("tags", 1);
+            include.forEach(tag -> builder.queryParam("includeTag", UriUtils.encode(tag, StandardCharsets.UTF_8)));
+            exclude.forEach(tag -> builder.queryParam("excludeTag", UriUtils.encode(tag, StandardCharsets.UTF_8)));
+            return builder.build(true).toUriString();
+        };
+
+        int currentPage = topics.getNumber() + 1;
+        model.addAttribute("trackerMode", view);
+        model.addAttribute("trackerPath", path);
+        model.addAttribute("trackerTitle", upcoming ? "Tracker · Upcoming Entries" : "Tracker · All Topics");
+        model.addAttribute("trackerProfile", profile);
+        model.addAttribute("trackerPage", topics);
+        model.addAttribute("trackerDatePrevious", start.minusDays(days).getYear() >= 1
+                ? url.apply(start.minusDays(days), currentPage) : null);
+        model.addAttribute("trackerDateNext", start.plusDays(2L * days - 1).getYear() <= 9999
+                ? url.apply(start.plusDays(days), currentPage) : null);
+        model.addAttribute("trackerDateToday", url.apply(defaultStart, currentPage));
+        model.addAttribute("trackerPagePrevious", topics.hasPrevious() ? url.apply(start, currentPage - 1) : null);
+        model.addAttribute("trackerPageNext", topics.hasNext() ? url.apply(start, currentPage + 1) : null);
+        model.addAttribute("trackerReturn", url.apply(start, currentPage));
+        model.addAttribute("trackerTags", tags.allTags());
+        model.addAttribute("includeTags", include);
+        model.addAttribute("excludeTags", exclude);
+        model.addAttribute("filterDto", filter);
+        model.addAttribute("pivotData", pivot);
+        model.addAttribute("dateFormat", dateFormat);
+        model.addAttribute("dateFormatTitle", dateFormatTitle);
+        model.addAttribute("startOfWeek", week);
+        model.addAttribute("today", today);
+        model.addAttribute("zoneId", zone);
+        return "view-tracker/filter-form";
+    }
 
     /**
      * Filtre formunu ilk kez açarken varsayılan değerleri doldurup
@@ -537,6 +623,11 @@ public class EntryFilterController {
             List<Topic> selectedTopics,
             Integer entriesThreshold
     ) {
+        return buildPivotData(filteredEntries, dateRange, selectedTopics, entriesThreshold, false);
+    }
+
+    private PivotData buildPivotData(List<Entry> filteredEntries, List<LocalDate> dateRange,
+                                    List<Topic> selectedTopics, Integer entriesThreshold, boolean keepTopicOrder) {
         // --- 1) pre-count entries per topic ---
         Map<Long, Integer> preCount = new HashMap<>();
         for (Topic t : selectedTopics) {
@@ -549,7 +640,7 @@ public class EntryFilterController {
         }
 
         // --- 2) only include topics meeting threshold ---
-        Map<Long, Topic> topicMap = new HashMap<>();
+        Map<Long, Topic> topicMap = keepTopicOrder ? new LinkedHashMap<>() : new HashMap<>();
         Map<Long, Map<LocalDate, List<Entry>>> pivotMap = new HashMap<>();
         Map<Long, Integer> topicEntryCount = new HashMap<>();
 
@@ -606,6 +697,9 @@ public class EntryFilterController {
 
         // --- 5) sorted topic list for the UI ---
         List<Topic> topicList = new ArrayList<>(topicMap.values());
+        if (keepTopicOrder) {
+            return new PivotData(dateRange, topicList, pivotMap, topicEntryCount);
+        }
 
         // 1) Locale nesnesi
         Locale locale = Locale.forLanguageTag(appLocale);

@@ -1360,7 +1360,8 @@ public class EntryController {
         boolean fromTree = "topicTree".equals(returnPage) && formEntry.getId() == null;
         boolean inlineTree = fromTree && "true".equals(request.getHeader("X-Topic-Tree"));
         boolean fromTopic = (fromTree || returnsToTopic(returnPage)) && formEntry.getId() == null;
-        boolean hasReturnLocation = "entryList".equals(returnPage) || "entryBrowse".equals(returnPage);
+        boolean hasReturnLocation = "entryList".equals(returnPage) || "entryBrowse".equals(returnPage)
+                || "trackerTopics".equals(returnPage);
         String topicListPath = fromTopic ? PageReturnPath.topicList(listReturn) : null;
         if (fromTopic || hasReturnLocation) {
             Long topicId = formEntry.getTopic() == null ? null : formEntry.getTopic().getId();
@@ -1602,6 +1603,9 @@ public class EntryController {
     private String entryReturnPath(String returnPage, EntryListLocation location, String browseReturn, Long entryId) {
         if ("entryList".equals(returnPage)) {
             return location.path(entryId);
+        }
+        if ("trackerTopics".equals(returnPage)) {
+            return PageReturnPath.trackerTopics(browseReturn);
         }
         return "entryBrowse".equals(returnPage) ? PageReturnPath.entryBrowse(browseReturn, entryId) : null;
     }

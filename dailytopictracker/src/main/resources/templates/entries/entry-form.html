@@ -239,7 +239,7 @@
           onsubmit="return confirm('Delete this entry?')">
         <input type="hidden" name="returnPage" th:value="${returnPage}">
         <th:block th:fragment="entryReturnFields">
-            <input th:if="${returnPage == 'entryBrowse'}" type="hidden" name="browseReturn" th:value="${browseReturn}">
+            <input th:if="${returnPage == 'entryBrowse' or returnPage == 'trackerTopics'}" type="hidden" name="browseReturn" th:value="${browseReturn}">
             <input th:if="${entryListLocation.listTopicId != null}" type="hidden" name="listTopicId"
                    th:value="${entryListLocation.listTopicId}">
             <input type="hidden" name="listPage" th:value="${entryListLocation.listPage}">

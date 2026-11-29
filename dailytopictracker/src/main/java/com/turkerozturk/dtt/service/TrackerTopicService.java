@@ -1,0 +1,85 @@
+package com.turkerozturk.dtt.service;
+
+import com.turkerozturk.dtt.entity.Topic;
+import com.turkerozturk.dtt.repository.TopicRepository;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.jdbc.core.ConnectionCallback;
+import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.sqlite.Collation;
+import org.sqlite.SQLiteConnection;
+
+import java.text.Collator;
+import java.util.List;
+import java.util.Locale;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+
+@Service
+public class TrackerTopicService {
+    private static final String ORDER = "dtt_tracker_order";
+
+    private final NamedParameterJdbcTemplate jdbc;
+    private final TopicRepository topics;
+    private final Locale locale;
+
+    public TrackerTopicService(NamedParameterJdbcTemplate jdbc, TopicRepository topics,
+                               @Value("${app.locale:en}") String language) {
+        this.jdbc = jdbc;
+        this.topics = topics;
+        this.locale = Locale.forLanguageTag(language);
+    }
+
+    @Transactional(readOnly = true)
+    public Page<Topic> browse(Long profileId, Long entryFrom, List<String> include, List<String> exclude,
+                              int pageIndex, int size) {
+        var filter = new StringBuilder(" FROM topics t WHERE 1=1");
+        var params = new MapSqlParameterSource();
+        if (profileId != null) {
+            filter.append("""
+                     AND t.category_id IN (SELECT category_id FROM category_profile_categories WHERE profile_id = :profileId)
+                    """);
+            params.addValue("profileId", profileId);
+        }
+        if (entryFrom != null) {
+            filter.append("""
+                     AND EXISTS (SELECT 1 FROM entries e WHERE e.topic_id = t.id AND e.date_millis_ymd >= :entryFrom)
+                    """);
+            params.addValue("entryFrom", entryFrom);
+        }
+        TopicTagService.appendTopicFilter(filter, params, include, exclude);
+
+        long count = jdbc.queryForObject("SELECT COUNT(*)" + filter, params, Long.class);
+        int lastPage = (int) Math.min(Integer.MAX_VALUE, Math.max(0, (count - 1) / size));
+        var page = PageRequest.of(Math.min(pageIndex, lastPage), size);
+        if (count == 0) return Page.empty(page);
+
+        params.addValue("limit", page.getPageSize()).addValue("offset", page.getOffset());
+        var ids = jdbc.getJdbcOperations().execute((ConnectionCallback<List<Long>>) connection -> {
+            // The transaction keeps the collation registration and query on the same SQLite connection.
+            var sqlite = connection.unwrap(SQLiteConnection.class);
+            var collator = Collator.getInstance(locale);
+            collator.setStrength(Collator.PRIMARY);
+            Collation.create(sqlite, ORDER, new Collation() {
+                @Override
+                protected int xCompare(String left, String right) {
+                    return collator.compare(left, right);
+                }
+            });
+            try {
+                return jdbc.queryForList("SELECT t.id" + filter
+                        + " ORDER BY t.is_pinned DESC, t.name COLLATE " + ORDER + ", t.id LIMIT :limit OFFSET :offset",
+                        params, Long.class);
+            } finally {
+                Collation.destroy(sqlite, ORDER);
+            }
+        });
+        var rows = topics.findAllById(ids).stream().collect(Collectors.toMap(Topic::getId, Function.identity()));
+        return new PageImpl<>(ids.stream().map(rows::get).toList(), page, count);
+    }
+}

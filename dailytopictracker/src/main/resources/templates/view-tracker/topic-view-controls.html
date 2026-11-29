@@ -1,0 +1,60 @@
+<section xmlns:th="http://www.thymeleaf.org" th:fragment="controls" class="container-fluid text-center my-2">
+    <h1 class="h5 mb-2" th:text="${trackerTitle}">Tracker</h1>
+    <p class="small mb-2" th:if="${trackerProfile != null}">
+        Profile <span class="fw-semibold" th:text="${trackerProfile.name}"></span>
+    </p>
+
+    <nav class="d-flex flex-wrap justify-content-center gap-2 mb-2" aria-label="Tracker date range">
+        <a th:if="${trackerDatePrevious != null}" th:href="@{${trackerDatePrevious}}"
+           class="btn btn-sm btn-secondary" title="Previous Date Range">◀️date</a>
+        <a th:href="@{${trackerDateToday}}" class="btn btn-sm btn-outline-secondary">Today</a>
+        <a th:if="${trackerDateNext != null}" th:href="@{${trackerDateNext}}"
+           class="btn btn-sm btn-secondary" title="Next Date Range">date▶️</a>
+    </nav>
+
+    <form id="tracker-topic-filters" th:action="@{${trackerPath}}" method="get"
+          class="d-flex flex-wrap align-items-start justify-content-center gap-2 mb-2">
+        <input type="hidden" name="tags" value="1">
+        <label class="d-flex align-items-center gap-2">
+            Start date <input class="form-control form-control-sm w-auto" type="date" name="from"
+                              required th:value="${filterDto.startDate}">
+        </label>
+        <label class="d-flex align-items-center gap-2">
+            Topics per page <input class="form-control form-control-sm w-auto" type="number" name="size"
+                                   min="1" max="100" required th:value="${trackerPage.size}">
+        </label>
+        <details>
+            <summary class="btn btn-sm btn-outline-secondary">
+                Tags <span th:if="${!includeTags.empty or !excludeTags.empty}"
+                           th:text="|${includeTags.size() + excludeTags.size()} selected|"></span>
+            </summary>
+            <div class="d-flex flex-wrap justify-content-center gap-2 mt-2">
+                <label class="text-start">
+                    Include any
+                    <select class="form-select form-select-sm" name="includeTag" multiple size="4">
+                        <option th:each="tag : ${trackerTags}" th:value="${tag}" th:text="${tag}"
+                                th:selected="${includeTags.contains(tag)}"></option>
+                    </select>
+                </label>
+                <label class="text-start">
+                    Exclude any
+                    <select class="form-select form-select-sm" name="excludeTag" multiple size="4">
+                        <option th:each="tag : ${trackerTags}" th:value="${tag}" th:text="${tag}"
+                                th:selected="${excludeTags.contains(tag)}"></option>
+                    </select>
+                </label>
+            </div>
+            <button type="button" class="btn btn-sm btn-link" id="tracker-clear-tags" hidden>Clear tags</button>
+        </details>
+        <button class="btn btn-sm btn-primary" type="submit">Apply</button>
+    </form>
+
+    <nav class="d-flex flex-wrap align-items-center justify-content-center gap-2" aria-label="Tracker topic pages">
+        <a th:if="${trackerPagePrevious != null}" th:href="@{${trackerPagePrevious}}"
+           rel="prev" class="btn btn-sm btn-outline-secondary">Previous topics</a>
+        <span th:if="${!trackerPage.empty}"
+              th:text="|Page ${trackerPage.number + 1} of ${trackerPage.totalPages} · ${trackerPage.totalElements} topics|"></span>
+        <a th:if="${trackerPageNext != null}" th:href="@{${trackerPageNext}}"
+           rel="next" class="btn btn-sm btn-outline-secondary">Next topics</a>
+    </nav>
+</section>
