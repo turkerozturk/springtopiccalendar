@@ -99,6 +99,7 @@ public class TopicWebController {
         String listPath = PageReturnPath.topicList(listReturn);
         model.addAttribute("listCategoryId", returnCategory);
         model.addAttribute("listReturn", listPath);
+        model.addAttribute("topicDetailPath", historyFilter.returnPath(id, returnCategory, listPath));
         model.addAttribute("topicListPath", PageReturnPath.topicAnchor(
                 listPath != null ? listPath : "/topics?categoryId=" + returnCategory, id));
         String error = historyFilter.validationMessage();
@@ -347,12 +348,10 @@ public class TopicWebController {
 
         model.addAttribute("dateMillisYmd", dateMillisYmd);
         //System.out.println("edit ********* " + dateMillisYmd);
-        boolean fromTracker = "trackerTopics".equals(returnPage);
-        String listPath = fromTracker ? PageReturnPath.trackerTopics(listReturn) : PageReturnPath.topicList(listReturn);
-        if (listPath != null) {
-            model.addAttribute("listReturn", listPath);
-            model.addAttribute("topicListPath", fromTracker || topic.getId() == null
-                    ? listPath : PageReturnPath.topicAnchor(listPath, topic.getId()));
+        String location = PageReturnPath.topicEditLocation(returnPage, listReturn, id);
+        if (location != null) {
+            model.addAttribute("listReturn", listReturn);
+            model.addAttribute("topicListPath", location);
         }
         return "topics/topic-form"; // Aynı formu kullanacağız
     }
@@ -368,8 +367,7 @@ public class TopicWebController {
                               @ModelAttribute("topic") Topic topic,
                               Model model,
                               @RequestParam(required = false) Long dateMillisYmd) {
-        boolean fromTracker = "trackerTopics".equals(returnPage);
-        String listPath = fromTracker ? PageReturnPath.trackerTopics(listReturn) : PageReturnPath.topicList(listReturn);
+        String location = PageReturnPath.topicEditLocation(returnPage, listReturn, id);
         // Veritabanından topic bul
         Topic existingTopic = topicService
                 .getTopicById(id)
@@ -406,8 +404,8 @@ public class TopicWebController {
         if (tagLines != null) {
             topicTags.replaceTags(id, topicTags.parseTags(tagLines));
         }
-        if (listPath != null) {
-            return "redirect:" + (fromTracker ? listPath : PageReturnPath.topicAnchor(listPath, existingTopic.getId()));
+        if (location != null) {
+            return "redirect:" + location;
         }
 
 

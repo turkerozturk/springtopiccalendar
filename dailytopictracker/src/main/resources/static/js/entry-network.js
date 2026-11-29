@@ -2,6 +2,7 @@
     const page = document.getElementById("entry-network");
     const filter = document.getElementById("entry-network-filter");
     const canvas = document.getElementById("entry-network-map");
+    const topicInfo = document.getElementById("entry-network-topic-info");
     const pairs = document.getElementById("entry-network-pairs");
     const status = document.getElementById("entry-network-status");
     const details = document.getElementById("entry-network-events");
@@ -150,7 +151,7 @@
         const y = event.clientY - box.top;
         for (const [id, point] of points) {
             if (Math.hypot(point.x - x, point.y - y) <= 11) {
-                if (id !== focus) location.href = focusUrl(id);
+                location.href = id === focus ? topicInfo.href : focusUrl(id);
                 return;
             }
         }

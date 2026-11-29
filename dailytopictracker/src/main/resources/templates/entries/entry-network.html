@@ -40,8 +40,11 @@
     <div class="row g-3">
         <section class="col-xl-8" aria-label="Network map">
             <div class="bg-body border rounded p-2">
+                <a id="entry-network-topic-info" th:if="${focusTopic != null}" class="btn btn-sm btn-outline-primary m-2 text-break"
+                   th:href="@{/topics/{id}(id=${focusTopic.id})}" th:text="|Topic info · ${focusTopic.name}|">Topic info</a>
                 <canvas id="entry-network-map" role="img" aria-label="Topic network. The pairs list provides the same connections."></canvas>
-                <p class="small mb-1 px-2">Lines connect topics recorded in the same event. Select a topic to focus or a line to see its events.</p>
+                <p class="small mb-1 px-2">Lines connect topics recorded in the same event. Select a topic to focus or a line to see its events.
+                    <span th:if="${focusTopic != null}">Select the center topic to open its info.</span></p>
                 <p id="entry-network-status" class="small mb-1 px-2" role="status">Loading network…</p>
             </div>
         </section>

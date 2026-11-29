@@ -1,5 +1,7 @@
 package com.turkerozturk.dtt.helper;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
+
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.ByteArrayResource;
 import org.springframework.core.io.Resource;
@@ -9,11 +11,15 @@ import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.io.BufferedReader;
 import java.io.IOException;
+import java.io.InputStreamReader;
 import java.net.JarURLConnection;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
+import java.text.Normalizer;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -34,6 +40,7 @@ public final class EntityIcons {
     private static final int MAX_CUSTOM_BYTES = 256 * 1024;
     private static final Pattern NAME = Pattern.compile("[a-z0-9][a-z0-9-]{0,79}");
     private static final Pattern CUSTOM_FILE = Pattern.compile("[a-z0-9][a-z0-9-]{0,79}\\.(svg|png|webp)");
+    private static final Pattern ACCENTS = Pattern.compile("\\p{M}+");
     private static final MediaType SVG = MediaType.valueOf("image/svg+xml");
 
     private final Path customDirectory;
@@ -44,6 +51,7 @@ public final class EntityIcons {
             new IconSet("tabler-filled", "Tabler Filled"),
             new IconSet("box", "Boxicons Regular"),
             new IconSet("box-solid", "Boxicons Solid"),
+            new IconSet("twemoji", "Twemoji Color"),
             new IconSet("custom", "Custom"));
 
     public EntityIcons(@Value("${dtt.icons.custom-directory:custom-icons}") String directory) throws IOException {
@@ -55,6 +63,7 @@ public final class EntityIcons {
         loadSvgSet(catalog, "tabler-filled", "tabler__icons/3.53.0", "icons/filled", "");
         loadSvgSet(catalog, "box", "boxicons/2.1.4", "svg/regular", "bx-");
         loadSvgSet(catalog, "box-solid", "boxicons/2.1.4", "svg/solid", "bxs-");
+        loadTwemoji(catalog);
         builtIn = Collections.unmodifiableMap(catalog);
     }
 
@@ -89,6 +98,26 @@ public final class EntityIcons {
         catalog.putAll(found);
     }
 
+    private static void loadTwemoji(Map<String, Asset> catalog) throws IOException {
+        String svgPath = "META-INF/resources/webjars/github-com-jdecked-twemoji/14.1.0/svg/";
+        Resource names = new ClassPathResource("META-INF/dtt-twemoji.tsv");
+        try (var reader = new BufferedReader(new InputStreamReader(names.getInputStream(), StandardCharsets.UTF_8))) {
+            String line;
+            while ((line = reader.readLine()) != null) {
+                String[] fields = line.split("\t", 3);
+                if (fields.length != 3 || !NAME.matcher(fields[0]).matches()) {
+                    throw new IOException("Invalid Twemoji catalog row: " + line);
+                }
+                var svg = new ClassPathResource(svgPath + fields[0] + ".svg");
+                String key = "twemoji:" + fields[0];
+                if (!svg.exists() || catalog.putIfAbsent(
+                        key, new Asset(new Icon(key, fields[1], "twemoji", fields[2]), svg, SVG)) != null) {
+                    throw new IOException("Missing or duplicate Twemoji asset: " + fields[0]);
+                }
+            }
+        }
+    }
+
     public List<IconSet> sets() {
         return sets;
     }
@@ -112,13 +141,13 @@ public final class EntityIcons {
     }
 
     public Results search(String set, String query, int page) {
-        String[] words = query.toLowerCase(Locale.ROOT).strip().split("[\\s-]+");
+        String[] words = searchKey(query).strip().split("[\\s-]+");
         Stream<Icon> icons = builtIn.values().stream().map(Asset::icon);
         if (set.isEmpty() || set.equals("custom")) icons = Stream.concat(icons, customIcons().stream());
         var results = icons.filter(icon -> set.isEmpty() || set.equals(icon.set()))
                 .filter(icon -> {
-                    String label = icon.label().toLowerCase(Locale.ROOT);
-                    return Arrays.stream(words).allMatch(label::contains);
+                    String text = searchKey(icon.label()) + " " + icon.keywords();
+                    return Arrays.stream(words).allMatch(text::contains);
                 })
                 .skip((long) page * PAGE_SIZE).limit(PAGE_SIZE + 1L).toList();
         return new Results(results.stream().limit(PAGE_SIZE).toList(), results.size() > PAGE_SIZE);
@@ -179,7 +208,16 @@ public final class EntityIcons {
         return Character.toUpperCase(text.charAt(0)) + text.substring(1);
     }
 
-    public record Icon(String key, String label, String set) {
+    private static String searchKey(String text) {
+        String lower = text.toLowerCase(Locale.ROOT).replace('ı', 'i');
+        return ACCENTS.matcher(Normalizer.normalize(lower, Normalizer.Form.NFD)).replaceAll("");
+    }
+
+    public record Icon(String key, String label, String set, @JsonIgnore String keywords) {
+        private Icon(String key, String label, String set) {
+            this(key, label, set, "");
+        }
+
         public boolean font() {
             return "fa".equals(set);
         }

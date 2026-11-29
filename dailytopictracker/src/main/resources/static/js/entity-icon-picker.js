@@ -6,6 +6,7 @@ document.querySelectorAll("[data-entity-icon-picker]").forEach(picker => {
     const label = picker.querySelector("[data-icon-label]");
     const value = picker.querySelector("[data-icon-value]");
     const status = picker.querySelector("[data-icon-status]");
+    const attribution = picker.querySelector("[data-icon-attribution]");
     const previous = picker.querySelector("[data-icon-prev]");
     const next = picker.querySelector("[data-icon-next]");
     let page = 0;
@@ -14,6 +15,7 @@ document.querySelectorAll("[data-entity-icon-picker]").forEach(picker => {
 
     function select(key, name) {
         value.value = key;
+        updateAttribution();
         const glyph = window.dttEntityIcon(key, picker.dataset.iconImage);
         preview.replaceChildren(...(glyph ? [glyph] : []));
         label.textContent = name;
@@ -22,10 +24,16 @@ document.querySelectorAll("[data-entity-icon-picker]").forEach(picker => {
         });
     }
 
+    function updateAttribution() {
+        attribution.hidden = !value.value.startsWith("twemoji:")
+            && !choices.querySelector("[data-key^='twemoji:']");
+    }
+
     function load(delay = 0) {
         clearTimeout(timer);
         pending?.abort();
         choices.replaceChildren();
+        updateAttribution();
         previous.hidden = true;
         next.hidden = true;
         if (!picker.open) return;
@@ -53,6 +61,7 @@ document.querySelectorAll("[data-entity-icon-picker]").forEach(picker => {
                     button.addEventListener("click", () => select(icon.key, icon.label));
                     choices.append(button);
                 }
+                updateAttribution();
                 choices.scrollTop = 0;
                 previous.hidden = page === 0;
                 next.hidden = !data.hasNext;
@@ -69,5 +78,6 @@ document.querySelectorAll("[data-entity-icon-picker]").forEach(picker => {
     next.addEventListener("click", () => { page++; load(); });
     picker.querySelector("[data-icon-clear]").addEventListener("click", () => select("", "No icon"));
     picker.addEventListener("toggle", () => load());
+    updateAttribution();
     if (picker.open) load();
 });

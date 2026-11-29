@@ -7,8 +7,9 @@ The icon picker uses local assets for topic, category and category group icons.
 | Font Awesome Free Solid | `org.webjars:font-awesome:6.7.2` | SIL OFL 1.1 for the webfont, CC BY 4.0 for standalone icon artwork, MIT for code. [Upstream license](https://github.com/FortAwesome/Font-Awesome/blob/6.7.2/LICENSE.txt) |
 | Tabler Icons (outline and filled) | `org.webjars.npm:tabler__icons:3.53.0` | MIT, © 2020–2026 Paweł Kuna. [Upstream license](https://github.com/tabler/tabler-icons/blob/main/LICENSE) |
 | Boxicons (regular and solid) | `org.webjars.npm:boxicons:2.1.4` | MIT, © 2015–2021 Aniket Suvarna. [Upstream project](https://github.com/box-icons/boxicons) |
+| Twemoji Color | `org.webjars.npm:github-com-jdecked-twemoji:14.1.0` | Unmodified graphics © Twitter, Inc. and other contributors, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Package code is MIT. [Upstream release](https://github.com/jdecked/twemoji/tree/v14.1.0) |
 
-Each WebJar includes the license text for its pinned version. The picker uses Tabler's general-purpose glyphs and the regular and solid Boxicons directories. Keep attribution and license notices with any icons you redistribute.
+The Font Awesome, Tabler and Boxicons WebJars include their license text. The Twemoji notice follows below. The picker uses Tabler's general-purpose glyphs and the regular and solid Boxicons directories. Keep attribution and license notices with any icons you redistribute.
 
 ## Add a custom icon
 
@@ -17,3 +18,31 @@ Each WebJar includes the license text for its pinned version. The picker uses Ta
 3. In a topic, category or category group form, reopen the **Icon** picker, select the **Custom** set and choose your file. Save the form. Files added to the existing directory are available without restarting or rebuilding.
 
 The database stores the file's key, for example `custom:morning-coffee.svg`. Keep the file name stable and copy the custom directory when moving the database to another installation.
+
+## Twemoji notice
+
+See the [upstream graphics license](https://github.com/jdecked/twemoji/blob/v14.1.0/LICENSE-GRAPHICS) for Twemoji artwork. Daily Topic Tracker uses the original SVGs.
+
+```text
+MIT License
+
+Copyright (c) 2021 Twitter
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```

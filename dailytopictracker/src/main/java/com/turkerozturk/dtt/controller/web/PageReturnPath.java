@@ -22,6 +22,13 @@ final class PageReturnPath {
         return value == null || value.isEmpty() ? null : localPath(value, "/topics");
     }
 
+    static String topicEditLocation(String returnPage, String value, long topicId) {
+        if ("trackerTopics".equals(returnPage)) return trackerTopics(value);
+        if ("topicDetail".equals(returnPage)) return localPath(value, "/topics/" + topicId);
+        String listPath = topicList(value);
+        return listPath == null ? null : topicAnchor(listPath, topicId);
+    }
+
     static String categoryList(String value) {
         return value == null || value.isEmpty() ? null : localPath(value, "/categories");
     }

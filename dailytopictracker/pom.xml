@@ -270,6 +270,16 @@
             </exclusions>
         </dependency>
 
+        <dependency>
+            <groupId>org.webjars.npm</groupId>
+            <artifactId>github-com-jdecked-twemoji</artifactId>
+            <version>14.1.0</version>
+            <!-- Only the packaged SVGs are used. -->
+            <exclusions>
+                <exclusion><groupId>*</groupId><artifactId>*</artifactId></exclusion>
+            </exclusions>
+        </dependency>
+
         <!-- https://mvnrepository.com/artifact/org.webjars/jquery -->
         <dependency>
             <groupId>org.webjars</groupId>
