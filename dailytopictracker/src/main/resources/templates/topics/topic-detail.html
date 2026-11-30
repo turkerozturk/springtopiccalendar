@@ -39,6 +39,7 @@
                th:href="@{/topics/edit/{id}(id=${topic.id},returnPage='topicDetail',listReturn=${topicDetailPath})}">Edit topic</a>
             <a class="btn btn-outline-secondary" th:href="@{/entries(topicId=${topic.id})}">All entries</a>
             <a class="btn btn-outline-secondary" th:href="@{/entry-network(topicId=${topic.id})}">Entry network</a>
+            <a class="btn btn-outline-secondary" th:href="@{/export/loop(topicId=${topic.id})}">Export to Loop</a>
             <a class="btn btn-outline-secondary" th:href="@{/topics/merge(sourceId=${topic.id})}">Merge topic</a>
         </div>
     </header>

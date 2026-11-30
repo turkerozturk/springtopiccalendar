@@ -169,7 +169,7 @@ public class LoopBackupReader {
     }
 
     private static Repetition repetition(LocalDate day, long value, String note, boolean numeric) {
-        if (numeric && value != -1) {
+        if (numeric && value != -1 && value != 3) {
             String quantity = BigDecimal.valueOf(value, 3).stripTrailingZeros().toPlainString();
             return new Repetition(day, 0, join(quantity, note, "\n\n"));
         }
@@ -195,6 +195,7 @@ public class LoopBackupReader {
             metadata.append("\n- Frequency: ").append(numerator).append(" per ").append(denominator).append(" day(s)");
         }
         if (type == 1) {
+            metadata.append("\n- Type: Numeric");
             String unit = text(rows, "unit");
             if (!unit.isBlank()) metadata.append("\n- Unit: ").append(unit);
             String target = text(rows, "target_value");

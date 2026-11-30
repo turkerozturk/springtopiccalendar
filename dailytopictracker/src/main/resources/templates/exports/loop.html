@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Export to Loop Habit Tracker</title>
+    <link rel="stylesheet" th:href="@{/webjars/bootstrap/css/bootstrap.min.css}">
+    <script defer th:src="@{/js/loop-export.js}"></script>
+</head>
+<body>
+<main id="loop-export" class="container py-4" style="max-width: 64rem;" th:data-topics-url="@{/export/loop/topics}">
+    <a th:href="@{/topics}">← Topics</a>
+    <h1 class="h3 mt-3">Export to Loop Habit Tracker</h1>
+    <p>Choose the topics to export with all their dated entries. In Loop, open <strong>Settings → Import data</strong> and select the downloaded SQLite file.</p>
+    <div class="alert alert-info">
+        Loop matches habits by identity. An import can update the name, settings, and matching dates of a habit that already exists in Loop.
+    </div>
+    <div class="row g-3">
+        <section class="col-lg-7" aria-labelledby="loop-find-title">
+            <div class="card card-body">
+                <h2 class="h5" id="loop-find-title">Find topics</h2>
+                <label for="loop-topic-search" class="visually-hidden">Topic name</label>
+                <input id="loop-topic-search" type="search" class="form-control mb-2" placeholder="Search topic names" maxlength="160" autocomplete="off">
+                <p id="loop-export-status" class="small mb-2" role="status">Loading topics…</p>
+                <ul id="loop-topic-results" class="list-group mb-2"></ul>
+                <div class="d-flex flex-wrap gap-2">
+                    <button id="loop-prev" class="btn btn-sm btn-outline-secondary" type="button" hidden>Previous</button>
+                    <button id="loop-next" class="btn btn-sm btn-outline-secondary" type="button" hidden>Next</button>
+                </div>
+            </div>
+        </section>
+        <section class="col-lg-5" aria-labelledby="loop-selected-title">
+            <div class="card card-body">
+                <h2 class="h5" id="loop-selected-title">Selected topics</h2>
+                <p id="loop-selected-count" class="small text-body-secondary" role="status"></p>
+                <form id="loop-download" method="post" th:action="@{/export/loop/download}">
+                    <ul id="loop-selected" class="list-group mb-3">
+                        <li class="list-group-item text-break" th:if="${initial != null}" th:attr="data-id=${initial.id},data-name=${initial.name},data-category=${initial.category}">
+                            <span th:text="${initial.name}"></span>
+                            <input type="hidden" name="ids" th:value="${initial.id}">
+                        </li>
+                    </ul>
+                    <button id="loop-export-download" class="btn btn-primary" type="submit" th:disabled="${initial == null}">Download Loop backup</button>
+                </form>
+            </div>
+        </section>
+    </div>
+    <details class="mt-3">
+        <summary>How entries are converted</summary>
+        <ul class="mt-2">
+            <li>Done becomes Yes, Warning becomes No, and Not marked becomes Unknown.</li>
+            <li>DTT keeps the known numeric settings and skip markers of habits previously imported from Loop.</li>
+            <li>If multiple entries fall on one day, the first supplies the Loop value. Additional entries are included in the day's note.</li>
+        </ul>
+    </details>
+</main>
+</body>
+</html>
