@@ -104,6 +104,8 @@ public class TopicMergeService {
 
         if (selection.full()) {
             mergeTopicData(selection, plan.source(), plan.target());
+            jdbc.update("UPDATE loop_habit_links SET topic_id = ? WHERE topic_id = ?",
+                    selection.targetId(), selection.sourceId());
             if (jdbc.update("""
                     DELETE FROM topics WHERE id = ?
                     AND NOT EXISTS (SELECT 1 FROM entries WHERE topic_id = ?)

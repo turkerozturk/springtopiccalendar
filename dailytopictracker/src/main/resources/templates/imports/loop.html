@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Import Loop Habit Tracker</title>
+    <link rel="stylesheet" th:href="@{/webjars/bootstrap/css/bootstrap.min.css}">
+</head>
+<body>
+<main class="container py-4" style="max-width: 64rem;">
+    <a th:href="@{/}">← Home</a>
+    <h1 class="h3 mt-3">Import Loop Habit Tracker</h1>
+    <p th:if="${error != null}" class="alert alert-warning" role="alert" th:text="${error}"></p>
+
+    <section th:if="${result != null}" id="loop-result" class="card card-body mb-3" aria-labelledby="loop-result-title">
+        <h2 id="loop-result-title" class="h5">Import complete</h2>
+        <p th:text="|${result.newTopics} topics created · ${result.newEntries} entries added · ${result.skippedEntries} existing dates kept|"></p>
+        <p th:if="${result.ignoredRows > 0}" th:text="|${result.ignoredRows} duplicate or invalid source rows skipped|"></p>
+        <ul th:if="${!result.topics.isEmpty()}" class="list-unstyled mb-0">
+            <li th:each="topic : ${result.topics}">
+                <a th:href="@{/topics/{id}(id=${topic.id})}" th:text="${topic.name}" class="text-break"></a>
+            </li>
+        </ul>
+    </section>
+
+    <section th:if="${draft == null}" class="card card-body" aria-labelledby="loop-upload-title">
+        <h2 id="loop-upload-title" class="h5">Choose a backup</h2>
+        <p>In Loop Habit Tracker, open <strong>Settings → Export full backup</strong> and choose the resulting SQLite file here.</p>
+        <form id="loop-upload" method="post" th:action="@{/imports/loop/preview}" enctype="multipart/form-data">
+            <label for="loop-backup" class="form-label">Loop SQLite backup</label>
+            <input id="loop-backup" class="form-control mb-3" type="file" name="backup" accept=".db,.sqlite,.sqlite3" required>
+            <button class="btn btn-primary" type="submit">Preview import</button>
+        </form>
+    </section>
+
+    <section th:if="${draft != null}" th:with="preview=${draft.preview}" class="card card-body" aria-labelledby="loop-preview-title">
+        <h2 id="loop-preview-title" class="h5">Review import</h2>
+        <p class="small text-body-secondary" th:text="|Loop backup schema v${preview.version}|"></p>
+        <p id="loop-preview-counts" th:text="|${preview.newTopics} new topics · ${preview.newEntries} new entries · ${preview.skippedEntries} existing dates kept|"></p>
+        <p th:if="${preview.ignoredRows > 0}" th:text="|${preview.ignoredRows} duplicate or invalid source rows will be skipped.|"></p>
+        <p>New topics go in <strong>Loop Habits</strong>. Imported topics receive the <code>uhabits</code> tag.</p>
+
+        <div class="table-responsive" th:if="${!preview.habits.isEmpty()}">
+            <table class="table table-sm align-middle">
+                <thead><tr>
+                    <th scope="col">Loop habit</th><th scope="col">DTT topic</th>
+                    <th scope="col">New entries</th><th scope="col">Dates kept</th>
+                </tr></thead>
+                <tbody>
+                    <tr th:each="habit : ${preview.habits}">
+                        <th scope="row" class="text-break">
+                            <span th:text="${habit.sourceName}"></span>
+                            <small class="d-block text-body-secondary" th:if="${habit.numeric}">Numeric</small>
+                        </th>
+                        <td class="text-break">
+                            <span th:if="${habit.topicId == null}">New topic</span>
+                            <a th:if="${habit.topicId != null}" th:href="@{/topics/{id}(id=${habit.topicId})}" th:text="${habit.targetName}"></a>
+                        </td>
+                        <td th:text="${habit.newEntries}"></td>
+                        <td th:text="${habit.skippedEntries}"></td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+        <p th:if="${preview.habits.isEmpty()}">This backup has no habits to import.</p>
+        <details class="mb-3">
+            <summary>How entries are converted</summary>
+            <ul class="mt-2 mb-0">
+                <li>Completed yes/no habits become Done. Explicit misses become Warning.</li>
+                <li>Skipped, not scheduled, and unknown days become Not marked, with the Loop status in the note.</li>
+                <li>Numeric entries become Not marked and keep the original amount on the first line. The unit and target are kept in the topic description.</li>
+                <li>When an existing topic already has an entry for a day, DTT keeps that entry.</li>
+            </ul>
+        </details>
+        <div class="d-flex flex-wrap gap-2">
+            <form id="loop-apply" method="post" th:action="@{/imports/loop/apply}" th:if="${!preview.habits.isEmpty()}">
+                <input type="hidden" name="token" th:value="${draft.token}">
+                <button class="btn btn-primary" type="submit">Import habits</button>
+            </form>
+            <form method="post" th:action="@{/imports/loop/cancel}">
+                <button class="btn btn-outline-secondary" type="submit">Choose another backup</button>
+            </form>
+        </div>
+    </section>
+</main>
+</body>
+</html>
