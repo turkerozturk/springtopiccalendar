@@ -1,34 +1,72 @@
-<section xmlns:th="http://www.thymeleaf.org" th:fragment="controls" class="container-fluid text-center my-2">
-    <h1 class="h5 mb-2" th:text="${trackerTitle}">Tracker</h1>
-    <p class="small mb-2" th:if="${trackerProfile != null}">
-        Profile <span class="fw-semibold" th:text="${trackerProfile.name}"></span>
-    </p>
+<section xmlns:th="http://www.thymeleaf.org" th:fragment="controls" class="tracker-topic-controls"
+         th:classappend="${trackerMode == 'upcoming'} ? 'tracker-upcoming-controls' : ''">
+    <header class="tracker-topic-header">
+        <h1 class="h5 mb-0" th:text="${trackerTitle}">Tracker</h1>
+        <a th:if="${trackerMode == 'upcoming'}" th:href="@{/}" class="btn btn-sm btn-outline-secondary">Home</a>
+    </header>
 
-    <nav class="d-flex flex-wrap justify-content-center gap-2 mb-2" aria-label="Tracker date range">
+    <details th:if="${trackerMode == 'upcoming'}" id="tracker-controls-details" class="tracker-controls-details">
+        <summary>
+            <strong>Controls &amp; menu</strong>
+            <span class="small text-body-secondary" th:text="|Reference ${trackerReferenceDate}|"></span>
+        </summary>
+        <div class="tracker-controls-body">
+            <div th:replace="~{fragments/fragnavigation :: fragnavigation}"></div>
+            <p class="small mb-2">
+                <span th:text="|Showing ${filterDto.startDate} – ${filterDto.endDate}|"></span>
+                <span th:if="${trackerProfile != null}" th:text="| · Profile ${trackerProfile.name}|"></span>
+            </p>
+            <div th:replace="~{view-tracker/topic-view-controls :: fields}"></div>
+            <nav th:replace="~{view-tracker/topic-view-controls :: pages}"></nav>
+            <div th:replace="~{view-tracker/topic-view-controls :: sort}"></div>
+            <div th:replace="~{view-tracker/topic-view-controls :: mobileColumns}"></div>
+        </div>
+    </details>
+
+    <th:block th:unless="${trackerMode == 'upcoming'}">
+        <p class="small mb-2" th:if="${trackerProfile != null}">
+            Profile <span class="fw-semibold" th:text="${trackerProfile.name}"></span>
+        </p>
+        <div th:replace="~{view-tracker/topic-view-controls :: fields}"></div>
+        <nav th:replace="~{view-tracker/topic-view-controls :: pages}"></nav>
+    </th:block>
+</section>
+
+<div th:fragment="fields">
+    <nav class="d-flex flex-wrap gap-2 mb-2" aria-label="Tracker date range">
         <a th:if="${trackerDatePrevious != null}" th:href="@{${trackerDatePrevious}}"
            class="btn btn-sm btn-secondary" title="Previous Date Range">◀️date</a>
-        <a th:href="@{${trackerDateToday}}" class="btn btn-sm btn-outline-secondary">Today</a>
+        <a th:href="@{${trackerDateToday}}" class="btn btn-sm btn-outline-secondary"
+           th:text="${trackerReferenceDate != null ? 'Reset to today' : 'Today'}">Today</a>
         <a th:if="${trackerDateNext != null}" th:href="@{${trackerDateNext}}"
            class="btn btn-sm btn-secondary" title="Next Date Range">date▶️</a>
     </nav>
 
     <form id="tracker-topic-filters" th:action="@{${trackerPath}}" method="get"
-          class="d-flex flex-wrap align-items-start justify-content-center gap-2 mb-2">
+          class="tracker-topic-filter-form mb-2">
         <input type="hidden" name="tags" value="1">
-        <label class="d-flex align-items-center gap-2">
-            Start date <input class="form-control form-control-sm w-auto" type="date" name="from"
-                              required th:value="${filterDto.startDate}">
+        <label th:if="${trackerReferenceDate != null}">
+            Reference date
+            <input class="form-control form-control-sm" type="date" name="referenceDate" min="0001-01-01"
+                   max="9999-12-31" th:value="${trackerReferenceDate}" aria-describedby="tracker-reference-hint">
         </label>
-        <label class="d-flex align-items-center gap-2">
-            Topics per page <input class="form-control form-control-sm w-auto" type="number" name="size"
-                                   min="1" max="100" required th:value="${trackerPage.size}">
+        <label>
+            Start date
+            <input class="form-control form-control-sm" type="date" name="from" min="0001-01-01"
+                   th:max="${trackerMaxRangeStart}" th:required="${trackerReferenceDate == null}"
+                   th:value="${trackerRangeStart}" th:aria-describedby="${trackerReferenceDate != null ? 'tracker-start-hint' : null}">
         </label>
-        <details>
+        <label>
+            Topics per page
+            <input class="form-control form-control-sm tracker-topic-size" type="number" name="size"
+                   min="1" max="100" required th:value="${trackerPage.size}">
+        </label>
+        <details class="tracker-topic-tags">
             <summary class="btn btn-sm btn-outline-secondary">
                 Tags <span th:if="${!includeTags.empty or !excludeTags.empty}"
                            th:text="|${includeTags.size() + excludeTags.size()} selected|"></span>
             </summary>
-            <div class="d-flex flex-wrap justify-content-center gap-2 mt-2">
+            <div class="tracker-topic-tags-options mt-2">
                 <label class="text-start">
                     Include any
                     <select class="form-select form-select-sm" name="includeTag" multiple size="4">
@@ -48,13 +86,55 @@
         </details>
         <button class="btn btn-sm btn-primary" type="submit">Apply</button>
     </form>
+    <p th:if="${trackerReferenceDate != null}" class="tracker-date-help small text-body-secondary mb-2">
+        <span id="tracker-reference-hint">Topics need an entry on or after the reference date.</span>
+        <span id="tracker-start-hint">Leave Start date empty to show the reference week.</span>
+    </p>
+</div>
 
-    <nav class="d-flex flex-wrap align-items-center justify-content-center gap-2" aria-label="Tracker topic pages">
-        <a th:if="${trackerPagePrevious != null}" th:href="@{${trackerPagePrevious}}"
-           rel="prev" class="btn btn-sm btn-outline-secondary">Previous topics</a>
-        <span th:if="${!trackerPage.empty}"
-              th:text="|Page ${trackerPage.number + 1} of ${trackerPage.totalPages} · ${trackerPage.totalElements} topics|"></span>
-        <a th:if="${trackerPageNext != null}" th:href="@{${trackerPageNext}}"
-           rel="next" class="btn btn-sm btn-outline-secondary">Next topics</a>
-    </nav>
-</section>
+<nav th:fragment="pages" class="d-flex flex-wrap align-items-center justify-content-center gap-2" aria-label="Tracker topic pages">
+    <a th:if="${trackerPagePrevious != null}" th:href="@{${trackerPagePrevious}}"
+       rel="prev" class="btn btn-sm btn-outline-secondary">Previous topics</a>
+    <span th:if="${!trackerPage.empty}"
+          th:text="|Page ${trackerPage.number + 1} of ${trackerPage.totalPages} · ${trackerPage.totalElements} topics|"></span>
+    <a th:if="${trackerPageNext != null}" th:href="@{${trackerPageNext}}"
+       rel="next" class="btn btn-sm btn-outline-secondary">Next topics</a>
+</nav>
+
+<div th:fragment="sort" id="tracker-view-controls" class="tracker-view-controls" hidden>
+    <label for="tracker-sort-field">Sort by</label>
+    <select id="tracker-sort-field" class="form-select form-select-sm" aria-controls="pivot-table">
+        <option value="">Default order</option>
+        <option value="topic">Topic Name</option>
+        <option value="done">Visible Done Count</option>
+        <option value="prediction">Next Prediction Day</option>
+        <option value="last-done">Last Done Day</option>
+        <option value="first-warn">First Warn Day</option>
+        <option value="upcoming">Upcoming Note Day</option>
+        <option value="category" th:if="${filterDto.categoryId == null}">Category</option>
+    </select>
+    <button type="button" id="tracker-sort-direction" class="btn btn-sm btn-outline-secondary"
+            aria-controls="pivot-table" disabled>↑ Ascending</button>
+    <details class="tracker-view-options">
+        <summary>Tracker view</summary>
+        <label><input type="checkbox" id="tracker-group-pinned" checked> Keep pinned topics on top</label>
+        <fieldset>
+            <legend class="mb-1 fs-6">Show full column headings</legend>
+            <label><input type="checkbox" data-tracker-heading="topic" checked> Topic Name</label>
+            <label><input type="checkbox" data-tracker-heading="done" checked> Visible Done Count</label>
+            <label><input type="checkbox" data-tracker-heading="prediction" checked> Next Prediction Day</label>
+            <label><input type="checkbox" data-tracker-heading="last-done" checked> Last Done Day</label>
+            <label><input type="checkbox" data-tracker-heading="first-warn" checked> First Warn Day</label>
+            <label><input type="checkbox" data-tracker-heading="upcoming" checked> Upcoming Note Day</label>
+        </fieldset>
+    </details>
+</div>
+
+<div th:fragment="mobileColumns" id="col-carousel-controls" class="d-flex flex-wrap justify-content-end gap-2 my-1 d-md-none">
+    <button class="btn btn-sm btn-secondary" type="button" onclick="showPrevCol()">
+        <i class="fa-solid fa-chevron-left"></i> prev. col.
+    </button>
+    <button class="btn btn-sm btn-secondary" type="button" onclick="showNextCol()">
+        next col. <i class="fa-solid fa-chevron-right"></i>
+    </button>
+</div>

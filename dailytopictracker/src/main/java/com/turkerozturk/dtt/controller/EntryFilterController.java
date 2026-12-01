@@ -109,13 +109,22 @@ public class EntryFilterController {
                                @RequestParam(defaultValue = "1") int page,
                                @RequestParam(defaultValue = "30") int size,
                                @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+                               @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate referenceDate,
                                @RequestParam MultiValueMap<String, String> query) {
         boolean upcoming = view.equals("upcoming");
         ZoneId zone = timeZoneProvider.getZoneId();
         LocalDate today = LocalDate.now(zone);
-        LocalDate week = filterService.getStartOfWeek(today, DayOfWeek.valueOf(startDayOfWeek.toUpperCase()));
-        LocalDate defaultStart = week.minusDays(previousRangeDays);
+        LocalDate reference = upcoming && referenceDate != null ? referenceDate : today;
+        if (reference.getYear() < 1 || reference.getYear() > 9999) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid reference date");
+        }
+        LocalDate week = filterService.getStartOfWeek(reference, DayOfWeek.valueOf(startDayOfWeek.toUpperCase()));
         int days = Math.max(1, previousRangeDays + 7 + nextRangeDays);
+        LocalDate defaultStart = week.minusDays(previousRangeDays);
+        LocalDate firstDay = LocalDate.of(1, 1, 1);
+        LocalDate lastStart = LocalDate.of(9999, 12, 31).minusDays(days - 1L);
+        if (defaultStart.isBefore(firstDay)) defaultStart = firstDay;
+        if (defaultStart.isAfter(lastStart)) defaultStart = lastStart;
         LocalDate start = from == null ? defaultStart : from;
         if (start.getYear() < 1 || start.getYear() > 9999 || start.plusDays(days - 1L).getYear() > 9999) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid tracker date range");
@@ -123,7 +132,7 @@ public class EntryFilterController {
         var include = query.getOrDefault("includeTag", List.of()).stream().filter(tag -> !tag.isBlank()).distinct().toList();
         var exclude = query.getOrDefault("excludeTag", List.of()).stream().filter(tag -> !tag.isBlank()).distinct().toList();
         var profile = profiles.getActiveProfile().orElse(null);
-        Long entryFrom = upcoming ? today.atStartOfDay(zone).toInstant().toEpochMilli() : null;
+        Long entryFrom = upcoming ? reference.atStartOfDay(zone).toInstant().toEpochMilli() : null;
         var topics = trackerTopics.browse(profile == null ? null : profile.getId(), entryFrom, include, exclude,
                 Math.max(1, page) - 1, Math.max(1, Math.min(100, size)));
 
@@ -137,13 +146,18 @@ public class EntryFilterController {
         var pivot = buildPivotData(entries, dateRange, topics.getContent(), null, true);
 
         var path = "/entry-filter/" + view;
-        BiFunction<LocalDate, Integer, String> url = (day, number) -> {
-            var builder = UriComponentsBuilder.fromPath(path).queryParam("from", day)
-                    .queryParam("page", number).queryParam("size", topics.getSize()).queryParam("tags", 1);
+        BiFunction<LocalDate, LocalDate, UriComponentsBuilder> link = (day, cutoff) -> {
+            var builder = UriComponentsBuilder.fromPath(path)
+                    .queryParam("size", topics.getSize()).queryParam("tags", 1);
+            if (day != null) builder.queryParam("from", day);
+            if (cutoff != null) builder.queryParam("referenceDate", cutoff);
             include.forEach(tag -> builder.queryParam("includeTag", UriUtils.encode(tag, StandardCharsets.UTF_8)));
             exclude.forEach(tag -> builder.queryParam("excludeTag", UriUtils.encode(tag, StandardCharsets.UTF_8)));
-            return builder.build(true).toUriString();
+            return builder;
         };
+        LocalDate cutoff = upcoming ? referenceDate : null;
+        BiFunction<LocalDate, Integer, String> url = (day, number) -> link.apply(day, cutoff)
+                .queryParam("page", number).build(true).toUriString();
 
         int currentPage = topics.getNumber() + 1;
         model.addAttribute("trackerMode", view);
@@ -155,10 +169,14 @@ public class EntryFilterController {
                 ? url.apply(start.minusDays(days), currentPage) : null);
         model.addAttribute("trackerDateNext", start.plusDays(2L * days - 1).getYear() <= 9999
                 ? url.apply(start.plusDays(days), currentPage) : null);
-        model.addAttribute("trackerDateToday", url.apply(defaultStart, currentPage));
-        model.addAttribute("trackerPagePrevious", topics.hasPrevious() ? url.apply(start, currentPage - 1) : null);
-        model.addAttribute("trackerPageNext", topics.hasNext() ? url.apply(start, currentPage + 1) : null);
-        model.addAttribute("trackerReturn", url.apply(start, currentPage));
+        model.addAttribute("trackerDateToday", upcoming ? link.apply(null, null).build(true).toUriString()
+                : url.apply(defaultStart, currentPage));
+        model.addAttribute("trackerReferenceDate", upcoming ? reference : null);
+        model.addAttribute("trackerRangeStart", upcoming ? from : start);
+        model.addAttribute("trackerMaxRangeStart", lastStart);
+        model.addAttribute("trackerPagePrevious", topics.hasPrevious() ? url.apply(from, currentPage - 1) : null);
+        model.addAttribute("trackerPageNext", topics.hasNext() ? url.apply(from, currentPage + 1) : null);
+        model.addAttribute("trackerReturn", url.apply(from, currentPage));
         model.addAttribute("trackerTags", tags.allTags());
         model.addAttribute("includeTags", include);
         model.addAttribute("excludeTags", exclude);

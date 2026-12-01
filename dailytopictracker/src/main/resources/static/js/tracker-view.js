@@ -3,6 +3,18 @@
     const controls = document.getElementById("tracker-view-controls");
     if (!table || !controls) return;
 
+    table.querySelectorAll("[data-tracker-column]").forEach(button => {
+        const cells = table.getElementsByClassName(button.dataset.trackerColumn);
+        const icon = button.querySelector("i");
+        button.addEventListener("click", () => {
+            const expanded = button.getAttribute("aria-pressed") !== "true";
+            Array.from(cells).forEach(cell => cell.classList.toggle("expanded", expanded));
+            button.setAttribute("aria-pressed", String(expanded));
+            icon.classList.toggle("fa-angles-left", expanded);
+            icon.classList.toggle("fa-angles-right", !expanded);
+        });
+    });
+
     const tbody = table.tBodies[0];
     const rows = Array.from(tbody.rows);
     const sortButtons = Array.from(table.querySelectorAll("[data-tracker-sort]"));

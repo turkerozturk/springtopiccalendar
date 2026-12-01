@@ -24,6 +24,35 @@
         });
     }
 
+    const controls = document.getElementById("tracker-controls-details");
+    if (controls) {
+        const storageKey = "dtt.tracker.upcoming.controlsOpen";
+        try {
+            controls.open = localStorage.getItem(storageKey) === "true";
+        } catch {
+            // The disclosure still works when storage is unavailable.
+        }
+        controls.addEventListener("toggle", () => {
+            try {
+                localStorage.setItem(storageKey, String(controls.open));
+            } catch {
+                // The current page keeps its state.
+            }
+        });
+
+        const reference = filters.elements.referenceDate;
+        const start = filters.elements.from;
+        filters.addEventListener("formdata", ({ formData }) => {
+            if (!reference.value || (!current.searchParams.has("referenceDate") && reference.value === reference.defaultValue)) {
+                formData.delete("referenceDate");
+            }
+            // When the reference changes, follow its week unless the user also picked a new start.
+            if (!start.value || (reference.value !== reference.defaultValue && start.value === start.defaultValue)) {
+                formData.delete("from");
+            }
+        });
+    }
+
     const include = filters.elements.includeTag;
     const exclude = filters.elements.excludeTag;
     const selectedTags = select => Array.from(select.selectedOptions, option => option.value);

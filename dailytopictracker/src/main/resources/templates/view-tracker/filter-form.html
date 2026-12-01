@@ -629,11 +629,12 @@ background: radial-gradient(circle, gainsboro 30%, rgba(255, 255, 255, 1) 100%);
         }
     </style>
     <link rel="stylesheet" th:href="@{/css/entity-icons.css}">
+    <link rel="stylesheet" th:href="@{/css/tracker-controls.css}">
 </head>
 <body>
 
 
-<div id="navigation-panel" th:with="topicView=${trackerMode != null}">
+<div id="navigation-panel" th:unless="${trackerMode == 'upcoming'}" th:with="topicView=${trackerMode != null}">
 
 
     <div th:replace="~{fragments/fragnavigation :: fragnavigation}"></div>
@@ -661,14 +662,7 @@ background: radial-gradient(circle, gainsboro 30%, rgba(255, 255, 255, 1) 100%);
 
 
             <!--/* frozen columnlari kaydiran Prev/Next butonları sadece mobilde görünsün */-->
-            <div id="col-carousel-controls" class="d-flex justify-content-end mt-1 d-md-none">
-                <button class="btn btn-sm btn-secondary me-2" onclick="showPrevCol()">
-                    <i class="fa-solid fa-chevron-left"></i> prev. col.
-                </button>
-                <button class="btn btn-sm btn-secondary" onclick="showNextCol()">
-                    next col. <i class="fa-solid fa-chevron-right"></i>
-                </button>
-            </div>
+            <div th:replace="~{view-tracker/topic-view-controls :: mobileColumns}"></div>
 
         </div>
 
@@ -986,34 +980,8 @@ background: radial-gradient(circle, gainsboro 30%, rgba(255, 255, 255, 1) 100%);
 <div th:if="${trackerMode != null or filterDto.categoryId != null}" class="centered"
      th:with="entryReturnPage=${trackerMode != null ? 'trackerTopics' : 'pivottable'}">
 
-    <div id="tracker-view-controls" class="tracker-view-controls" hidden>
-        <label for="tracker-sort-field">Sort by</label>
-        <select id="tracker-sort-field" class="form-select form-select-sm" aria-controls="pivot-table">
-            <option value="">Default order</option>
-            <option value="topic">Topic Name</option>
-            <option value="done">Visible Done Count</option>
-            <option value="prediction">Next Prediction Day</option>
-            <option value="last-done">Last Done Day</option>
-            <option value="first-warn">First Warn Day</option>
-            <option value="upcoming">Upcoming Note Day</option>
-            <option value="category" th:if="${filterDto.categoryId == null}">Category</option>
-        </select>
-        <button type="button" id="tracker-sort-direction" class="btn btn-sm btn-outline-secondary"
-                aria-controls="pivot-table" disabled>↑ Ascending</button>
-        <details class="tracker-view-options">
-            <summary>Tracker view</summary>
-            <label><input type="checkbox" id="tracker-group-pinned" checked> Keep pinned topics on top</label>
-            <fieldset>
-                <legend class="mb-1 fs-6">Show full column headings</legend>
-                <label><input type="checkbox" data-tracker-heading="topic" checked> Topic Name</label>
-                <label><input type="checkbox" data-tracker-heading="done" checked> Visible Done Count</label>
-                <label><input type="checkbox" data-tracker-heading="prediction" checked> Next Prediction Day</label>
-                <label><input type="checkbox" data-tracker-heading="last-done" checked> Last Done Day</label>
-                <label><input type="checkbox" data-tracker-heading="first-warn" checked> First Warn Day</label>
-                <label><input type="checkbox" data-tracker-heading="upcoming" checked> Upcoming Note Day</label>
-            </fieldset>
-        </details>
-    </div>
+    <th:block th:unless="${trackerMode == 'upcoming'}"
+              th:insert="~{view-tracker/topic-view-controls :: sort}"></th:block>
 
     <!--/* Tabloyu sarmalayan scrollable container */-->
     <div style="overflow-x: auto; max-width: 100%;">
@@ -1024,7 +992,7 @@ background: radial-gradient(circle, gainsboro 30%, rgba(255, 255, 255, 1) 100%);
 
     <table id="pivot-table" data-tracker-entry-container class="table-bordered table-sm caption-top"
            th:data-tracker-return="${trackerReturn}"
-           th:data-tracker-upcoming-from="${trackerMode == 'upcoming' ? today : null}"
+           th:data-tracker-upcoming-from="${trackerReferenceDate}"
            th:data-tracker-locale="${@environment.getProperty('app.locale', 'en')}">
 
         <colgroup>
@@ -1128,12 +1096,15 @@ background: radial-gradient(circle, gainsboro 30%, rgba(255, 255, 255, 1) 100%);
                 <div>
                     <input type="text"
                            id="topicSearchBox"
+                           aria-label="Search Topic"
                            placeholder="Search Topic..."
                            onkeyup="filterPivotTable()"
                            style="width: 90px;"/>
                 </div>
-                <button id="toggle-topic-col" class="btn btn-sm btn-outline-secondary mb-2">
-                    <i class="fa-solid fa-angles-right"></i>
+                <button id="toggle-topic-col" type="button" class="btn btn-sm btn-outline-secondary mb-2"
+                        data-tracker-column="left-frozen-topic" aria-pressed="false"
+                        aria-label="Wide topic column" title="Toggle topic column width">
+                    <i class="fa-solid fa-angles-right" aria-hidden="true"></i>
                 </button>
 
 
@@ -1149,10 +1120,16 @@ background: radial-gradient(circle, gainsboro 30%, rgba(255, 255, 255, 1) 100%);
                 <div>
                     <input type="text"
                            id="categorySearchBox"
+                           aria-label="Search Category"
                            placeholder="Search Category..."
                            onkeyup="filterPivotTable()"
                            style="width: 100px;"/>
                 </div>
+                <button id="toggle-category-col" type="button" class="btn btn-sm btn-outline-secondary mb-2"
+                        data-tracker-column="left-frozen-category" aria-pressed="false"
+                        aria-label="Wide category column" title="Toggle category column width">
+                    <i class="fa-solid fa-angles-right" aria-hidden="true"></i>
+                </button>
             </th>
 
             <!--/* Tarih sütun başlıkları, uygulama acilisinda application.properties'den okunan iki ayri date format ile birlikte */-->
@@ -1264,7 +1241,8 @@ background: radial-gradient(circle, gainsboro 30%, rgba(255, 255, 255, 1) 100%);
             </td>
 
             <!--/* kondisyonal sütun: category sütunu sadece tek bir kategori seçilmediğinde görünsün */-->
-            <td class="left-frozen-category" id="category-name" th:if="${filterDto.categoryId == null}"><i th:replace="~{fragments/entity-icons :: icon(${topic.category.iconKey})}"></i><span th:text="${topic.category.name}"></span></td>
+            <td class="left-frozen-category" id="category-name" th:if="${filterDto.categoryId == null}"
+                th:title="${topic.category.name}"><i th:replace="~{fragments/entity-icons :: icon(${topic.category.iconKey})}"></i><span th:text="${topic.category.name}"></span></td>
 
             <!--/* Ardından pivotData.dateRange kadar hücre */-->
             <!--/* pivotData.dateRange kadar hücre */-->
@@ -1588,7 +1566,8 @@ background: radial-gradient(circle, gainsboro 30%, rgba(255, 255, 255, 1) 100%);
 
         <!--/* Eger hic topic yoksa bilgilendirici mesaj goster*/-->
         <p th:if="${trackerMode != null and trackerPage.empty}" class="alert alert-light text-center">
-            <span th:if="${trackerMode == 'upcoming'}">No topics with entries today or later match the current filters.</span>
+            <span th:if="${trackerMode == 'upcoming'}"
+                  th:text="|No topics with entries on or after ${trackerReferenceDate} match the current filters.|"></span>
             <span th:if="${trackerMode == 'all-topics'}">No topics match the current filters.</span>
         </p>
         <th:block th:if="${trackerMode == null and (pivotData.topicList == null or #lists.isEmpty(pivotData.topicList))}">
@@ -2018,21 +1997,7 @@ $(document).ready(function () {
 
 <div th:replace="~{fragments/tracker-cell-dialogs :: dialogs(false)}"></div>
 
-<script>
-    $(function () {
-        $("#toggle-topic-col").on("click", function () {
-            $(".left-frozen-topic").toggleClass("expanded");
 
-            // ikon değiştir
-            let icon = $(this).find("i");
-            if ($(".left-frozen-topic").hasClass("expanded")) {
-                icon.removeClass("fa-angles-right").addClass("fa-angles-left");
-            } else {
-                icon.removeClass("fa-angles-left").addClass("fa-angles-right");
-            }
-        });
-    });
-</script>
 
 <script type="text/javascript" th:src="@{/webjars/html2canvas/dist/html2canvas.min.js}"></script>
 

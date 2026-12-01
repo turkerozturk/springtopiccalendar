@@ -1,0 +1,131 @@
+.tracker-topic-controls {
+    margin: .4rem auto;
+    max-width: min(52rem, calc(100% - 1rem));
+}
+
+.tracker-topic-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: .35rem;
+    margin-bottom: .25rem;
+}
+
+.tracker-upcoming-controls {
+    padding: .4rem .65rem;
+    border: 1px solid var(--bs-border-color);
+    border-radius: .5rem;
+    background: var(--bs-body-bg);
+}
+
+.tracker-controls-details > summary {
+    padding-block: .35rem;
+    cursor: pointer;
+}
+
+.tracker-controls-details > summary span {
+    margin-inline-start: .35rem;
+    white-space: nowrap;
+}
+
+.tracker-controls-body {
+    padding-top: .35rem;
+    border-top: 1px solid var(--bs-border-color);
+}
+
+.tracker-controls-body .navbar {
+    margin-bottom: .5rem !important;
+    font-size: .875rem;
+}
+
+.tracker-controls-body .navbar-brand {
+    font-size: 1rem;
+}
+
+.tracker-controls-body .navbar .nav-link {
+    white-space: nowrap;
+}
+
+.tracker-controls-body .tracker-view-controls {
+    margin: .4rem 0;
+}
+
+.tracker-topic-filter-form {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: end;
+    gap: .35rem .6rem;
+}
+
+.tracker-topic-filter-form > label {
+    min-width: 0;
+    font-size: .875rem;
+}
+
+.tracker-topic-filter-form input[type="date"] {
+    width: 9.5rem;
+    max-width: 100%;
+}
+
+.tracker-topic-filter-form .tracker-topic-size {
+    width: 6rem;
+}
+
+.tracker-topic-tags {
+    min-width: 0;
+    max-width: 100%;
+}
+
+.tracker-topic-tags[open] {
+    width: 100%;
+}
+
+.tracker-topic-tags-options {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: .5rem;
+}
+
+.tracker-topic-tags-options select {
+    width: 100%;
+}
+
+.tracker-date-help span {
+    display: inline-block;
+}
+
+#pivot-table #topicSearchBox,
+#pivot-table #categorySearchBox {
+    max-width: 100%;
+}
+
+#pivot-table #categorySearchBox {
+    font-size: .8rem;
+}
+
+#pivot-table .left-frozen-category {
+    min-width: 7rem;
+    max-width: 7rem;
+    width: 7rem;
+}
+
+#pivot-table .left-frozen-category.expanded {
+    min-width: 18rem;
+    max-width: 18rem;
+    width: 18rem;
+}
+
+#pivot-table td.left-frozen-category {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+@media (max-width: 1024px) {
+    #pivot-table .left-frozen-category.expanded {
+        min-width: 11.5rem;
+        max-width: 11.5rem;
+        width: 11.5rem;
+    }
+}
