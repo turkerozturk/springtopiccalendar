@@ -45,9 +45,13 @@ public class CommandCaptureService {
     private final TopicService topicService;
     private final EntryEventService events;
 
+    public LocalDate today() {
+        return LocalDate.now(timeZone.getZoneId());
+    }
+
     @Transactional(readOnly = true)
-    public Preview preview(String raw) {
-        Plan plan = plan(raw);
+    public Preview preview(String raw, LocalDate referenceDate) {
+        Plan plan = plan(raw, effectiveDate(referenceDate));
         var seen = new HashSet<EntryKey>();
         List<PreviewLine> lines = plan.lines().stream().map(line -> {
             List<PreviewTarget> targets = line.targets().entrySet().stream().map(item -> {
@@ -65,11 +69,12 @@ public class CommandCaptureService {
     }
 
     @Transactional
-    public Saved capture(String raw, LocalDate expectedToday) {
-        Plan plan = plan(raw);
-        if (expectedToday != null && !expectedToday.equals(plan.archive().date())) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Today has changed. Refresh the preview.");
+    public Saved capture(String raw, LocalDate referenceDate, LocalDate expectedReferenceDate) {
+        LocalDate date = effectiveDate(referenceDate);
+        if (expectedReferenceDate != null && !expectedReferenceDate.equals(date)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "The reference date changed. Refresh the preview.");
         }
+        Plan plan = plan(raw, date);
         if (!plan.problems().isEmpty() || plan.lines().isEmpty()) {
             throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY, "Review the command preview before saving");
         }
@@ -128,9 +133,16 @@ public class CommandCaptureService {
         return new Saved(results, result(plan.archive(), archive));
     }
 
-    private Plan plan(String raw) {
-        LocalDate today = LocalDate.now(timeZone.getZoneId());
-        var parsed = parser.parse(raw, today);
+    private LocalDate effectiveDate(LocalDate referenceDate) {
+        LocalDate date = referenceDate == null ? today() : referenceDate;
+        if (date.getYear() < 1 || date.getYear() > 9999) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid reference date.");
+        }
+        return date;
+    }
+
+    private Plan plan(String raw, LocalDate referenceDate) {
+        var parsed = parser.parse(raw, referenceDate);
         var problems = new ArrayList<>(parsed.problems());
         String archiveName = settings.get(ARCHIVE_SETTING, DEFAULT_ARCHIVE).strip();
         var known = new LinkedHashMap<String, List<Target>>();
@@ -145,7 +157,7 @@ public class CommandCaptureService {
         var created = new LinkedHashMap<String, Target>();
         Target archive = resolve(archiveName, known, created, problems, 0);
         if (archive == null) archive = new Target(null, archiveName);
-        EntryKey archiveKey = new EntryKey(archive, today);
+        EntryKey archiveKey = new EntryKey(archive, referenceDate);
         var lines = new ArrayList<ResolvedLine>();
         var existing = new LinkedHashMap<EntryKey, Long>();
         for (var line : parsed.lines()) {

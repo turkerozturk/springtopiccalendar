@@ -4,6 +4,7 @@ import com.turkerozturk.dtt.commands.CommandCaptureService;
 import com.turkerozturk.dtt.service.TopicListService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Controller;
+import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -22,7 +23,8 @@ public class CommandCaptureController {
     private final TopicListService topics;
 
     @GetMapping
-    public String page() {
+    public String page(Model model) {
+        model.addAttribute("commandToday", commands.today());
         return "entries/quick-commands";
     }
 
@@ -36,14 +38,15 @@ public class CommandCaptureController {
     @PostMapping("/preview")
     @ResponseBody
     public CommandCaptureService.Preview preview(@RequestBody Input input) {
-        return commands.preview(input.raw());
+        return commands.preview(input.raw(), input.referenceDate());
     }
 
     @PostMapping("/save")
     @ResponseBody
     public CommandCaptureService.Saved save(@RequestBody Input input) {
-        return commands.capture(input.raw(), input.expectedToday());
+        LocalDate expected = input.expectedReferenceDate() == null ? input.expectedToday() : input.expectedReferenceDate();
+        return commands.capture(input.raw(), input.referenceDate(), expected);
     }
 
-    public record Input(String raw, LocalDate expectedToday) {}
+    public record Input(String raw, LocalDate referenceDate, LocalDate expectedReferenceDate, LocalDate expectedToday) {}
 }

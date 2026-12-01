@@ -40,6 +40,19 @@ class CommandParserTest {
     }
 
     @Test
+    void usesReferenceDateForRelativeCommandsAndKeepsFixedDates() {
+        var reference = LocalDate.of(2030, 1, 1);
+        var batch = parser.parse("Uyku.\n'yesterday' Uyku.\n'tomorrow' Uyku.\n"
+                + "'today' Uyku.\n'2024-02-29' Uyku.", reference);
+        assertTrue(batch.problems().isEmpty());
+        assertEquals(List.of(reference, reference.minusDays(1), reference.plusDays(1),
+                        reference, LocalDate.of(2024, 2, 29)),
+                batch.lines().stream().map(CommandParser.Line::date).toList());
+        assertFalse(parser.parse("'yesterday' Uyku.", LocalDate.of(1, 1, 1)).problems().isEmpty());
+        assertFalse(parser.parse("'tomorrow' Uyku.", LocalDate.of(9999, 12, 31)).problems().isEmpty());
+    }
+
+    @Test
     void readsIdReferencesEvenWithQuotesBracesAndBackslashesInTheirLabels() {
         var batch = parser.parse("\"200 ml *{#35|Jacobs, \"Cronat\" Gold %100 \\} Kahve\\\\, Kafein}\"!", today);
         assertTrue(batch.problems().isEmpty());

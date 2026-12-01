@@ -2,6 +2,8 @@
     const page = document.getElementById("quick-commands");
     const form = document.getElementById("command-form");
     const input = document.getElementById("command-input");
+    const dateInput = document.getElementById("command-reference-date");
+    const useToday = document.getElementById("command-use-today");
     const preview = document.getElementById("command-preview");
     const archive = document.getElementById("command-archive");
     const save = document.getElementById("command-save");
@@ -14,6 +16,8 @@
     let pendingPreview;
     let readyText = null;
     let previewDate;
+    let referenceDate = null;
+    let today = dateInput.value;
     let saving = false;
 
     function el(tag, text, css) {
@@ -61,11 +65,11 @@
         }
     }
 
-    async function request(url, raw, signal, expectedToday) {
+    async function request(url, raw, date, signal, expectedReferenceDate) {
         const response = await fetch(url, {
             method: "POST",
             headers: { "Content-Type": "application/json", Accept: "application/json", [csrfHeader]: csrf },
-            body: JSON.stringify({ raw, expectedToday }),
+            body: JSON.stringify({ raw, referenceDate: date, expectedReferenceDate }),
             signal,
             cache: "no-store"
         });
@@ -84,6 +88,7 @@
         save.disabled = true;
         message.textContent = "";
         const raw = input.value;
+        const date = referenceDate;
         if (!raw.trim()) {
             archive.textContent = "";
             previewTitle.textContent = "Preview";
@@ -94,8 +99,9 @@
             const controller = new AbortController();
             pendingPreview = controller;
             try {
-                const data = await request(page.dataset.previewUrl, raw, controller.signal);
-                if (controller.signal.aborted || raw !== input.value) return;
+                const data = await request(page.dataset.previewUrl, raw, date, controller.signal);
+                if (controller.signal.aborted || raw !== input.value || date !== referenceDate) return;
+                if (date === null) today = dateInput.value = data.archiveDate;
                 showPreview(data);
                 if (!data.problems.length && data.lines.length) {
                     readyText = raw;
@@ -107,6 +113,25 @@
             }
         }, 250);
     }
+
+    function changeReferenceDate(nextDate) {
+        if (nextDate !== referenceDate && !saving &&
+                (!input.value.trim() || window.confirm("Change the reference date for your unsaved commands? Your text will be kept and the preview recalculated."))) {
+            referenceDate = nextDate;
+            if (input.value.trim()) {
+                archive.textContent = "";
+                preview.replaceChildren(el("p", "Updating the preview…", "text-body-secondary mb-0"));
+            }
+            schedulePreview();
+        }
+        dateInput.value = referenceDate ?? today;
+        useToday.disabled = saving || referenceDate === null;
+    }
+
+    dateInput.addEventListener("change", () => {
+        changeReferenceDate(dateInput.validity.valid ? dateInput.value || null : referenceDate);
+    });
+    useToday.addEventListener("click", () => changeReferenceDate(null));
 
     const completion = document.getElementById("command-completion");
     const search = document.getElementById("command-topic-search");
@@ -215,10 +240,12 @@
         if (saving || readyText !== raw) return;
         saving = true;
         input.readOnly = true;
+        dateInput.disabled = true;
+        useToday.disabled = true;
         save.disabled = true;
         message.textContent = "Saving…";
         try {
-            const result = await request(page.dataset.saveUrl, raw, undefined, previewDate);
+            const result = await request(page.dataset.saveUrl, raw, referenceDate, undefined, previewDate);
             input.value = "";
             complete("");
             readyText = null;
@@ -244,6 +271,8 @@
             }
         } finally {
             input.readOnly = false;
+            dateInput.disabled = false;
+            useToday.disabled = referenceDate === null;
             saving = false;
         }
     });

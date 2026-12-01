@@ -26,7 +26,7 @@ public class CommandParser {
     private static final Pattern MEASUREMENT = Pattern.compile("([+-]?[0-9]+(?:[.,][0-9]+)?)\\h+([^\\s]+)");
     private static final Pattern ISO_DATE = Pattern.compile("[0-9]{4}-[0-9]{2}-[0-9]{2}");
 
-    public Batch parse(String raw, LocalDate today) {
+    public Batch parse(String raw, LocalDate referenceDate) {
         if (raw == null || raw.isBlank()) return new Batch(List.of(), List.of());
         if (raw.length() > MAX_CHARS) return new Batch(List.of(), List.of(new Problem(0, "Commands are too long.")));
         var lines = new ArrayList<Line>();
@@ -36,7 +36,7 @@ public class CommandParser {
         for (int i = 0; i < input.length; i++) {
             if (input[i].isBlank()) continue;
             try {
-                Line line = parseLine(i + 1, input[i].strip(), today);
+                Line line = parseLine(i + 1, input[i].strip(), referenceDate);
                 mentions += line.topics().size();
                 if (mentions > 400) {
                     problems.add(new Problem(0, "Use at most 400 topic mentions per batch."));
@@ -50,7 +50,7 @@ public class CommandParser {
         return new Batch(lines, problems);
     }
 
-    private Line parseLine(int number, String input, LocalDate today) {
+    private Line parseLine(int number, String input, LocalDate referenceDate) {
         int status = input.endsWith("!") ? 2 : input.endsWith(".") ? 1 : 0;
         String body = status == 0 ? input : input.substring(0, input.length() - 1);
         var topics = new LinkedHashMap<TopicName, List<String>>();
@@ -62,7 +62,7 @@ public class CommandParser {
                 parseQuote(tokens.group("quote"), topics, shared);
             } else if (tokens.group("date") != null) {
                 if (date != null) throw invalid("Use one date per line.");
-                date = parseDate(tokens.group("date"), today);
+                date = parseDate(tokens.group("date"), referenceDate);
             } else {
                 TopicName name = topicName(tokens);
                 if (name != null) topics.computeIfAbsent(name, key -> new ArrayList<>());
@@ -75,7 +75,7 @@ public class CommandParser {
             content.addAll(notes);
             mentions.add(new Mention(name.name(), String.join("\n", content), name.id()));
         });
-        return new Line(number, date == null ? today : date, status, mentions);
+        return new Line(number, date == null ? referenceDate : date, status, mentions);
     }
 
     private void parseQuote(String text, LinkedHashMap<TopicName, List<String>> topics, List<String> shared) {
@@ -128,13 +128,13 @@ public class CommandParser {
         return new TopicName(null, name);
     }
 
-    private LocalDate parseDate(String text, LocalDate today) {
+    private LocalDate parseDate(String text, LocalDate referenceDate) {
         String value = text.strip().toLowerCase(Locale.ROOT);
         try {
-            return switch (value) {
-                case "today" -> today;
-                case "yesterday" -> today.minusDays(1);
-                case "tomorrow" -> today.plusDays(1);
+            LocalDate date = switch (value) {
+                case "today" -> referenceDate;
+                case "yesterday" -> referenceDate.minusDays(1);
+                case "tomorrow" -> referenceDate.plusDays(1);
                 default -> {
                     if (!ISO_DATE.matcher(value).matches() || value.startsWith("0000")) {
                         throw invalid("Use today, yesterday, tomorrow or YYYY-MM-DD as the date.");
@@ -142,6 +142,8 @@ public class CommandParser {
                     yield LocalDate.parse(value);
                 }
             };
+            if (date.getYear() < 1 || date.getYear() > 9999) throw invalid("The date is not valid.");
+            return date;
         } catch (DateTimeException e) {
             throw invalid("The date is not valid.");
         }

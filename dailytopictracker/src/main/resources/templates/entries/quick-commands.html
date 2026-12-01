@@ -9,6 +9,7 @@
     <link rel="stylesheet" th:href="@{/webjars/bootstrap/css/bootstrap.min.css}">
     <script defer th:src="@{/js/quick-commands.js}"></script>
     <style>
+        #command-reference-date { width: auto; max-width: 100%; }
         #command-preview { max-height: 65vh; overflow: auto; }
         .command-note { white-space: pre-wrap; overflow-wrap: anywhere; }
     </style>
@@ -25,6 +26,16 @@
     <div class="row g-3">
         <section class="col-lg-6" aria-labelledby="command-input-label">
             <form id="command-form" class="border rounded bg-body p-3">
+                <div class="d-flex flex-wrap align-items-end gap-2 mb-1">
+                    <label class="form-label fw-semibold mb-0" for="command-reference-date">
+                        Reference date
+                        <input type="date" id="command-reference-date" class="form-control form-control-sm"
+                               min="0001-01-01" max="9999-12-31" aria-describedby="command-date-help"
+                               th:value="${commandToday}">
+                    </label>
+                    <button type="button" id="command-use-today" class="btn btn-sm btn-outline-secondary" disabled>Use today</button>
+                </div>
+                <p id="command-date-help" class="small text-body-secondary mb-3">Undated commands and relative dates use the reference date.</p>
                 <label class="form-label fw-semibold" id="command-input-label" for="command-input">Commands</label>
                 <textarea id="command-input" class="form-control font-monospace mb-2"
                           rows="14" maxlength="32768" aria-describedby="command-help" spellcheck="false"
@@ -36,7 +47,7 @@
                 <details id="command-help" class="small mb-3">
                     <summary>Command syntax</summary>
                     <ul class="mb-0 mt-2">
-                        <li>One command per line. Dates in single quotes use today, yesterday, tomorrow, or YYYY-MM-DD. Undated lines use today.</li>
+                        <li>One command per line. Use 'today', 'yesterday' or 'tomorrow' relative to the reference date, or enter a fixed date as 'YYYY-MM-DD'.</li>
                         <li>Uppercase words mark topics. Use CamelCase, *word, or *{multi-word topic}.</li>
                         <li>Double quotes hold notes or measurements. Text shared with a topic in quotes goes to that topic.</li>
                         <li>A final period means Done. An exclamation mark means Warning. Without either, the entry is Not marked.</li>
