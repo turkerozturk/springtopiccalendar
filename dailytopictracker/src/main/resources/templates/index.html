@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org">
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
 <head>
     <!--/*
     This file is part of the DailyTopicTracker project.
@@ -17,542 +17,98 @@
 
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-    <link rel="stylesheet" type="text/css" th:href="@{/webjars/bootstrap/css/bootstrap.min.css}">
-
-    <link rel="stylesheet" type="text/css" th:href="@{/webjars/font-awesome/css/all.min.css}">
-
-
-
-    <link rel="stylesheet" type="text/css" th:href="@{/webjars/bootstrap-datepicker/dist/css/bootstrap-datepicker.css}">
-
+    <link rel="stylesheet" th:href="@{/webjars/bootstrap/css/bootstrap.min.css}">
+    <link rel="stylesheet" th:href="@{/webjars/font-awesome/css/all.min.css}">
+    <link th:if="${entriesCount > 0}" rel="stylesheet" th:href="@{/webjars/bootstrap-datepicker/dist/css/bootstrap-datepicker.css}">
+    <link rel="stylesheet" th:href="@{/css/home.css}">
     <style>
-
         body {
-   background-color: [[${htmlBackgroundColor}]];
-background-image: url("data:image/svg+xml,%3Csvg width='84' height='84' viewBox='0 0 84 84' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' fill-rule='evenodd'%3E%3Cg fill='%239C92AC' fill-opacity='0.4'%3E%3Cpath d='M84 23c-4.417 0-8-3.584-8-7.998V8h-7.002C64.58 8 61 4.42 61 0H23c0 4.417-3.584 8-7.998 8H8v7.002C8 19.42 4.42 23 0 23v38c4.417 0 8 3.584 8 7.998V76h7.002C19.42 76 23 79.58 23 84h38c0-4.417 3.584-8 7.998-8H76v-7.002C76 64.58 79.58 61 84 61V23zM59.05 83H43V66.95c5.054-.5 9-4.764 9-9.948V52h5.002c5.18 0 9.446-3.947 9.95-9H83v16.05c-5.054.5-9 4.764-9 9.948V74h-5.002c-5.18 0-9.446 3.947-9.95 9zm-34.1 0H41V66.95c-5.053-.502-9-4.768-9-9.948V52h-5.002c-5.184 0-9.447-3.946-9.95-9H1v16.05c5.053.502 9 4.768 9 9.948V74h5.002c5.184 0 9.447 3.946 9.95 9zm0-82H41v16.05c-5.054.5-9 4.764-9 9.948V32h-5.002c-5.18 0-9.446 3.947-9.95 9H1V24.95c5.054-.5 9-4.764 9-9.948V10h5.002c5.18 0 9.446-3.947 9.95-9zm34.1 0H43v16.05c5.053.502 9 4.768 9 9.948V32h5.002c5.184 0 9.447 3.946 9.95 9H83V24.95c-5.053-.502-9-4.768-9-9.948V10h-5.002c-5.184 0-9.447-3.946-9.95-9zM50 50v7.002C50 61.42 46.42 65 42 65c-4.417 0-8-3.584-8-7.998V50h-7.002C22.58 50 19 46.42 19 42c0-4.417 3.584-8 7.998-8H34v-7.002C34 22.58 37.58 19 42 19c4.417 0 8 3.584 8 7.998V34h7.002C61.42 34 65 37.58 65 42c0 4.417-3.584 8-7.998 8H50z'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E");
-
-        }
-
-    .blink {
-          animation: blinker 1s linear infinite;
-        }
-
-        @keyframes blinker {
-          50% {
-            opacity: 0;
-          }
-        }
-
-
-
-               .fonbg {
-                   background: linear-gradient(90deg, rgba(203, 231, 242, 0.50) 0%, rgba(203, 242, 206, 1) 33%, rgba(242, 209, 203, 1) 66%, rgba(209, 209, 209, 0.50) 100%);
-               }
-
-               #navigation-panel button, a{
-                 border-radius:10px !important;
-               }
-
-
-               #navigation-panel {
-                  max-width: 740px;
-                  margin-top: 10px;
-                  margin-bottom: 5px;
-                  margin-left: auto;
-                  margin-right: auto;
-                  padding: 3px;
-                  border: 2px solid DarKGray;
-                  border-radius: 7px 7px 7px 7px;
-
-                  /* https://cssgradient.io/ */
-
-                  background: #a7d6e8;
-                  background: linear-gradient(90deg, rgba(203, 231, 242, 0.50) 0%, rgba(203, 242, 206, 1) 33%, rgba(242, 209, 203, 1) 66%, rgba(209, 209, 209, 0.50) 100%);
-               }
-
-        a.hover:hover {
-            text-decoration: underline !important;
-        }
-
-    </style>
-
-    <style>
-
-        a.category-name:hover {
-            text-decoration: underline !important;
-        }
-
-        a.category-name {
-            text-decoration: none;
-            color: inherit;
-        }
-
-        a.topic-name:hover {
-            text-decoration: underline !important;
-        }
-
-        a.topic-name {
-            text-decoration: none;
-            /* color: inherit; */
+            background-color: [[${htmlBackgroundColor}]];
+            background-image: url("data:image/svg+xml,%3Csvg width='84' height='84' viewBox='0 0 84 84' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' fill-rule='evenodd'%3E%3Cg fill='%239C92AC' fill-opacity='0.4'%3E%3Cpath d='M84 23c-4.417 0-8-3.584-8-7.998V8h-7.002C64.58 8 61 4.42 61 0H23c0 4.417-3.584 8-7.998 8H8v7.002C8 19.42 4.42 23 0 23v38c4.417 0 8 3.584 8 7.998V76h7.002C19.42 76 23 79.58 23 84h38c0-4.417 3.584-8 7.998-8H76v-7.002C76 64.58 79.58 61 84 61V23zM59.05 83H43V66.95c5.054-.5 9-4.764 9-9.948V52h5.002c5.18 0 9.446-3.947 9.95-9H83v16.05c-5.054.5-9 4.764-9 9.948V74h-5.002c-5.18 0-9.446 3.947-9.95 9zm-34.1 0H41V66.95c-5.053-.502-9-4.768-9-9.948V52h-5.002c-5.184 0-9.447-3.946-9.95-9H1v16.05c5.053.502 9 4.768 9 9.948V74h5.002c5.184 0 9.447 3.946 9.95 9zm0-82H41v16.05c-5.054.5-9 4.764-9 9.948V32h-5.002c-5.18 0-9.446 3.947-9.95 9H1V24.95c5.054-.5 9-4.764 9-9.948V10h5.002c5.18 0 9.446-3.947 9.95-9zm34.1 0H43v16.05c5.053.502 9 4.768 9 9.948V32h5.002c5.184 0 9.447 3.946 9.95 9H83V24.95c-5.053-.502-9-4.768-9-9.948V10h-5.002c-5.184 0-9.447-3.946-9.95-9zM50 50v7.002C50 61.42 46.42 65 42 65c-4.417 0-8-3.584-8-7.998V50h-7.002C22.58 50 19 46.42 19 42c0-4.417 3.584-8 7.998-8H34v-7.002C34 22.58 37.58 19 42 19c4.417 0 8 3.584 8 7.998V34h7.002C61.42 34 65 37.58 65 42c0 4.417-3.584 8-7.998 8H50z'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E");
         }
     </style>
-
-    <style>
-
-        .build-info {
-          width: 100%;
-          border: 1px solid #ccc;
-          border-radius: 8px;
-          padding: 10px;
-        }
-
-        .build-info h3 {
-          text-align: center;
-          margin-bottom: 10px;
-        }
-
-        .info-row {
-          display: grid;
-          grid-template-columns: 30% 70%;
-          padding: 5px 0;
-          border-bottom: 1px solid #eee;
-        }
-
-        .info-label {
-          font-weight: bold;
-        }
-
-        .info-value {
-          text-align: left;
-        }
-
-        /* Mobil ekranlarda tek sütun */
-        @media (max-width: 600px) {
-          .info-row {
-            grid-template-columns: 100%;
-          }
-          .info-label {
-            margin-bottom: 4px;
-          }
-        }
-
-    </style>
-
-
-
 </head>
 <body>
-
-
-<div id="navigation-panel">
-    <div th:replace="~{fragments/fragnavigation :: fragnavigation}"></div>
-
-    <div th:if="${entriesCount > 0}" style="margin-top:4px;">
-        <a href="/radar-over-cg" class="btn btn-secondary btn-sm" style="color:white;">
-            <i class="fa-solid fa-hexagon-nodes"></i> Radar over Category Groups</a>
-
-
-        <a href="/food" class="btn btn-secondary btn-sm" style="color:white;">
-            <i class="fa-solid fa-hexagon-nodes"></i>Daily Calorie Tracker</a>
-
-
-        <a href="/food-date-range" class="btn btn-secondary btn-sm" style="color:white;">
-            <i class="fa-solid fa-hexagon-nodes"></i>Date Range Calorie Summary</a>
-
-        <a href="/dayview" class="btn btn-secondary btn-sm" style="color:white;">
-            <i class="fa-solid fa-hexagon-nodes"></i>Daily Entries Tracker</a>
-
-
-            <a href="/settings" class="btn btn-secondary btn-sm" style="color:white;">
-                <i class="fa-solid fa-table-list" style="color: #ff8000;"></i> Settings
-            </a>
-            <a th:href="@{/topic-tree}" class="btn btn-secondary btn-sm text-white">
-                <i class="fa-solid fa-sitemap" aria-hidden="true"></i> Topic Tree
-            </a>
-            <a th:href="@{/quick-commands}" class="btn btn-secondary btn-sm text-white">
-                <i class="fa-solid fa-terminal" aria-hidden="true"></i> Quick Commands
-            </a>
-            <a th:href="@{/entry-network}" class="btn btn-secondary btn-sm text-white">
-                <i class="fa-solid fa-share-nodes" aria-hidden="true"></i> Entry Network
-            </a>
-
-
-
-    </div>
-</div>
-
-<main class="container-xl">
-<div class="row align-items-start justify-content-center gy-3">
-<div class="col-lg-6">
-<div class="container my-2" style="max-width: 600px;">
-
-
-    <!--/* <h1><span class="fonbg" th:text="#{software.name}">Daily Topic Tracker</span></h1> */-->
-    <h1><span class="fonbg" th:text="${buildName}">Daily Topic Tracker</span></h1>
-
-
-
-    <!--/* Bağlantılar (List Group) */-->
-    <table class="table" style="border: solid 3px; background-color:WhiteSmoke;">
-        <tr>
-            <th colspan="2">
-
-        <span th:text="#{welcome.message}">
-            This is the main page. For more info, visit the website.
-        </span>
-
-
-            </th>
-
-        </tr>
-
-        <tr>
-            <td>
-                <a th:if="${hasCategoryGroups}" href="/category-groups" class="list-group-item list-group-item-action hover">
-                   ☰ <span th:text="#{category.groups}"></span>
-                </a>
-                <a th:if="${!hasCategoryGroups}" href="/category-groups/new?returnPage=home"
-                   class="list-group-item list-group-item-action blink"
-                   th:text="' Category Groups - Create a Category Group'">
-
-                </a>
-            </td>
-            <td th:text="${categoryGroupsCount}" style="text-align:right;">#</td>
-        </tr>
-        <tr>
-            <td>
-                <th:block th:if="${hasCategoryGroups}">
-
-
-                    <a th:if="${categoriesCount > 0}" href="/categories"
-                       class="list-group-item list-group-item-action hover">
-                       ☰ <span th:text="#{categories}"></span>
-                    </a>
-
-                    <a th:if="${categoriesCount == 0}" href="/categories/create?returnPage=home"
-                       class="list-group-item list-group-item-action blink"
-                       th:text="'Categories - Create a Category'">
-                    </a>
-
-                </th:block>
-
-
-                <span th:if="${!hasCategoryGroups}" class="list-group-item list-group-item-action"
-                      style="color:gray;" th:text="'Categories [Create at least one category group]'">
-
-            </span>
-            </td>
-            <td th:text="${categoriesCount}" style="text-align:right;">#</td>
-
-        </tr>
-        <tr>
-            <td>
-
-
-                <th:block th:if="${hasCategories}">
-
-
-                    <a th:if="${topicsCount > 0}" href="/topics"
-                       class="list-group-item list-group-item-action hover">
-                       ☰ <span th:text="#{topics}"></span>
-                    </a>
-
-                    <a th:if="${topicsCount == 0}" href="/topics/create?returnPage=home"
-                       class="list-group-item list-group-item-action blink"
-                       th:text="'Topics - Create a Topic'">
-                    </a>
-
-                </th:block>
-
-
-                <span th:if="${!hasCategories}" class="list-group-item list-group-item-action"
-                      style="color: gray;" th:text="'Topics [Create at least one category]'">
-
-            </span>
-            </td>
-            <td th:text="${topicsCount}" style="text-align:right;">#</td>
-
-        </tr>
-        <th:block th:if="${hasTopics}">
-            <tr>
-                <td>
-                    <a th:if="${entriesCount > 0}" href="/entries"
-                       class="list-group-item list-group-item-action hover">
-                       ☰ <span th:text="#{entries}"></span>
-                    </a>
-
-                    <a th:if="${entriesCount == 0}" href="/entries/new?returnPage=home"
-                       class="list-group-item list-group-item-action blink"
-                       th:text="'Entries - Create an Entry'">
-                    </a>
-
-                </td>
-                <td th:text="${entriesCount}" style="text-align:right;">#</td>
-
-            </tr>
-            <tr th:if="${entriesCount == 0}">
-               <td colspan="2">It is better to create one entry, before clicking to tracker or intelligent report</td>
-            </tr>
-            <tr>
-                <td colspan="2" class="text-center">
-                    <a href="/entry-filter/form"
-                       class="list-group-item list-group-item-action link-primary hover"
-                       th:classappend="${categoryGroupsCount > 0 and categoriesCount > 0 and topicsCount > 0 and entriesCount == 1} ? ' blink' : ''"
-                       title="Categorised Pivot Tables">
-                        <i class="fa-solid fa-gear" style="color: #FFD43B;"></i> <span th:text="#{tracker}">Tracker</span>
-                        <br />
-                        <img th:src="@{/favicon-60x60.png}" />
-                    </a>
-                    <div class="d-flex flex-wrap justify-content-center gap-2 my-2">
-                        <a class="btn btn-sm btn-outline-primary" th:href="@{/entry-filter/upcoming}">Tracker · Upcoming Entries</a>
-                        <a class="btn btn-sm btn-outline-primary" th:href="@{/entry-filter/all-topics}">Tracker · All Topics</a>
-                    </div>
-                </td>
-            </tr>
-            <tr>
-                <td colspan="2" class="text-center">
-                    <a href="/reports/all" class="list-group-item list-group-item-action link-primary hover">
-                        <i class="fa-solid fa-table-list" style="color: #ff8000;"></i> Intelligent Report View
-                    </a>
-                </td>
-            </tr>
-            <tr>
-                <td colspan="2" class="text-center">
-                    <a th:href="@{/imports/loop}" class="list-group-item list-group-item-action link-primary hover">
-                        <i class="fa-solid fa-file-import" aria-hidden="true"></i> Import Loop Habit Tracker
-                    </a>
-                    <a th:href="@{/export/loop}" class="list-group-item list-group-item-action link-primary hover">
-                        <i class="fa-solid fa-file-export" aria-hidden="true"></i> Export to Loop Habit Tracker
-                    </a>
-                </td>
-            </tr>
-
-            <!--/* TODO
-            <tr>
-                <td colspan="2" class="text-center">
-                    <a href="/entries/entry-summary-report" class="list-group-item list-group-item-action link-primary">
-                        Entry Summary Report
-                    </a>
-                </td>
-            </tr>
-            */-->
-
-        </th:block>
-        <th:block th:if="${!hasTopics}">
-            <tr>
-                <td colspan="2">
-                     <span th:if="${!hasEntries}" class="list-group-item list-group-item-action"
-                           style="color: gray;" th:text="'Entries [Create at least one Entry]'"></span>
-                </td>
-            </tr>
-
-            <tr>
-                <td colspan="2">Perform the necessary operations to view the entries, tracker and report pages.</td>
-            </tr>
-        </th:block>
-
-        <tr>
-            <!--/*
-            <td colspan="2" class="text-center">
-                <a href="/languages" class="list-group-item list-group-item-action link-success"
-                   th:text="#{change.language}">
-                    Change Language
-                </a>
-            </td>
-            */-->
-
-        </tr>
-        <tr>
-            <td colspan="2" class="text-center">
-                <!--/*
-                <i class="fa-brands fa-github"></i> <a href="https://github.com/turkerozturk/springtopiccalendar" target="_blank"
-                   class="list-group-item list-group-item-action link-secondary hover"
-                   th:text="'DailyTopicTracker V1.0.3 - Türker Öztürk'">Website</a>
-                */-->
-
-
-
-
-
-                <!-- Uyarı Mesajı (Collapse ile) -->
-                <div style="background-color: floralwhite;">
-                    <a class="btn btn-link p-0 ms-1" data-bs-toggle="collapse"
-                       href="#aboutDetails" role="button"
-                       style="text-decoration: none;">
-                        <span><i class="fa-solid fa-circle-info"></i> About</span>
-                    </a>
-
-                    <div class="collapse mt-2" id="aboutDetails" style="background-color: whitesmoke; text-align: left;">
-
-                        <div class="build-info">
-
-                            <th:block th:if="${buildVersion != null}">
-                                <h3>Project Build Info</h3>
-                                <div class="info-row">
-                                    <div class="info-label">Owner</div>
-                                    <div class="info-value" th:text="${buildOwner}"></div>
-                                </div>
-                                <div class="info-row">
-                                    <div class="info-label">Version</div>
-                                    <div class="info-value"><a th:href="${buildUrl}"
-                                                               th:title="${buildDescription}"
-                                                               target="_blank"
-                                                               style="text-decoration: none;">
-                                        <span th:text="${buildVersion}"></span>
-                                    </a></div>
-                                </div>
-                                <div class="info-row">
-                                    <div class="info-label">Build Date</div>
-                                    <div class="info-value" th:text="${buildTime}"></div>
-                                </div>
-                                <div class="info-row">
-                                    <div class="info-label">Description</div>
-                                    <div class="info-value" th:text="${buildDescription}"></div>
-                                </div>
-                            </th:block>
-
-                            <!--/* https://www.baeldung.com/spring-git-information
-                          https://github.com/git-commit-id/git-commit-id-maven-plugin */-->
-                            <th:block th:if="${commitId != null}">
-
-                                <h3>Source Code Info</h3>
-
-                                <div class="info-row">
-                                    <div class="info-label" title="Some changes were made to the code that are not in the repository.">Is Dirty</div>
-                                    <div class="info-value" th:text="${commitIsDirty}" th:style="${commitIsDirty == 'true' ? 'color: red;' : 'color: green;'}"></div>
-                                </div>
-
-                                <div class="info-row">
-                                    <div class="info-label">Latest Commit</div>
-                                    <div class="info-value"><a th:href="${commitLink}"
-
-                                                               target="_blank"
-                                                               style="text-decoration: none;">
-                                        <span>Details</span>
-                                    </a></div>
-                                </div>
-
-                                <div class="info-row">
-                                    <div class="info-label">Commit ID (Short)</div>
-                                    <div class="info-value" th:text="${commitIdShort}"></div>
-                                </div>
-
-
-
-                                <div class="info-row">
-                                    <div class="info-label">Commit Date</div>
-                                    <div class="info-value" th:text="${commitTime}"></div>
-                                </div>
-
-                                <div class="info-row">
-                                    <div class="info-label">Commit Number</div>
-                                    <div class="info-value" th:text="${commitCount}"></div>
-                                </div>
-
-                            </th:block>
-
-
-                        </div>
-
-
-
-                    </div>
-
+<main class="container home-page">
+    <header class="home-header">
+        <h1 class="h4 mb-0">
+            <a th:href="@{/}" aria-current="page" class="text-body text-decoration-none"
+               th:text="${buildName != null ? buildName : #messages.msg('software.name')}">Daily Topic Tracker</a>
+        </h1>
+        <form th:action="@{/logout}" method="post">
+            <button type="submit" class="btn btn-outline-secondary">Logout</button>
+        </form>
+    </header>
+
+    <th:block th:if="${entriesCount == 0}">
+        <section th:replace="~{fragments/home-navigation :: setup}"></section>
+    </th:block>
+    <th:block th:if="${entriesCount > 0}">
+        <nav th:replace="~{fragments/home-navigation :: shortcuts}"></nav>
+    </th:block>
+    <nav th:replace="~{fragments/home-navigation :: menu}"></nav>
+
+    <div class="home-overview" th:classappend="${entriesCount > 0} ? 'has-radar' : ''">
+        <div class="d-grid gap-2">
+            <details th:replace="~{fragments/home-navigation :: statistics}"></details>
+            <details th:if="${buildVersion != null or commitId != null}" class="home-panel">
+                <summary>About</summary>
+                <div class="home-build-info">
+                    <th:block th:if="${buildVersion != null}">
+                        <h2 class="h6">Project Build Info</h2>
+                        <dl>
+                            <dt>Owner</dt><dd th:text="${buildOwner}"></dd>
+                            <dt>Version</dt><dd><a th:href="${buildUrl}" th:title="${buildDescription}" target="_blank" rel="noopener"
+                                                   th:text="${buildVersion}"></a></dd>
+                            <dt>Build Date</dt><dd th:text="${buildTime}"></dd>
+                            <dt>Description</dt><dd th:text="${buildDescription}"></dd>
+                        </dl>
+                    </th:block>
+                    <th:block th:if="${commitId != null}">
+                        <h2 class="h6">Source Code Info</h2>
+                        <dl class="mb-0">
+                            <dt title="The source code contains changes outside the latest commit.">Is Dirty</dt>
+                            <dd th:text="${commitIsDirty}" th:classappend="${commitIsDirty == 'true'} ? 'text-danger' : 'text-success'"></dd>
+                            <dt>Latest Commit</dt><dd><a th:href="${commitLink}" target="_blank" rel="noopener">Details</a></dd>
+                            <dt>Commit ID (Short)</dt><dd th:text="${commitIdShort}"></dd>
+                            <dt>Commit Date</dt><dd th:text="${commitTime}"></dd>
+                            <dt>Commit Number</dt><dd th:text="${commitCount}"></dd>
+                        </dl>
+                    </th:block>
                 </div>
-
-
-
-
-
-
-            </td>
-
-        </tr>
-        <!--/*
-        <a href="/reports/neutral" class="list-group-item list-group-item-action" >
-            Reports - Neutral
-        </a>
-
-
-        <a href="/reports/warn" class="list-group-item list-group-item-action" >
-            Reports - Warn
-        </a>
-
-
-        <a href="/reports/done" class="list-group-item list-group-item-action" >
-            Reports - Done
-        </a>
-
-
-        <a href="/reports/prediction" class="list-group-item list-group-item-action" >
-            Reports - Prediction
-        </a>
-*/-->
-
-
-    </table>
-
-</div>
-
-
-
-    <!--/* chart */-->
-    <script type="text/javascript" th:src="@{/webjars/chart.js/4.5.0/dist/chart.umd.js}"></script>
-
-
-
-
-    <!--/* https://rgbacolorpicker.com/ */-->
-
-
-
-
-
-</div>
-<div class="col-lg-6 pt-lg-3">
-
-    <!--/* chartjs radar with bootstrap datepicker */-->
-    <div class="container mb-0" id="chartDateContainer" style="max-width: 400px; background-color:floralwhite;">
-        <div class="input-group chartDateStyle date">
-            <label for="chartDatePicker" class="col-sm-4 col-form-label col-form-label-sm">Select Date:</label>
-            <input type="text" id="chartDatePicker"
-                   class="form-control form-control-sm"/>
-            <span class="input-group-append">
-                <button class="btn btn-outline-secondary" type="button">
-                    <i class="far fa-calendar" aria-hidden="true"></i>
-                </button>
-            </span>
+            </details>
         </div>
-    </div>
 
-    <div class="container mb-3" style="max-width: 600px;">
-        <div class="mx-auto" style="background-color:white; max-width: 450px;">
-
-            <div style="max-width: 300px; height: 300px; margin:auto;">
+        <section th:if="${entriesCount > 0}" class="home-panel home-radar" aria-labelledby="home-radar-title">
+            <h2 id="home-radar-title" class="h5">Daily Activity Radar</h2>
+            <div id="chartDateContainer" class="mb-2">
+                <div class="input-group chartDateStyle date">
+                    <label for="chartDatePicker" class="input-group-text">Date</label>
+                    <input type="text" id="chartDatePicker" class="form-control">
+                    <button class="btn btn-outline-secondary" type="button" aria-label="Open calendar">
+                        <i class="far fa-calendar" aria-hidden="true"></i>
+                    </button>
+                </div>
+            </div>
+            <div style="max-width: 300px; margin: auto;">
                 <canvas id="radarChart"></canvas>
             </div>
-
-            <!--/* chartInfo icerisinde javascript ile olusturulmus html icerik var(h5, a, br, div elementleri icinde metinler). */-->
             <div id="chartInfo" class="mb-2 text-center"></div>
-
-            <div style="background-color:white; color:darkgray; text-align:center; margin: 0 auto;">
+            <p class="small text-body-secondary text-center mb-0">
                 The radar chart provides statistics on done entries of topics with a weight value of 0 or greater in non-archive categories.
-            </div>
-        </div>
+            </p>
+        </section>
     </div>
 
-</div>
-</div>
-
-<section th:if="${weeklyActivity != null}" th:insert="~{fragments/weekly-activity :: summary(${weeklyActivity})}"
-             id="weekly-activity" class="bg-body rounded border px-3 py-3 mb-3 mt-3" aria-labelledby="weekly-activity-heading">
+    <section th:if="${weeklyActivity != null}" th:insert="~{fragments/weekly-activity :: summary(${weeklyActivity})}"
+             id="weekly-activity" class="bg-body rounded border p-3 mb-3" aria-labelledby="weekly-activity-heading">
     </section>
 </main>
 
+<th:block th:if="${entriesCount > 0}">
+<script th:src="@{/webjars/chart.js/4.5.0/dist/chart.umd.js}"></script>
+<script th:src="@{/webjars/bootstrap/5.3.7/js/bootstrap.min.js}"></script>
 <script type="text/javascript" th:src="@{/webjars/jquery/3.7.1/jquery.min.js}"></script>
-
-<script type="text/javascript"
-        th:src="@{/webjars/bootstrap/5.3.7/js/bootstrap.min.js}"></script>
 
 <script type="text/javascript" th:src="@{/webjars/bootstrap-datepicker/dist/js/bootstrap-datepicker.js}"></script>
 
@@ -645,8 +201,6 @@ background-image: url("data:image/svg+xml,%3Csvg width='84' height='84' viewBox=
         });
     });
 </script>
-
-
-
+</th:block>
 </body>
 </html>

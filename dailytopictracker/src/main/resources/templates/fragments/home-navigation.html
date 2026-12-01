@@ -1,0 +1,93 @@
+<div xmlns:th="http://www.thymeleaf.org">
+    <section th:fragment="setup" class="home-panel home-setup" aria-labelledby="home-setup-title"
+             th:with="step=${!hasCategoryGroups ? 1 : (!hasCategories ? 2 : (!hasTopics ? 3 : 4))}">
+        <h2 id="home-setup-title" class="h5">Create your first entry</h2>
+        <ol class="home-steps">
+            <li th:classappend="${step > 1} ? 'is-complete' : ''" th:attr="aria-current=${step == 1 ? 'step' : null}">
+                <a th:if="${step > 1}" th:href="@{/category-groups}" th:text="#{category.groups}">Category Groups</a>
+                <a th:if="${step == 1}" class="btn btn-primary" th:href="@{/category-groups/new(returnPage='home')}">Create a category group</a>
+            </li>
+            <li th:classappend="${step > 2} ? 'is-complete' : ''" th:attr="aria-current=${step == 2 ? 'step' : null}">
+                <a th:if="${step > 2}" th:href="@{/categories}" th:text="#{categories}">Categories</a>
+                <a th:if="${step == 2}" class="btn btn-primary" th:href="@{/categories/create(returnPage='home')}">Create a category</a>
+                <span th:if="${step < 2}" th:text="#{categories}">Categories</span>
+            </li>
+            <li th:classappend="${step > 3} ? 'is-complete' : ''" th:attr="aria-current=${step == 3 ? 'step' : null}">
+                <a th:if="${step > 3}" th:href="@{/topics}" th:text="#{topics}">Topics</a>
+                <a th:if="${step == 3}" class="btn btn-primary" th:href="@{/topics/create(returnPage='home')}">Create a topic</a>
+                <span th:if="${step < 3}" th:text="#{topics}">Topics</span>
+            </li>
+            <li th:attr="aria-current=${step == 4 ? 'step' : null}">
+                <a th:if="${step == 4}" class="btn btn-primary" th:href="@{/entries/new(returnPage='home')}">Create an entry</a>
+                <span th:if="${step < 4}" th:text="#{entries}">Entries</span>
+            </li>
+        </ol>
+    </section>
+
+    <nav th:fragment="shortcuts" class="home-shortcuts" aria-label="Daily shortcuts">
+        <a th:href="@{/quick-commands}" class="home-shortcut">
+            <i class="fa-solid fa-terminal" aria-hidden="true"></i>
+            <span><strong>Quick Commands</strong><small>Log several entries at once</small></span>
+        </a>
+        <a th:href="@{/entry-filter/upcoming}" class="home-shortcut">
+            <i class="fa-solid fa-calendar-days" aria-hidden="true"></i>
+            <span><strong>Upcoming Entries</strong><small>Review today and future dates</small></span>
+        </a>
+        <a th:href="@{/food}" class="home-shortcut">
+            <i class="fa-solid fa-utensils" aria-hidden="true"></i>
+            <span><strong>Daily Calorie Tracker</strong><small>Log food and check today’s calories</small></span>
+        </a>
+    </nav>
+
+    <nav th:fragment="menu" class="home-menu" aria-label="Main menu">
+        <details class="home-panel">
+            <summary><i class="fa-solid fa-layer-group" aria-hidden="true"></i> Browse</summary>
+            <ul>
+                <li><a th:href="@{/category-groups}" th:text="#{category.groups}">Category Groups</a></li>
+                <li th:if="${hasCategoryGroups}"><a th:href="@{/categories}" th:text="#{categories}">Categories</a></li>
+                <li th:if="${hasCategories}"><a th:href="@{/topics}" th:text="#{topics}">Topics</a></li>
+                <li th:if="${entriesCount > 0}"><a th:href="@{/topic-tree}">Topic Tree</a></li>
+                <li th:if="${hasTopics}"><a th:href="@{/entries}" th:text="#{entries}">Entries</a></li>
+            </ul>
+        </details>
+        <details class="home-panel" th:if="${hasTopics}">
+            <summary><i class="fa-solid fa-calendar-check" aria-hidden="true"></i> Track</summary>
+            <ul>
+                <li th:if="${entriesCount > 0}"><a th:href="@{/dayview}">Daily Entries Tracker</a></li>
+                <li><a th:href="@{/entry-filter/form}">Tracker by Category</a></li>
+                <li th:if="${entriesCount == 0}"><a th:href="@{/entry-filter/upcoming}">Upcoming Entries</a></li>
+                <li><a th:href="@{/entry-filter/all-topics}">Tracker · All Topics</a></li>
+            </ul>
+        </details>
+        <details class="home-panel" th:if="${hasTopics}">
+            <summary><i class="fa-solid fa-chart-column" aria-hidden="true"></i> Reports</summary>
+            <ul>
+                <li><a th:href="@{/reports/all}">Intelligent Report</a></li>
+                <th:block th:if="${entriesCount > 0}">
+                    <li><a th:href="@{/radar-over-cg}">Category Group Radar</a></li>
+                    <li><a th:href="@{/food-date-range}">Date Range Calorie Summary</a></li>
+                    <li><a th:href="@{/entry-network}">Entry Network</a></li>
+                </th:block>
+            </ul>
+        </details>
+        <details class="home-panel">
+            <summary><i class="fa-solid fa-sliders" aria-hidden="true"></i> Manage</summary>
+            <ul>
+                <li th:if="${entriesCount > 0}"><a th:href="@{/settings}">Settings</a></li>
+                <li><a th:href="@{/imports/loop}">Import Loop Habit Tracker</a></li>
+                <li th:if="${hasTopics}"><a th:href="@{/export/loop}">Export to Loop Habit Tracker</a></li>
+                <li th:if="${showExtra}"><a th:href="@{/ozel}">sayfalara ozel menuler</a></li>
+            </ul>
+        </details>
+    </nav>
+
+    <details th:fragment="statistics" class="home-panel home-statistics">
+        <summary>Database statistics</summary>
+        <dl>
+            <div><dt th:text="#{category.groups}">Category Groups</dt><dd th:text="${categoryGroupsCount}">0</dd></div>
+            <div><dt th:text="#{categories}">Categories</dt><dd th:text="${categoriesCount}">0</dd></div>
+            <div><dt th:text="#{topics}">Topics</dt><dd th:text="${topicsCount}">0</dd></div>
+            <div><dt th:text="#{entries}">Entries</dt><dd th:text="${entriesCount}">0</dd></div>
+        </dl>
+    </details>
+</div>
