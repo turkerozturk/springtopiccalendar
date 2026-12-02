@@ -32,6 +32,7 @@ import java.util.TreeMap;
 import java.util.jar.JarEntry;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
+import java.util.zip.ZipInputStream;
 
 @Component
 public final class EntityIcons {
@@ -64,6 +65,8 @@ public final class EntityIcons {
             new IconSet("bootstrap", "Bootstrap Icons"),
             new IconSet("material", "Google Material Icons"),
             new IconSet("coreui", "CoreUI Free"),
+            new IconSet("food-classic", "Food Icon Pack Classic"),
+            new IconSet("fluent-flat", "Microsoft Fluent Emoji · Flat Color"),
             new IconSet("custom", "Custom"));
 
     public EntityIcons(@Value("${dtt.icons.custom-directory:custom-icons}") String directory) throws IOException {
@@ -80,7 +83,45 @@ public final class EntityIcons {
         loadSvgSet(catalog, "bootstrap", "bootstrap-icons/1.13.2", "icons", "");
         loadMaterial(catalog);
         loadSvgSet(catalog, "coreui", "coreui__icons/3.0.1", "svg/free", "cil-");
+        loadBundledPack(catalog, "food-classic");
+        loadBundledPack(catalog, "fluent-flat");
         builtIn = Collections.unmodifiableMap(catalog);
+    }
+
+    private static void loadBundledPack(Map<String, Asset> catalog, String set) throws IOException {
+        var archive = new ClassPathResource("META-INF/icon-packs/" + set + ".zip");
+        var icons = new LinkedHashMap<String, Icon>();
+        try (var zip = new ZipInputStream(archive.getInputStream())) {
+            var manifest = zip.getNextEntry();
+            if (manifest == null || !manifest.getName().equals("catalog.tsv")) {
+                throw new IOException("Missing icon catalog in " + set);
+            }
+            var manifestText = new String(zip.readAllBytes(), StandardCharsets.UTF_8);
+            for (String line : manifestText.lines().toList()) {
+                String[] fields = line.split("\t", 3);
+                if (fields.length != 3 || !NAME.matcher(fields[0]).matches() || fields[1].isBlank()) {
+                    throw new IOException("Invalid catalog entry in " + set + ": " + line);
+                }
+                String key = set + ":" + fields[0];
+                if (icons.putIfAbsent(fields[0] + ".svg",
+                        new Icon(key, fields[1], set, searchKey(fields[2]))) != null) {
+                    throw new IOException("Duplicate catalog entry: " + key);
+                }
+            }
+
+            if (icons.isEmpty()) throw new IOException("Empty icon catalog: " + set);
+            for (var entry = zip.getNextEntry(); entry != null; entry = zip.getNextEntry()) {
+                if (entry.getName().equals("LICENSE.txt")) continue;
+                Icon icon = icons.remove(entry.getName());
+                if (icon == null) throw new IOException("Unexpected asset in " + set + ": " + entry.getName());
+                byte[] content = zip.readAllBytes();
+                if (content.length == 0 || catalog.putIfAbsent(icon.key(),
+                        new Asset(icon, new ByteArrayResource(content), SVG)) != null) {
+                    throw new IOException("Empty or duplicate asset: " + icon.key());
+                }
+            }
+            if (!icons.isEmpty()) throw new IOException("Missing SVG assets in " + set + ": " + icons.keySet());
+        }
     }
 
     private static void loadSvgSet(Map<String, Asset> catalog, String set, String packagePath,

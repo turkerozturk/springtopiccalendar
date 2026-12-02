@@ -12,8 +12,20 @@ The icon picker uses local assets for topic, category and category group icons.
 | Bootstrap Icons | `org.webjars.npm:bootstrap-icons:1.13.2` | MIT. [Upstream license](https://github.com/twbs/icons/blob/main/LICENSE) |
 | Google Material Icons (filled) | `org.webjars.npm:material-icons:1.13.2` | Apache-2.0. DTT uses the local Google Material Icons font. [Upstream license](https://github.com/google/material-design-icons/blob/master/LICENSE) |
 | CoreUI Icons Free | `org.webjars.npm:coreui__icons:3.0.1` | Icons CC BY 4.0, fonts SIL OFL 1.1, code MIT. [Upstream license](https://coreui.io/icons/license/) |
+| Food Icon Pack Classic | 743 SVGs in `icon-packs/food-classic.zip` | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), © Michael Bollin. Icons by [Food Icon Pack](https://foodiconpack.com/). [Source and notice](https://github.com/michaelbollin/food-icons/tree/4f1b6ee602b0f038f7b897cd09b17629478ac7bd) |
+| Microsoft Fluent Emoji · Flat Color | 408 SVGs in `icon-packs/fluent-flat.zip` | MIT, © Microsoft Corporation. [Source and notice](https://github.com/microsoft/fluentui-emoji/tree/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc) |
 
 The Twemoji notice follows below. The other WebJars carry their license notices. The picker uses CoreUI's general-purpose Free SVGs. Icons8's separate online Color gallery has its own [licensing terms](https://icons8.com/license).
+
+## Food Icon Pack Classic and Fluent Emoji
+
+The bundles contain the original SVG bytes and each upstream license notice. The Classic outline pack contains the ingredients, dishes, beverages and utensils categories. Fluent uses the Flat variant for Food & Drink, Objects and selected buildings. The picker can search English names and keywords, plus Turkish aliases for common items such as elma, süpürge and bulaşık.
+
+To rebuild both bundles, check out the pinned sources from the table in separate local directories and run:
+
+```text
+python dailytopictracker/tools/bundle-icon-packs.py path/to/food-icons path/to/fluentui-emoji
+```
 
 ## Add a custom icon
 
