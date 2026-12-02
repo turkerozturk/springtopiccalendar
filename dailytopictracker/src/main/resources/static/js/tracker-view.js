@@ -160,9 +160,46 @@
     });
     headingToggles.forEach(toggle => toggle.addEventListener("change", savePreferences));
 
+    function updateRowStats(row, stats) {
+        const prediction = row.querySelector(".right-frozen-prediction");
+        const { code, label, style, title } = stats.prediction;
+        prediction.title = title;
+        prediction.classList.toggle("status-3", style === "status-3");
+        prediction.classList.toggle("status-5", style === "status-5");
+        prediction.querySelector("a").textContent = label;
+        if (code === null) delete prediction.dataset.trackerPrediction;
+        else prediction.dataset.trackerPrediction = code;
+
+        row.querySelectorAll("[data-tracker-metric]").forEach(cell => {
+            const value = stats[cell.dataset.trackerMetric];
+            cell.title = value.title;
+            cell.classList.toggle(cell.dataset.trackerFilledClass, value.offset !== null);
+            cell.replaceChildren();
+            if (value.offset === null) {
+                delete cell.dataset.trackerDay;
+                return;
+            }
+            cell.dataset.trackerDay = value.offset;
+            const number = document.createElement("span");
+            number.className = "tracker-day-number";
+            if (value.offset < 0) {
+                const minus = document.createElement("span");
+                minus.className = "tracker-day-minus";
+                minus.textContent = "-";
+                number.append(minus);
+            }
+            const digits = document.createElement("span");
+            digits.textContent = Math.abs(value.offset);
+            number.append(digits);
+            cell.append(number);
+        });
+    }
+
     table.addEventListener("tracker-status-updated", event => {
-        updateDoneCount(event.target.closest("tr"));
-        if (sortField.value === "done") applySort();
+        const row = event.target.closest("tr");
+        updateDoneCount(row);
+        if (event.detail) updateRowStats(row, event.detail);
+        if (sortField.value) applySort();
     });
 
     rows.forEach(updateDoneCount);

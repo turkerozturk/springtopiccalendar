@@ -33,6 +33,7 @@ import com.turkerozturk.dtt.repository.EntryRepository;
 import com.turkerozturk.dtt.repository.TopicRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.text.Collator;
 import java.time.Instant;
@@ -132,129 +133,29 @@ public class TopicService {
       We need to run this on each topic or entry related event.
       Also run this for both old and new topic, if we move an existing entry to another topic.
      */
+    @Transactional
     public void updateTopicStatus(Long topicId) {
-        Topic t = getTopicById(topicId).get();
-        recalcPredictionDate(t);
-        recalcLastPastEntryDate(t);
-        recalcLastWarningEntryDate(t);
-        recalcFirstFutureNeutralEntryDate(t);
-        saveTopic(t);
-    }
+        Topic topic = getTopicById(topicId).orElseThrow();
+        ZoneId zone = AppTimeZoneProvider.getZone();
+        LocalDate today = LocalDate.now(zone);
+        var dates = entryRepository.findMarkerDates(topicId, today.atStartOfDay(zone).toInstant().toEpochMilli(),
+                today.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli());
 
-    /**
-     * someTimeLater ve status=1 entry'ler üzerinden
-     * topic.predictionDateMillisYmd değerini günceller.
-     */
-    private void recalcPredictionDate(Topic topic) {
         Long days = topic.getSomeTimeLater();
-        if (days == null || days == 0) {
-            topic.setPredictionDateMillisYmd(null);
-            return;
-        }
-
-
-        List<Entry> entries = entryRepository.findByTopicIdAndStatus(topic.getId(), 1);
-        var maxDate = entries.stream().map(Entry::getDateMillisYmd).filter(Objects::nonNull).max(Long::compareTo);
-        if (maxDate.isEmpty()) {
-            topic.setPredictionDateMillisYmd(null);
-            return;
-        }
-
-        LocalDate lastDate = Instant
-                .ofEpochMilli(maxDate.get())
-                .atZone(ZoneId.systemDefault())
-                .toLocalDate();
-
-        LocalDate predDate = lastDate.plusDays(days);
-        long predMillis = predDate
-                .atStartOfDay(ZoneId.systemDefault())
-                .toInstant()
-                .toEpochMilli();
-
-        topic.setPredictionDateMillisYmd(predMillis);
+        Long prediction = days == null || days == 0 || dates.getLastDone() == null ? null
+                : Instant.ofEpochMilli(dates.getLastDone()).atZone(zone).toLocalDate().plusDays(days)
+                        .atStartOfDay(zone).toInstant().toEpochMilli();
+        topic.setPredictionDateMillisYmd(prediction);
+        topic.setLastPastEntryDateMillisYmd(dates.getLastPastDone());
+        topic.setFirstWarningEntryDateMillisYmd(atLocalMidnight(dates.getFirstWarning(), zone));
+        topic.setFirstNeutralEntryDateMillisYmd(atLocalMidnight(dates.getFirstNeutral(), zone));
+        topic.setFirsFutureNeutralEntryDateMillisYmd(atLocalMidnight(dates.getFirstFutureNeutral(), zone));
+        saveTopic(topic);
     }
 
-
-    private void recalcLastPastEntryDate(Topic topic) {
-        List<Entry> entries = entryRepository.findByTopicIdAndStatus(topic.getId(), 1);
-        if (entries.isEmpty()) {
-            topic.setLastPastEntryDateMillisYmd(null);
-            return;
-        }
-
-        ZoneId zoneId = AppTimeZoneProvider.getZone();
-        LocalDate today = LocalDate.now(zoneId);
-
-        // Geçmişte kalan, bugüne en yakın tarihli entry'yi bul
-        Optional<Long> closestPastMillisOpt = entries.stream()
-                .map(Entry::getDateMillisYmd)
-                .filter(Objects::nonNull)
-                .filter(millis -> {
-                    LocalDate entryDate = Instant.ofEpochMilli(millis)
-                            .atZone(zoneId)
-                            .toLocalDate();
-                    return (entryDate.isBefore(today) || entryDate.isEqual(today));
-                })
-                .max(Long::compareTo); // bugüne en yakın olanı almak için max kullanıyoruz
-
-        if (closestPastMillisOpt.isPresent()) {
-            topic.setLastPastEntryDateMillisYmd(closestPastMillisOpt.get());
-        } else {
-            topic.setLastPastEntryDateMillisYmd(null);
-        }
-    }
-
-
-    private void recalcLastWarningEntryDate(Topic topic) {
-        ZoneId zoneId = AppTimeZoneProvider.getZone();
-
-        Optional<LocalDate> maybeEarliestDate = topic.getActivities().stream()
-                .filter(activity -> Integer.valueOf(2).equals(activity.getStatus()))
-                .map(Entry::getDateMillisYmd)
-                .filter(Objects::nonNull)
-                .map(millis -> Instant.ofEpochMilli(millis)
-                        .atZone(zoneId)
-                        .toLocalDate())
-                .min(Comparator.naturalOrder());
-
-        if (maybeEarliestDate.isPresent()) {
-            LocalDate earliestDate = maybeEarliestDate.get();
-
-            // Saat kısmı 00:00 olacak şekilde epoch millis
-            long epochMillisYmd = earliestDate
-                    .atStartOfDay(zoneId)
-                    .toInstant()
-                    .toEpochMilli();
-
-            topic.setFirstWarningEntryDateMillisYmd(epochMillisYmd);
-        } else {
-            // Uygun entry yoksa null atanabilir
-            topic.setFirstWarningEntryDateMillisYmd(null);
-        }
-    }
-
-
-    private void recalcFirstFutureNeutralEntryDate(Topic topic) {
-        ZoneId zoneId = AppTimeZoneProvider.getZone();
-        LocalDate today = LocalDate.now(zoneId);
-
-        // status = 0 olan ve tarihi bugünden büyük olan ilk activity tarihi
-        Optional<LocalDate> firstFutureNeutralDateOpt = topic.getActivities().stream()
-                .filter(activity -> Integer.valueOf(0).equals(activity.getStatus()))
-                .map(Entry::getDateMillisYmd)
-                .filter(Objects::nonNull)
-                .map(millis -> Instant.ofEpochMilli(millis).atZone(zoneId).toLocalDate())
-                .filter(entryDate -> (entryDate.isAfter(today) || entryDate.isEqual(today)))
-                .sorted()
-                .findFirst();
-
-        if (firstFutureNeutralDateOpt.isPresent()) {
-            LocalDate firstDate = firstFutureNeutralDateOpt.get();
-            long millisYmd = firstDate.atStartOfDay(zoneId).toInstant().toEpochMilli();
-            topic.setFirsFutureNeutralEntryDateMillisYmd(millisYmd);
-        } else {
-            topic.setFirsFutureNeutralEntryDateMillisYmd(null);
-        }
+    private static Long atLocalMidnight(Long millis, ZoneId zone) {
+        return millis == null ? null : Instant.ofEpochMilli(millis).atZone(zone).toLocalDate()
+                .atStartOfDay(zone).toInstant().toEpochMilli();
     }
 
 // TODO asagidaki metodlari ornegin bir topic raporlama servisine tasi

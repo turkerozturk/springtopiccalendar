@@ -20,7 +20,7 @@
     const upcomingFrom = table.dataset.trackerUpcomingFrom;
     if (upcomingFrom) {
         table.addEventListener("tracker-entry-deleted", event => {
-            if (event.target.dataset.dateLocal >= upcomingFrom) window.location.reload();
+            if (event.detail.stillUpcoming === false) window.location.reload();
         });
     }
 

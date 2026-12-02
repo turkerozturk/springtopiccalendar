@@ -125,7 +125,7 @@
         return predicted;
     }
 
-    function paintCell(cell, entry, predictionDate = entry?.predictionDate) {
+    function paintCell(cell, entry, predictionDate, stats) {
         if (cell.classList.contains("day-tracker-topic")) {
             if (entry) {
                 cell.dataset.entryId = entry.id;
@@ -169,7 +169,12 @@
         }
         cell.closest("tr").querySelectorAll(".pivot-table-entry-cell")
             .forEach(dayCell => paintPrediction(dayCell, predictionDate));
-        cell.dispatchEvent(new Event("tracker-status-updated", { bubbles: true }));
+        cell.dispatchEvent(new CustomEvent("tracker-status-updated", { bubbles: true, detail: stats }));
+    }
+
+    function rangeData() {
+        const { trackerRangeStart, trackerRangeEnd } = container.dataset;
+        return trackerRangeStart ? { rangeStart: trackerRangeStart, rangeEnd: trackerRangeEnd } : {};
     }
 
     function cellData() {
@@ -280,12 +285,12 @@
         event.preventDefault();
         if (!active || save.disabled) return;
         const { cell } = active;
-        const payload = { ...cellData() };
+        const payload = { ...cellData(), ...rangeData() };
         if (editor.value !== active.originalNote) payload.content = editor.value;
         if (active.selectedStatus !== active.originalStatus) payload.status = active.selectedStatus;
         mutate(async () => {
             const entry = await request(dialog.dataset.cellUrl, "POST", payload);
-            paintCell(cell, entry);
+            paintCell(cell, entry, entry.predictionDate, entry.stats);
         }, "Could not save the entry. Your changes are still here.");
     });
 
@@ -293,11 +298,12 @@
         if (!active?.entryId || !window.confirm("Delete this entry and its note?")) return;
         const { cell } = active;
         const { entryId, topicId, localDate } = cellData();
-        const params = new URLSearchParams({ topicId, localDate });
+        const params = new URLSearchParams({ topicId, localDate, ...rangeData() });
+        if (container.dataset.trackerUpcomingFrom) params.set("upcomingFrom", container.dataset.trackerUpcomingFrom);
         mutate(async () => {
             const result = await request(dialog.dataset.cellUrl + "/" + entryId + "?" + params, "DELETE");
-            paintCell(cell, null, result.predictionDate);
-            cell.dispatchEvent(new Event("tracker-entry-deleted", { bubbles: true }));
+            paintCell(cell, null, result.predictionDate, result.stats);
+            cell.dispatchEvent(new CustomEvent("tracker-entry-deleted", { bubbles: true, detail: result }));
         }, "Could not delete the entry.");
     });
 

@@ -2,6 +2,7 @@ package com.turkerozturk.dtt.controller;
 
 import com.turkerozturk.dtt.component.AppTimeZoneProvider;
 import com.turkerozturk.dtt.entity.Entry;
+import com.turkerozturk.dtt.dto.TrackerRowStats;
 import com.turkerozturk.dtt.entity.Note;
 import com.turkerozturk.dtt.entity.Topic;
 import com.turkerozturk.dtt.repository.EntryRepository;
@@ -37,7 +38,7 @@ public class TrackerEntryController {
     @GetMapping("/{id}")
     @Transactional(readOnly = true)
     public CellEntry read(@PathVariable Long id) {
-        return CellEntry.from(findEntry(id));
+        return CellEntry.from(findEntry(id), null);
     }
 
     @PostMapping
@@ -74,8 +75,7 @@ public class TrackerEntryController {
             entry = findCellEntry(request.entryId(), request.topicId(), request.localDate());
         }
 
-        boolean statusChanged = status != null && !Objects.equals(status, entry.getStatus());
-        if (statusChanged) entry.setStatus(status);
+        if (status != null) entry.setStatus(status);
         if (creating || request.content() != null) {
             if (entry.getNote() == null) {
                 Note note = new Note();
@@ -85,20 +85,29 @@ public class TrackerEntryController {
             entry.getNote().setContent(Objects.toString(request.content(), ""));
         }
         Entry saved = entryRepository.saveAndFlush(entry);
-        if (creating || statusChanged) {
-            topicService.updateTopicStatus(request.topicId());
-        }
-        return CellEntry.from(saved);
+        topicService.updateTopicStatus(request.topicId());
+        return CellEntry.from(saved, stats(saved.getTopic(), request.rangeStart(), request.rangeEnd()));
     }
 
     @DeleteMapping("/{id}")
     @Transactional
     public DeletedCellEntry delete(@PathVariable Long id, @RequestParam Long topicId,
-                                   @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate localDate) {
+                                   @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate localDate,
+                                   @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate rangeStart,
+                                   @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate rangeEnd,
+                                   @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate upcomingFrom) {
         Topic topic = findCellEntry(id, topicId, localDate).getTopic();
         entryService.deleteEntryById(id);
         topicService.updateTopicStatus(topic.getId());
-        return new DeletedCellEntry(topic.getPredictionDate());
+        var rowStats = stats(topic, rangeStart, rangeEnd);
+        Boolean stillUpcoming = upcomingFrom == null ? null : entryRepository.existsByTopicIdAndDateMillisYmdGreaterThanEqual(
+                topicId, upcomingFrom.atStartOfDay(timeZoneProvider.getZoneId()).toInstant().toEpochMilli());
+        return new DeletedCellEntry(topic.getPredictionDate(), rowStats, stillUpcoming);
+    }
+
+    private TrackerRowStats stats(Topic topic, LocalDate start, LocalDate end) {
+        return start == null || end == null ? null
+                : TrackerRowStats.from(topic, LocalDate.now(timeZoneProvider.getZoneId()), start, end);
     }
 
     private Entry findCellEntry(Long id, Long topicId, LocalDate localDate) {
@@ -114,17 +123,19 @@ public class TrackerEntryController {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Entry not found"));
     }
 
-    public record CellUpdate(Long entryId, Long topicId, LocalDate localDate, String content, Integer status) {
+    public record CellUpdate(Long entryId, Long topicId, LocalDate localDate, String content, Integer status,
+                             LocalDate rangeStart, LocalDate rangeEnd) {
     }
 
-    public record CellEntry(Long id, Integer status, String content, boolean hasNote, LocalDate predictionDate) {
-        private static CellEntry from(Entry entry) {
+    public record CellEntry(Long id, Integer status, String content, boolean hasNote, LocalDate predictionDate,
+                            TrackerRowStats stats) {
+        private static CellEntry from(Entry entry, TrackerRowStats stats) {
             String content = entry.getNote() == null ? null : entry.getNote().getContent();
             return new CellEntry(entry.getId(), entry.getStatus(), content == null ? "" : content,
-                    content != null && !content.isBlank(), entry.getTopic().getPredictionDate());
+                    content != null && !content.isBlank(), entry.getTopic().getPredictionDate(), stats);
         }
     }
 
-    public record DeletedCellEntry(LocalDate predictionDate) {
+    public record DeletedCellEntry(LocalDate predictionDate, TrackerRowStats stats, Boolean stillUpcoming) {
     }
 }

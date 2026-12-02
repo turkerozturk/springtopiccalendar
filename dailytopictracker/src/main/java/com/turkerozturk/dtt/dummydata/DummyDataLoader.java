@@ -397,6 +397,12 @@ public class DummyDataLoader implements CommandLineRunner {
                     .min(Long::compareTo)
                     .ifPresent(topic::setFirstWarningEntryDateMillisYmd);
 
+            topicEntries.stream()
+                    .filter(e -> e.getStatus() == 0)
+                    .map(Entry::getDateMillisYmd)
+                    .min(Long::compareTo)
+                    .ifPresent(topic::setFirstNeutralEntryDateMillisYmd);
+
             // 5. firstFutureNeutralEntryDateMillisYmd: status = 0 && date >= today → min date
             topicEntries.stream()
                     .filter(e -> e.getStatus() == 0 && e.getDateMillisYmd() >= todayMillis)

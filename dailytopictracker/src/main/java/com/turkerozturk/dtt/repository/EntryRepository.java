@@ -69,6 +69,28 @@ public interface EntryRepository extends JpaRepository<Entry, Long>, EntryReposi
 
     List<Entry> findByTopicIdAndStatus(Long topicId, int i);
 
+    @Query(value = """
+            SELECT MAX(CASE WHEN status = 1 THEN date_millis_ymd END) AS lastDone,
+                   MAX(CASE WHEN status = 1 AND date_millis_ymd < :tomorrow THEN date_millis_ymd END) AS lastPastDone,
+                   MIN(CASE WHEN status = 2 THEN date_millis_ymd END) AS firstWarning,
+                   MIN(CASE WHEN status = 0 THEN date_millis_ymd END) AS firstNeutral,
+                   MIN(CASE WHEN status = 0 AND date_millis_ymd >= :today THEN date_millis_ymd END) AS firstFutureNeutral
+            FROM entries WHERE topic_id = :topicId
+            """, nativeQuery = true)
+    MarkerDates findMarkerDates(@Param("topicId") long topicId, @Param("today") long today,
+                               @Param("tomorrow") long tomorrow);
+
+    boolean existsByTopicIdAndDateMillisYmdGreaterThanEqual(Long topicId, long start);
+
+    interface MarkerDates {
+        Long getLastDone();
+        Long getLastPastDone();
+        Long getFirstWarning();
+        Long getFirstNeutral();
+        Long getFirstFutureNeutral();
+    }
+
+
 
     @Query(value = """
         SELECT 

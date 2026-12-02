@@ -1,0 +1,33 @@
+#pivot-table td.tracker-day-metric,
+#pivot-table td.tracker-prediction-metric {
+    padding-inline: 0;
+    text-align: center;
+    white-space: nowrap;
+    background-color: white;
+}
+
+.tracker-day-number {
+    position: relative;
+    font-family: monospace;
+    font-variant-numeric: tabular-nums;
+}
+
+.tracker-day-minus {
+    position: absolute;
+    inset-inline-end: 100%;
+    top: 50%;
+    transform: translateY(-50%);
+    font-size: .52em;
+    line-height: 1;
+}
+
+#pivot-table[data-compact-headings~="last-done"] td.right-frozen-last-done,
+#pivot-table[data-compact-headings~="first-warn"] td.right-frozen-first-warn,
+#pivot-table[data-compact-headings~="upcoming"] td.right-frozen-upcoming {
+    font-size: .78rem;
+}
+
+#pivot-table[data-compact-headings~="prediction"] td.tracker-prediction-metric a {
+    font-size: .82rem;
+    letter-spacing: -.03em;
+}

@@ -203,6 +203,14 @@ public class Topic {
         return firstFutureNeutralEntryDate;
     }
 
+    @Column(name = "first_neutral_entry_date_millis_ymd")
+    private Long firstNeutralEntryDateMillisYmd;
+
+    public LocalDate getFirstNeutralEntryDate() {
+        return firstNeutralEntryDateMillisYmd == null ? null : Instant.ofEpochMilli(firstNeutralEntryDateMillisYmd)
+                .atZone(AppTimeZoneProvider.getZone()).toLocalDate();
+    }
+
     // start base_date_millis_ymd
     // 13 haneli epoch time (sadece tarih, saat bilgileri 0)
     @Getter
