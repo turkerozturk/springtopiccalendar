@@ -34,6 +34,7 @@ public class CustomTopicListController {
             var selected = lists.require(listId);
             var branch = lists.branchIds(listId);
             model.addAttribute("selectedList", selected);
+            model.addAttribute("siblingPosition", CustomTopicListService.position(available, selected));
             model.addAttribute("parentChoices", available.stream().filter(list -> !branch.contains(list.id())).toList());
             var criteria = new TopicListCriteria(q, null, searchPage, null, null, null, null, null,
                     null, null, null, null, null);
@@ -61,6 +62,14 @@ public class CustomTopicListController {
         lists.update(id, name, iconKey, parentId);
         redirect.addAttribute("listId", id);
         redirect.addFlashAttribute("notice", "List updated.");
+        return "redirect:/topic-lists";
+    }
+
+    @PostMapping("/{id}/order")
+    public String reorder(@PathVariable long id, @RequestParam CustomTopicListService.Direction direction,
+                          RedirectAttributes redirect) {
+        lists.reorder(id, direction);
+        redirect.addAttribute("listId", id);
         return "redirect:/topic-lists";
     }
 

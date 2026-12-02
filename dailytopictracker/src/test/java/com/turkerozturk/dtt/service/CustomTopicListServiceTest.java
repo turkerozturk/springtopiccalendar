@@ -12,6 +12,7 @@ import org.sqlite.SQLiteDataSource;
 
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Objects;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -55,5 +56,47 @@ class CustomTopicListServiceTest {
 
         jdbc.update("DELETE FROM topics WHERE id = 1");
         assertEquals(0, service.members(root, 0).getTotalElements());
+    }
+
+    @Test
+    void migratesSiblingOrderAndAppendsListsWhenTheyMoveOrAreCreated() throws Exception {
+        var dataSource = new SQLiteDataSource();
+        dataSource.setUrl("jdbc:sqlite:" + directory.resolve("ordered.db"));
+        Flyway.configure().dataSource(dataSource).target("37").load().migrate();
+        var jdbc = new JdbcTemplate(dataSource);
+        jdbc.update("""
+                INSERT INTO custom_topic_lists(id, name, parent_id) VALUES
+                (1, 'Zebra', NULL), (2, 'Apple', NULL),
+                (3, 'Yellow', 1), (4, 'Blue', 1), (5, 'Green', 2)
+                """);
+        Flyway.configure().dataSource(dataSource).load().migrate();
+        var service = new CustomTopicListService(jdbc, new NamedParameterJdbcTemplate(jdbc),
+                new EntityIcons(directory.resolve("icons").toString()));
+
+        assertEquals(List.of(2L, 1L), siblingIds(service, null));
+        assertEquals(List.of(4L, 3L), siblingIds(service, 1L));
+
+        long newer = service.create("Aardvark", null, 1L);
+        assertEquals(List.of(4L, 3L, newer), siblingIds(service, 1L));
+        service.reorder(newer, CustomTopicListService.Direction.UP);
+        service.reorder(4, CustomTopicListService.Direction.UP);
+        service.update(newer, "Renamed", null, 1L);
+        assertEquals(List.of(4L, newer, 3L), siblingIds(service, 1L));
+
+        service.update(4, "Blue", null, 2L);
+        assertEquals(List.of(5L, 4L), siblingIds(service, 2L));
+        service.update(4, "Blue", null, null);
+        assertEquals(List.of(2L, 1L, 4L), siblingIds(service, null));
+        service.reorder(1, CustomTopicListService.Direction.DOWN);
+        assertEquals(List.of(2L, 4L, 1L), siblingIds(service, null));
+
+        service.delete(1);
+        assertEquals(List.of(2L, 4L, newer, 3L), siblingIds(service, null));
+        assertEquals(List.of(5L), siblingIds(service, 2L));
+    }
+
+    private static List<Long> siblingIds(CustomTopicListService service, Long parentId) {
+        return service.lists().stream().filter(list -> Objects.equals(list.parentId(), parentId))
+                .map(CustomTopicListService.TopicList::id).toList();
     }
 }

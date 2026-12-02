@@ -17,6 +17,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 
 @Service
@@ -26,7 +27,7 @@ public class CustomTopicListService {
     private static final RowMapper<TopicList> LIST_ROW = (row, index) -> {
         long parent = row.getLong("parent_id");
         Long parentId = row.wasNull() ? null : parent;
-        return new TopicList(row.getLong("id"), row.getString("name"), row.getString("icon_key"), parentId);
+        return new TopicList(row.getLong("id"), row.getString("name"), row.getString("icon_key"), parentId, row.getLong("sort_order"));
     };
     private final JdbcTemplate jdbc;
     private final NamedParameterJdbcTemplate namedJdbc;
@@ -39,7 +40,7 @@ public class CustomTopicListService {
     }
 
     public List<TopicList> lists() {
-        return jdbc.query("SELECT * FROM custom_topic_lists ORDER BY name COLLATE NOCASE, id", LIST_ROW);
+        return jdbc.query("SELECT * FROM custom_topic_lists ORDER BY parent_id, sort_order, id", LIST_ROW);
     }
 
     public static List<Node> tree(List<TopicList> lists) {
@@ -58,8 +59,10 @@ public class CustomTopicListService {
     public long create(String name, String iconKey, Long parentId) {
         if (parentId != null) require(parentId);
         return jdbc.queryForObject("""
-                INSERT INTO custom_topic_lists (name, icon_key, parent_id) VALUES (?, ?, ?) RETURNING id
-                """, Long.class, checkedName(name), icons.selection(null, iconKey), parentId);
+                INSERT INTO custom_topic_lists (name, icon_key, parent_id, sort_order)
+                SELECT ?, ?, ?, COALESCE(MAX(sort_order), 0) + 1 FROM custom_topic_lists WHERE parent_id IS ?
+                RETURNING id
+                """, Long.class, checkedName(name), icons.selection(null, iconKey), parentId, parentId);
     }
 
     @Transactional
@@ -71,8 +74,35 @@ public class CustomTopicListService {
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Move the list outside its own branch.");
             }
         }
-        jdbc.update("UPDATE custom_topic_lists SET name = ?, icon_key = ?, parent_id = ? WHERE id = ?",
-                checkedName(name), icons.selection(current.iconKey(), iconKey), parentId, id);
+        jdbc.update("""
+                UPDATE custom_topic_lists SET name = ?, icon_key = ?, parent_id = ?,
+                    sort_order = CASE WHEN parent_id IS ? THEN sort_order ELSE (
+                        SELECT COALESCE(MAX(sibling.sort_order), 0) + 1
+                        FROM custom_topic_lists sibling WHERE sibling.parent_id IS ?
+                    ) END
+                WHERE id = ?
+                """, checkedName(name), icons.selection(current.iconKey(), iconKey), parentId, parentId, parentId, id);
+    }
+
+    public static SiblingPosition position(List<TopicList> lists, TopicList selected) {
+        var siblings = lists.stream().filter(list -> Objects.equals(list.parentId(), selected.parentId())).toList();
+        int index = 0;
+        while (index < siblings.size() && siblings.get(index).id() != selected.id()) index++;
+        return new SiblingPosition(index + 1, siblings.size());
+    }
+
+    @Transactional
+    public void reorder(long id, Direction direction) {
+        var current = require(id);
+        var siblings = jdbc.query("SELECT * FROM custom_topic_lists WHERE parent_id IS ? ORDER BY sort_order, id",
+                LIST_ROW, current.parentId());
+        var position = position(siblings, current);
+        int adjacent = position.number() - 1 + (direction == Direction.UP ? -1 : 1);
+        if (adjacent < 0 || adjacent >= siblings.size()) return;
+        var sibling = siblings.get(adjacent);
+        jdbc.update("""
+                UPDATE custom_topic_lists SET sort_order = CASE WHEN id = ? THEN ? ELSE ? END WHERE id IN (?, ?)
+                """, id, sibling.sortOrder(), current.sortOrder(), id, sibling.id());
     }
 
     public Set<Long> branchIds(long id) {
@@ -147,7 +177,14 @@ public class CustomTopicListService {
         return name;
     }
 
-    public record TopicList(long id, String name, String iconKey, Long parentId) {}
+    public enum Direction { UP, DOWN }
+
+    public record SiblingPosition(int number, int total) {
+        public boolean canMoveUp() { return number > 1; }
+        public boolean canMoveDown() { return number < total; }
+    }
+
+    public record TopicList(long id, String name, String iconKey, Long parentId, long sortOrder) {}
     public record Node(TopicList list, List<Node> children) {}
     public record Member(long id, String name, String iconKey, String categoryName) {}
 }
