@@ -68,3 +68,42 @@
         animation: tracker-flash 2s steps(1, end) infinite;
     }
 }
+
+#tracker-move-mode[aria-pressed="true"] {
+    color: var(--bs-white);
+    background: var(--bs-primary);
+}
+
+#pivot-table.tracker-touch-move .pivot-table-entry-cell[data-entry-id] {
+    touch-action: none;
+    cursor: grab;
+}
+
+#pivot-table .tracker-move-source {
+    opacity: .55;
+    cursor: grabbing;
+}
+
+#pivot-table .tracker-move-target {
+    outline: 2px solid var(--bs-primary);
+    outline-offset: -2px;
+}
+
+#pivot-table .tracker-move-blocked {
+    outline: 2px solid var(--bs-danger);
+    outline-offset: -2px;
+}
+
+.tracker-move-status {
+    position: fixed;
+    inset: auto 1rem 1rem;
+    z-index: 1050;
+    width: fit-content;
+    max-width: calc(100vw - 2rem);
+    padding: .5rem .75rem;
+    margin: 0 auto;
+    color: white;
+    background: #263442;
+    border-radius: .375rem;
+    pointer-events: none;
+}

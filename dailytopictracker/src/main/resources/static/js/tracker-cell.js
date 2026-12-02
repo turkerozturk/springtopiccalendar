@@ -17,6 +17,7 @@
     const csrfName = document.querySelector('meta[name="_csrf_header"]').content;
     const csrfToken = document.querySelector('meta[name="_csrf"]').content;
     let active;
+    let moving = false;
 
     const animationPreference = document.querySelector("[data-tracker-animate]");
     if (animationPreference) {
@@ -125,7 +126,7 @@
         return predicted;
     }
 
-    function paintCell(cell, entry, predictionDate, stats) {
+    function paintCell(cell, entry, predictionDate, stats, notify = true) {
         if (cell.classList.contains("day-tracker-topic")) {
             if (entry) {
                 cell.dataset.entryId = entry.id;
@@ -169,6 +170,10 @@
         }
         cell.closest("tr").querySelectorAll(".pivot-table-entry-cell")
             .forEach(dayCell => paintPrediction(dayCell, predictionDate));
+        if (notify) notifyRow(cell, stats);
+    }
+
+    function notifyRow(cell, stats) {
         cell.dispatchEvent(new CustomEvent("tracker-status-updated", { bubbles: true, detail: stats }));
     }
 
@@ -207,7 +212,7 @@
 
     container.addEventListener("click", async event => {
         const cell = event.target.closest(".pivot-table-entry-cell, .day-tracker-topic");
-        if (!cell || active) return;
+        if (!cell || active || moving) return;
 
         const entryId = cell.dataset.entryId ?? null;
         const status = entryId ? Number(cell.dataset.oldStatus ?? 0) : null;
@@ -303,8 +308,39 @@
         mutate(async () => {
             const result = await request(dialog.dataset.cellUrl + "/" + entryId + "?" + params, "DELETE");
             paintCell(cell, null, result.predictionDate, result.stats);
-            cell.dispatchEvent(new CustomEvent("tracker-entry-deleted", { bubbles: true, detail: result }));
+            cell.dispatchEvent(new CustomEvent("tracker-scope-changed", { bubbles: true, detail: result }));
         }, "Could not delete the entry.");
+    });
+
+    container.addEventListener("tracker-move-request", async event => {
+        const { source, target, announce } = event.detail;
+        if (active || moving) {
+            announce("Finish the current entry change first.");
+            return;
+        }
+        moving = true;
+        try {
+            const result = await request(dialog.dataset.cellUrl + "/move", "POST", {
+                entryId: source.dataset.entryId,
+                sourceTopicId: source.dataset.topicId,
+                sourceDate: source.dataset.dateLocal,
+                targetTopicId: target.dataset.topicId,
+                targetDate: target.dataset.dateLocal,
+                upcomingFrom: container.dataset.trackerUpcomingFrom,
+                ...rangeData()
+            });
+            paintCell(source, null, result.source.predictionDate, result.source.stats, false);
+            paintCell(target, result.target, result.target.predictionDate, result.target.stats, false);
+            if (source.closest("tr") !== target.closest("tr")) notifyRow(source, result.source.stats);
+            notifyRow(target, result.target.stats);
+            announce("Entry moved.");
+            source.dispatchEvent(new CustomEvent("tracker-scope-changed", { bubbles: true, detail: result.source }));
+        } catch (error) {
+            announce(error.status === 409 ? "The target is occupied or the source changed. Refresh the tracker and try again."
+                : "Could not confirm the move. Refresh the tracker before retrying.");
+        } finally {
+            moving = false;
+        }
     });
 
     statusButtons.forEach(button => button.addEventListener("click", () => {

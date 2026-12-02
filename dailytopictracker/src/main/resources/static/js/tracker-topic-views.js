@@ -19,7 +19,7 @@
     const table = document.getElementById("pivot-table");
     const upcomingFrom = table.dataset.trackerUpcomingFrom;
     if (upcomingFrom) {
-        table.addEventListener("tracker-entry-deleted", event => {
+        table.addEventListener("tracker-scope-changed", event => {
             if (event.detail.stillUpcoming === false) window.location.reload();
         });
     }
@@ -58,6 +58,30 @@
     const selectedTags = select => Array.from(select.selectedOptions, option => option.value);
     filters.addEventListener("submit", () => {
         tagFilter.write({ include: selectedTags(include), exclude: selectedTags(exclude) });
+    });
+
+    const fold = text => text.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").replaceAll("ı", "i");
+    filters.querySelectorAll("[data-tracker-tag-search]").forEach(search => {
+        const select = document.getElementById(search.getAttribute("aria-controls"));
+        const options = [...select.options].map(option => ({ option, label: fold(option.textContent) }));
+        search.hidden = false;
+
+        function filterOptions() {
+            const query = fold(search.value.trim());
+            const selected = new Set(selectedTags(select));
+            const visible = options.filter(({option, label}) => selected.has(option.value) || label.includes(query));
+            select.replaceChildren(...visible.map(({option}) => option));
+            for (const {option} of visible) option.selected = selected.has(option.value);
+        }
+
+        search.addEventListener("input", filterOptions);
+        select.addEventListener("change", filterOptions);
+        search.addEventListener("keydown", event => {
+            if (event.key === "Enter") {
+                event.preventDefault();
+                select.focus();
+            }
+        });
     });
 
     const clear = document.getElementById("tracker-clear-tags");

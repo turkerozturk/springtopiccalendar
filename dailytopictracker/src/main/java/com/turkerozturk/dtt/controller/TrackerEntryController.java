@@ -9,6 +9,7 @@ import com.turkerozturk.dtt.repository.EntryRepository;
 import com.turkerozturk.dtt.service.EntryService;
 import com.turkerozturk.dtt.service.TopicService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.transaction.annotation.Transactional;
@@ -89,6 +90,51 @@ public class TrackerEntryController {
         return CellEntry.from(saved, stats(saved.getTopic(), request.rangeStart(), request.rangeEnd()));
     }
 
+    @PostMapping("/move")
+    @Transactional
+    public MovedCellEntry move(@RequestBody CellMove request) {
+        if (request.entryId() == null || request.sourceTopicId() == null || request.targetTopicId() == null
+                || !insideRange(request.sourceDate(), request.rangeStart(), request.rangeEnd())
+                || !insideRange(request.targetDate(), request.rangeStart(), request.rangeEnd())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Choose two cells in the visible date range");
+        }
+        boolean sameTopic = request.sourceTopicId().equals(request.targetTopicId());
+        if (sameTopic && request.sourceDate().equals(request.targetDate())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Choose a different cell");
+        }
+        Entry entry = findCellEntry(request.entryId(), request.sourceTopicId(), request.sourceDate());
+        if (entry.getStatus() == null || entry.getStatus() < 0 || entry.getStatus() > 2) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "This entry cannot be moved");
+        }
+        Topic source = entry.getTopic();
+        Topic target = sameTopic ? source : topicService.getTopicById(request.targetTopicId())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Target topic not found"));
+        var zone = timeZoneProvider.getZoneId();
+        long start = request.targetDate().atStartOfDay(zone).toInstant().toEpochMilli();
+        long end = request.targetDate().plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli();
+        if (entryRepository.existsByTopicIdAndDateMillisYmdBetween(target.getId(), start, end - 1)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "The target cell already contains an entry");
+        }
+
+        entry.setTopic(target);
+        entry.setDateMillisYmd(start);
+        try {
+            entryRepository.saveAndFlush(entry);
+        } catch (DataIntegrityViolationException conflict) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "The target cell is no longer empty", conflict);
+        }
+        topicService.updateTopicStatus(source.getId());
+        if (!sameTopic) topicService.updateTopicStatus(target.getId());
+
+        return new MovedCellEntry(rowAfterRemoval(source, request.rangeStart(), request.rangeEnd(), request.upcomingFrom()),
+                CellEntry.from(entry, stats(target, request.rangeStart(), request.rangeEnd())));
+    }
+
+    private static boolean insideRange(LocalDate date, LocalDate start, LocalDate end) {
+        return date != null && start != null && end != null && date.getYear() >= 1 && date.getYear() <= 9999
+                && !date.isBefore(start) && !date.isAfter(end);
+    }
+
     @DeleteMapping("/{id}")
     @Transactional
     public DeletedCellEntry delete(@PathVariable Long id, @RequestParam Long topicId,
@@ -99,10 +145,13 @@ public class TrackerEntryController {
         Topic topic = findCellEntry(id, topicId, localDate).getTopic();
         entryService.deleteEntryById(id);
         topicService.updateTopicStatus(topic.getId());
-        var rowStats = stats(topic, rangeStart, rangeEnd);
+        return rowAfterRemoval(topic, rangeStart, rangeEnd, upcomingFrom);
+    }
+
+    private DeletedCellEntry rowAfterRemoval(Topic topic, LocalDate start, LocalDate end, LocalDate upcomingFrom) {
         Boolean stillUpcoming = upcomingFrom == null ? null : entryRepository.existsByTopicIdAndDateMillisYmdGreaterThanEqual(
-                topicId, upcomingFrom.atStartOfDay(timeZoneProvider.getZoneId()).toInstant().toEpochMilli());
-        return new DeletedCellEntry(topic.getPredictionDate(), rowStats, stillUpcoming);
+                topic.getId(), upcomingFrom.atStartOfDay(timeZoneProvider.getZoneId()).toInstant().toEpochMilli());
+        return new DeletedCellEntry(topic.getPredictionDate(), stats(topic, start, end), stillUpcoming);
     }
 
     private TrackerRowStats stats(Topic topic, LocalDate start, LocalDate end) {
@@ -122,6 +171,11 @@ public class TrackerEntryController {
         return entryRepository.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Entry not found"));
     }
+
+    public record CellMove(Long entryId, Long sourceTopicId, LocalDate sourceDate, Long targetTopicId,
+                           LocalDate targetDate, LocalDate rangeStart, LocalDate rangeEnd, LocalDate upcomingFrom) {}
+
+    public record MovedCellEntry(DeletedCellEntry source, CellEntry target) {}
 
     public record CellUpdate(Long entryId, Long topicId, LocalDate localDate, String content, Integer status,
                              LocalDate rangeStart, LocalDate rangeEnd) {

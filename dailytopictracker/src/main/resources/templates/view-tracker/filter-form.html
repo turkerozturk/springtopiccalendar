@@ -1062,6 +1062,8 @@ background: radial-gradient(circle, gainsboro 30%, rgba(255, 255, 255, 1) 100%);
                 <span> &nbsp;[An archived category does not have previous and next category navigation buttons.]</span>
             </th:block>
 
+            <button type="button" id="tracker-move-mode" class="btn btn-sm btn-outline-secondary"
+                    aria-pressed="false" hidden>Move entries</button>
             <button id="btnScreenshot" title="Take a Screenshot as PNG"><i class="fa-solid fa-camera"></i></button>
             <button id="btnPdf" title="Download Screenshot As PDF"><i class="fa-regular fa-file-pdf" style="color: black;"></i></button>
             <button id="btnPdfTable" title="Download Table As PDF"><i class="fa-regular fa-file-pdf" style="color: red;"></i></button>
@@ -1989,6 +1991,8 @@ new source repository URL is https://git.sheetjs.com/sheetjs/sheetjs*/-->
 <script th:if="${trackerMode != null}" defer th:src="@{/js/tracker-topic-views.js}"></script>
 <script th:if="${selectedList != null}" defer th:src="@{/js/custom-list-tracker.js}"></script>
 <script defer th:src="@{/js/tracker-view.js}"></script>
+<p id="tracker-move-status" class="tracker-move-status" role="status" hidden></p>
 <script defer th:src="@{/js/tracker-cell.js}"></script>
+<script defer th:src="@{/js/tracker-move.js}"></script>
 </body>
 </html>

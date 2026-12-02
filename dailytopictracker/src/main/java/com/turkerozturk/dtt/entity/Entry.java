@@ -82,6 +82,11 @@ public class Entry {
     }
 
 
+    public void setDateMillisYmd(Long dateMillisYmd) {
+        this.dateMillisYmd = dateMillisYmd;
+        this.date = null;
+    }
+
     @Transient
     private String dateFormatted;
 

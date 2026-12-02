@@ -76,20 +76,26 @@
                            th:text="|${includeTags.size() + excludeTags.size()} selected|"></span>
             </summary>
             <div class="tracker-topic-tags-options mt-2">
-                <label class="text-start">
-                    Include any
-                    <select class="form-select form-select-sm" name="includeTag" multiple size="4">
+                <div class="text-start">
+                    <label for="tracker-include-tags">Include any</label>
+                    <input type="search" class="form-control form-control-sm my-1" hidden
+                           data-tracker-tag-search aria-label="Search include tags"
+                           aria-controls="tracker-include-tags" placeholder="Find tags" autocomplete="off">
+                    <select class="form-select form-select-sm" id="tracker-include-tags" name="includeTag" multiple size="4">
                         <option th:each="tag : ${trackerTags}" th:value="${tag}" th:text="${tag}"
                                 th:selected="${includeTags.contains(tag)}"></option>
                     </select>
-                </label>
-                <label class="text-start">
-                    Exclude any
-                    <select class="form-select form-select-sm" name="excludeTag" multiple size="4">
+                </div>
+                <div class="text-start">
+                    <label for="tracker-exclude-tags">Exclude any</label>
+                    <input type="search" class="form-control form-control-sm my-1" hidden
+                           data-tracker-tag-search aria-label="Search exclude tags"
+                           aria-controls="tracker-exclude-tags" placeholder="Find tags" autocomplete="off">
+                    <select class="form-select form-select-sm" id="tracker-exclude-tags" name="excludeTag" multiple size="4">
                         <option th:each="tag : ${trackerTags}" th:value="${tag}" th:text="${tag}"
                                 th:selected="${excludeTags.contains(tag)}"></option>
                     </select>
-                </label>
+                </div>
             </div>
             <button type="button" class="btn btn-sm btn-link" id="tracker-clear-tags" hidden>Clear tags</button>
         </details>
