@@ -1,0 +1,30 @@
+<ul xmlns:th="http://www.thymeleaf.org" th:fragment="tree(nodes)" class="custom-list-tree">
+    <li th:each="node : ${nodes}">
+        <details th:unless="${node.children.empty}" open>
+            <summary>
+                <a th:replace="~{topic-lists/tree :: listLink(${node.list})}"></a>
+            </summary>
+            <ul th:replace="~{topic-lists/tree :: tree(${node.children})}"></ul>
+        </details>
+        <th:block th:if="${node.children.empty}" th:insert="~{topic-lists/tree :: listLink(${node.list})}"></th:block>
+    </li>
+</ul>
+
+<a xmlns:th="http://www.thymeleaf.org" th:fragment="listLink(item)"
+   th:href="${listLinks == null} ? @{/topic-lists(listId=${item.id})} : @{${listLinks.get(item.id)}}"
+   th:attr="aria-current=${selectedList != null and selectedList.id == item.id ? 'page' : null}">
+    <span th:replace="~{fragments/entity-icons :: icon(${item.iconKey})}"></span><span th:text="${item.name}">List</span>
+</a>
+
+<th:block xmlns:th="http://www.thymeleaf.org" th:fragment="sidebar">
+    <aside id="custom-list-sidebar" class="custom-list-sidebar" aria-label="Custom topic lists">
+        <div class="d-flex justify-content-between align-items-center gap-2 mb-2">
+            <h2 class="h6 mb-0">Custom topic lists</h2>
+            <a th:href="@{/topic-lists(listId=${selectedList.id})}" class="btn btn-sm btn-outline-secondary">Manage</a>
+        </div>
+        <ul th:replace="~{topic-lists/tree :: tree(${listTree})}"></ul>
+    </aside>
+    <div id="custom-list-splitter" class="custom-list-splitter" role="separator" tabindex="0"
+         aria-label="Resize list tree" aria-controls="custom-list-sidebar" aria-orientation="vertical"
+         aria-valuemin="18" aria-valuemax="55" aria-valuenow="25"></div>
+</th:block>

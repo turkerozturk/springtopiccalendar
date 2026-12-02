@@ -15,7 +15,7 @@ final class PageReturnPath {
     }
 
     static String trackerTopics(String value) {
-        return localPath(value, "/entry-filter/upcoming", "/entry-filter/all-topics");
+        return localPath(value, "/entry-filter/upcoming", "/entry-filter/all-topics", "/entry-filter/list");
     }
 
     static String topicList(String value) {

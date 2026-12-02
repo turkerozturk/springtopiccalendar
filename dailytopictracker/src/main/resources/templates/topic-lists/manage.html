@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Custom Topic Lists</title>
+    <link rel="stylesheet" th:href="@{/webjars/bootstrap/css/bootstrap.min.css}">
+    <link rel="stylesheet" th:href="@{/webjars/font-awesome/css/all.min.css}">
+    <link rel="stylesheet" th:href="@{/css/entity-icons.css}">
+    <link rel="stylesheet" th:href="@{/css/custom-topic-lists.css}">
+</head>
+<body class="bg-body-tertiary">
+<main class="container py-3">
+    <header class="d-flex flex-wrap align-items-center gap-2 mb-3">
+        <a th:href="@{/}" class="btn btn-sm btn-outline-secondary">Home</a>
+        <h1 class="h4 mb-0">Custom Topic Lists</h1>
+    </header>
+    <p th:if="${notice != null}" class="alert alert-success py-2" role="status" th:text="${notice}"></p>
+    <div class="row g-3">
+        <nav class="col-lg-4" aria-label="List tree">
+            <div class="border rounded bg-body p-3">
+                <h2 class="h6">Lists</h2>
+                <p th:if="${listTree.empty}" class="small text-body-secondary">No custom lists yet.</p>
+                <ul th:replace="~{topic-lists/tree :: tree(${listTree})}"></ul>
+            </div>
+        </nav>
+        <div class="col-lg-8">
+            <details class="border rounded bg-body p-3 mb-3" th:open="${selectedList == null}">
+                <summary class="fw-semibold">New list</summary>
+                <form method="post" th:action="@{/topic-lists}" class="mt-3">
+                    <label for="new-list-name" class="form-label">Name</label>
+                    <input id="new-list-name" name="name" class="form-control mb-2" required maxlength="120">
+                    <label for="new-list-parent" class="form-label">Parent list</label>
+                    <select id="new-list-parent" name="parentId" class="form-select mb-2">
+                        <option value="">Top level</option>
+                        <option th:each="item : ${availableLists}" th:value="${item.id}"
+                                th:text="|${item.name} · #${item.id}|"
+                                th:selected="${selectedList != null and selectedList.id == item.id}"></option>
+                    </select>
+                    <th:block th:replace="~{fragments/entity-icons :: picker(null)}"></th:block>
+                    <button class="btn btn-primary" type="submit">Create list</button>
+                </form>
+            </details>
+            <section th:if="${selectedList != null}" aria-labelledby="selected-list-name">
+                <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+                    <h2 class="h5 mb-0 text-break" id="selected-list-name">
+                        <span th:replace="~{fragments/entity-icons :: icon(${selectedList.iconKey})}"></span>
+                        <span th:text="${selectedList.name}"></span>
+                    </h2>
+                    <a th:href="@{/entry-filter/list(listId=${selectedList.id})}" class="btn btn-primary">Open tracker</a>
+                </div>
+                <details class="border rounded bg-body p-3 mb-3">
+                    <summary class="fw-semibold">List settings</summary>
+                    <form th:action="@{/topic-lists/{id}/edit(id=${selectedList.id})}" method="post" class="mt-3">
+                        <label for="edit-list-name" class="form-label">Name</label>
+                        <input id="edit-list-name" name="name" class="form-control mb-2" required maxlength="120"
+                               th:value="${selectedList.name}">
+                        <label for="edit-list-parent" class="form-label">Parent list</label>
+                        <select id="edit-list-parent" name="parentId" class="form-select mb-2">
+                            <option value="">Top level</option>
+                            <option th:each="item : ${parentChoices}" th:value="${item.id}"
+                                    th:selected="${selectedList.parentId == item.id}"
+                                    th:text="|${item.name} · #${item.id}|"></option>
+                        </select>
+                        <th:block th:replace="~{fragments/entity-icons :: picker(${selectedList.iconKey})}"></th:block>
+                        <button class="btn btn-primary" type="submit">Save list</button>
+                    </form>
+                    <form th:action="@{/topic-lists/{id}/delete(id=${selectedList.id})}" method="post"
+                          class="border-top mt-3 pt-3" onsubmit="return confirm('Delete this list? Its topics and sublists will be kept.');">
+                        <p class="small text-body-secondary mb-2">Sublists move up one level when this list is deleted.</p>
+                        <button class="btn btn-outline-danger btn-sm" type="submit">Delete list</button>
+                    </form>
+                </details>
+                <div class="border rounded bg-body p-3 mb-3">
+                    <h3 class="h6" th:text="|Topics in this list (${members.totalElements})|"></h3>
+                    <p th:if="${members.empty}" class="small text-body-secondary mb-0">This list is empty.</p>
+                    <form th:unless="${members.empty}" th:action="@{/topic-lists/{id}/members/remove(id=${selectedList.id})}" method="post">
+                        <input type="hidden" name="memberPage" th:value="${members.number}">
+                        <div class="list-group mb-2">
+                            <label class="list-group-item custom-list-topic" th:each="item : ${members.content}">
+                                <input type="checkbox" class="form-check-input" name="topicIds" th:value="${item.id}">
+                                <span>
+                                    <span th:replace="~{fragments/entity-icons :: icon(${item.iconKey})}"></span>
+                                    <span th:text="${item.name ?: 'Topic #' + item.id}"></span>
+                                    <small class="d-block text-body-secondary" th:text="${item.categoryName}"></small>
+                                </span>
+                            </label>
+                        </div>
+                        <button class="btn btn-sm btn-outline-danger" type="submit">Remove selected</button>
+                    </form>
+                    <nav th:if="${members.totalPages > 1}" class="d-flex gap-2 mt-2" aria-label="List topic pages">
+                        <a th:if="${members.hasPrevious()}" th:href="@{/topic-lists(listId=${selectedList.id},memberPage=${members.number - 1},q=${q},searchPage=${search.number})}">Previous</a>
+                        <span th:text="|${members.number + 1} / ${members.totalPages}|"></span>
+                        <a th:if="${members.hasNext()}" th:href="@{/topic-lists(listId=${selectedList.id},memberPage=${members.number + 1},q=${q},searchPage=${search.number})}">Next</a>
+                    </nav>
+                </div>
+                <div class="border rounded bg-body p-3">
+                    <h3 class="h6">Add topics</h3>
+                    <form method="get" th:action="@{/topic-lists}" class="d-flex gap-2 mb-2">
+                        <input type="hidden" name="listId" th:value="${selectedList.id}">
+                        <label class="visually-hidden" for="list-topic-search">Find topics</label>
+                        <input id="list-topic-search" name="q" type="search" class="form-control"
+                               placeholder="Find topics in all categories" maxlength="512" th:value="${q}">
+                        <button class="btn btn-outline-secondary" type="submit">Search</button>
+                    </form>
+                    <p th:if="${search.empty}" class="small text-body-secondary mb-0">No matching topics.</p>
+                    <form th:unless="${search.empty}" th:action="@{/topic-lists/{id}/members(id=${selectedList.id})}" method="post">
+                        <input type="hidden" name="q" th:value="${q}">
+                        <input type="hidden" name="searchPage" th:value="${search.number}">
+                        <div class="list-group mb-2">
+                            <label class="list-group-item custom-list-topic" th:each="item : ${search.content}">
+                                <input type="checkbox" class="form-check-input" name="topicIds"
+                                       th:value="${item.id}" th:disabled="${matchedMembers.contains(item.id)}"
+                                       th:checked="${matchedMembers.contains(item.id)}">
+                                <span>
+                                    <span th:replace="~{fragments/entity-icons :: icon(${item.iconKey})}"></span>
+                                    <span th:text="${item.name ?: 'Topic #' + item.id}"></span>
+                                    <small class="d-block text-body-secondary">
+                                        <span th:text="${item.categoryName}"></span>
+                                        <span th:if="${matchedMembers.contains(item.id)}"> · Already in list</span>
+                                    </small>
+                                </span>
+                            </label>
+                        </div>
+                        <button class="btn btn-sm btn-primary" type="submit">Add selected</button>
+                    </form>
+                    <nav th:if="${search.totalPages > 1}" class="d-flex gap-2 mt-2" aria-label="Topic search pages">
+                        <a th:if="${search.hasPrevious()}" th:href="@{/topic-lists(listId=${selectedList.id},q=${q},searchPage=${search.number - 1},memberPage=${members.number})}">Previous</a>
+                        <span th:text="|${search.number + 1} / ${search.totalPages}|"></span>
+                        <a th:if="${search.hasNext()}" th:href="@{/topic-lists(listId=${selectedList.id},q=${q},searchPage=${search.number + 1},memberPage=${members.number})}">Next</a>
+                    </nav>
+                </div>
+            </section>
+        </div>
+    </div>
+</main>
+</body>
+</html>

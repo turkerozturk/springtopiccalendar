@@ -1,11 +1,19 @@
 <section xmlns:th="http://www.thymeleaf.org" th:fragment="controls" class="tracker-topic-controls"
-         th:classappend="${trackerMode == 'upcoming'} ? 'tracker-upcoming-controls' : ''">
+         th:classappend="${trackerReferenceDate != null} ? 'tracker-upcoming-controls' : ''">
     <header class="tracker-topic-header">
-        <h1 class="h5 mb-0" th:text="${trackerTitle}">Tracker</h1>
-        <a th:if="${trackerMode == 'upcoming'}" th:href="@{/}" class="btn btn-sm btn-outline-secondary">Home</a>
+        <h1 class="h5 mb-0 text-break">
+            <th:block th:if="${selectedList != null}">
+                <span th:replace="~{fragments/entity-icons :: icon(${selectedList.iconKey})}"></span>
+            </th:block>
+            <span th:text="${trackerTitle}">Tracker</span>
+        </h1>
+        <button th:if="${selectedList != null}" class="btn btn-sm btn-outline-secondary" type="button"
+                id="custom-list-toggle" aria-expanded="true" aria-controls="custom-list-sidebar" hidden>Lists</button>
+        <noscript th:if="${selectedList != null}"><a th:href="@{/topic-lists(listId=${selectedList.id})}">Lists</a></noscript>
+        <a th:if="${trackerReferenceDate != null}" th:href="@{/}" class="btn btn-sm btn-outline-secondary">Home</a>
     </header>
 
-    <details th:if="${trackerMode == 'upcoming'}" id="tracker-controls-details" class="tracker-controls-details">
+    <details th:if="${trackerReferenceDate != null}" id="tracker-controls-details" class="tracker-controls-details">
         <summary>
             <strong>Controls &amp; menu</strong>
             <span class="small text-body-secondary" th:text="|Reference ${trackerReferenceDate}|"></span>
@@ -23,7 +31,7 @@
         </div>
     </details>
 
-    <th:block th:unless="${trackerMode == 'upcoming'}">
+    <th:block th:unless="${trackerReferenceDate != null}">
         <p class="small mb-2" th:if="${trackerProfile != null}">
             Profile <span class="fw-semibold" th:text="${trackerProfile.name}"></span>
         </p>
@@ -45,6 +53,7 @@
     <form id="tracker-topic-filters" th:action="@{${trackerPath}}" method="get"
           class="tracker-topic-filter-form mb-2">
         <input type="hidden" name="tags" value="1">
+        <input th:if="${selectedList != null}" type="hidden" name="listId" th:value="${selectedList.id}">
         <label th:if="${trackerReferenceDate != null}">
             Reference date
             <input class="form-control form-control-sm" type="date" name="referenceDate" min="0001-01-01"
@@ -85,9 +94,15 @@
             <button type="button" class="btn btn-sm btn-link" id="tracker-clear-tags" hidden>Clear tags</button>
         </details>
         <button class="btn btn-sm btn-primary" type="submit">Apply</button>
+        <div th:if="${selectedList != null}" class="d-flex flex-wrap gap-3 w-100">
+            <label><input type="checkbox" name="upcomingOnly" value="true" th:checked="${listUpcomingOnly}"> Upcoming only</label>
+            <label><input type="checkbox" name="useProfile" value="true" th:checked="${listUseProfile}"> Use active profile</label>
+        </div>
     </form>
     <p th:if="${trackerReferenceDate != null}" class="tracker-date-help small text-body-secondary mb-2">
-        <span id="tracker-reference-hint">Topics need an entry on or after the reference date.</span>
+        <span id="tracker-reference-hint" th:text="${selectedList == null ?
+            'Topics need an entry on or after the reference date.' :
+            'Upcoming only matches topics with an entry on or after the reference date.'}"></span>
         <span id="tracker-start-hint">Leave Start date empty to show the reference week.</span>
     </p>
 </div>

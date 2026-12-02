@@ -47,6 +47,7 @@
                 <li th:if="${hasCategoryGroups}"><a th:href="@{/categories}" th:text="#{categories}">Categories</a></li>
                 <li th:if="${hasCategories}"><a th:href="@{/topics}" th:text="#{topics}">Topics</a></li>
                 <li th:if="${entriesCount > 0}"><a th:href="@{/topic-tree}">Topic Tree</a></li>
+                <li><a th:href="@{/topic-lists}">Custom Topic Lists</a></li>
                 <li th:if="${hasTopics}"><a th:href="@{/entries}" th:text="#{entries}">Entries</a></li>
             </ul>
         </details>

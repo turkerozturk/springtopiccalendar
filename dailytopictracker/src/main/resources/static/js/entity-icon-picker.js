@@ -1,4 +1,6 @@
 document.querySelectorAll("[data-entity-icon-picker]").forEach(picker => {
+    if (picker.dataset.iconPickerReady) return;
+    picker.dataset.iconPickerReady = "true";
     const search = picker.querySelector("[data-icon-search]");
     const set = picker.querySelector("[data-icon-set]");
     const choices = picker.querySelector("[data-icon-choices]");

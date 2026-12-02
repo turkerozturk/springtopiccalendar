@@ -24,6 +24,7 @@ import com.turkerozturk.dtt.entity.CategoryGroup;
 import com.turkerozturk.dtt.service.CategoryService;
 import com.turkerozturk.dtt.service.CategoryProfileService;
 import com.turkerozturk.dtt.service.TopicTagService;
+import com.turkerozturk.dtt.service.CustomTopicListService;
 import com.turkerozturk.dtt.service.TrackerTopicService;
 import com.turkerozturk.dtt.service.TopicService;
 import jakarta.servlet.http.HttpSession;
@@ -81,11 +82,13 @@ public class EntryFilterController {
     private final CategoryProfileService profiles;
     private final TopicTagService tags;
     private final TrackerTopicService trackerTopics;
+    private final CustomTopicListService customLists;
 
     public EntryFilterController(AppTimeZoneProvider timeZoneProvider,
                                  TopicService topicService,
                                  FilterService filterService, CategoryService categoryService,
-                                 CategoryProfileService profiles, TopicTagService tags, TrackerTopicService trackerTopics) {
+                                 CategoryProfileService profiles, TopicTagService tags, TrackerTopicService trackerTopics,
+                                 CustomTopicListService customLists) {
         this.timeZoneProvider = timeZoneProvider;
         this.topicService = topicService;
         this.filterService = filterService;
@@ -93,6 +96,7 @@ public class EntryFilterController {
         this.profiles = profiles;
         this.tags = tags;
         this.trackerTopics = trackerTopics;
+        this.customLists = customLists;
     }
 
     @Value("${week.start.day:MONDAY}")
@@ -104,17 +108,24 @@ public class EntryFilterController {
     @Value("${tracker.date-range.after-days:7}")
     private int nextRangeDays;
 
-    @GetMapping("/{view:upcoming|all-topics}")
+    @GetMapping("/{view:upcoming|all-topics|list}")
     public String browseTopics(@PathVariable String view, Model model,
                                @RequestParam(defaultValue = "1") int page,
                                @RequestParam(defaultValue = "30") int size,
                                @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
                                @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate referenceDate,
+                               @RequestParam(required = false) Long listId,
+                               @RequestParam(defaultValue = "false") boolean upcomingOnly,
+                               @RequestParam(defaultValue = "false") boolean useProfile,
                                @RequestParam MultiValueMap<String, String> query) {
-        boolean upcoming = view.equals("upcoming");
+        boolean listView = view.equals("list");
+        if (listView && listId == null) return "redirect:/topic-lists";
+        var list = listView ? customLists.require(listId) : null;
+        boolean upcoming = view.equals("upcoming") || (listView && upcomingOnly);
+        boolean referenceControls = upcoming || listView;
         ZoneId zone = timeZoneProvider.getZoneId();
         LocalDate today = LocalDate.now(zone);
-        LocalDate reference = upcoming && referenceDate != null ? referenceDate : today;
+        LocalDate reference = referenceControls && referenceDate != null ? referenceDate : today;
         if (reference.getYear() < 1 || reference.getYear() > 9999) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid reference date");
         }
@@ -131,9 +142,9 @@ public class EntryFilterController {
         }
         var include = query.getOrDefault("includeTag", List.of()).stream().filter(tag -> !tag.isBlank()).distinct().toList();
         var exclude = query.getOrDefault("excludeTag", List.of()).stream().filter(tag -> !tag.isBlank()).distinct().toList();
-        var profile = profiles.getActiveProfile().orElse(null);
+        var profile = !listView || useProfile ? profiles.getActiveProfile().orElse(null) : null;
         Long entryFrom = upcoming ? reference.atStartOfDay(zone).toInstant().toEpochMilli() : null;
-        var topics = trackerTopics.browse(profile == null ? null : profile.getId(), entryFrom, include, exclude,
+        var topics = trackerTopics.browse(listView ? listId : null, profile == null ? null : profile.getId(), entryFrom, include, exclude,
                 Math.max(1, page) - 1, Math.max(1, Math.min(100, size)));
 
         var filter = new FilterDto();
@@ -149,30 +160,52 @@ public class EntryFilterController {
         BiFunction<LocalDate, LocalDate, UriComponentsBuilder> link = (day, cutoff) -> {
             var builder = UriComponentsBuilder.fromPath(path)
                     .queryParam("size", topics.getSize()).queryParam("tags", 1);
+            if (listView) {
+                if (upcomingOnly) builder.queryParam("upcomingOnly", true);
+                if (useProfile) builder.queryParam("useProfile", true);
+            }
             if (day != null) builder.queryParam("from", day);
             if (cutoff != null) builder.queryParam("referenceDate", cutoff);
             include.forEach(tag -> builder.queryParam("includeTag", UriUtils.encode(tag, StandardCharsets.UTF_8)));
             exclude.forEach(tag -> builder.queryParam("excludeTag", UriUtils.encode(tag, StandardCharsets.UTF_8)));
             return builder;
         };
-        LocalDate cutoff = upcoming ? referenceDate : null;
-        BiFunction<LocalDate, Integer, String> url = (day, number) -> link.apply(day, cutoff)
-                .queryParam("page", number).build(true).toUriString();
+        LocalDate cutoff = referenceControls ? referenceDate : null;
+        BiFunction<LocalDate, Integer, String> url = (day, number) -> {
+            var builder = link.apply(day, cutoff).queryParam("page", number);
+            if (listView) builder.queryParam("listId", listId);
+            return builder.build(true).toUriString();
+        };
+        var reset = link.apply(null, null);
+        if (listView) {
+            reset.queryParam("listId", listId);
+            var available = customLists.lists();
+            var treeLinks = new HashMap<Long, String>();
+            for (var item : available) {
+                treeLinks.put(item.id(), link.apply(from, cutoff).queryParam("listId", item.id()).build(true).toUriString());
+            }
+            model.addAttribute("listTree", CustomTopicListService.tree(available));
+            model.addAttribute("listLinks", treeLinks);
+            model.addAttribute("selectedList", list);
+            model.addAttribute("listUpcomingOnly", upcomingOnly);
+            model.addAttribute("listUseProfile", useProfile);
+        }
 
         int currentPage = topics.getNumber() + 1;
         model.addAttribute("trackerMode", view);
         model.addAttribute("trackerPath", path);
-        model.addAttribute("trackerTitle", upcoming ? "Tracker · Upcoming Entries" : "Tracker · All Topics");
+        model.addAttribute("trackerTitle", listView ? list.name() : upcoming ? "Tracker · Upcoming Entries" : "Tracker · All Topics");
         model.addAttribute("trackerProfile", profile);
         model.addAttribute("trackerPage", topics);
         model.addAttribute("trackerDatePrevious", start.minusDays(days).getYear() >= 1
                 ? url.apply(start.minusDays(days), currentPage) : null);
         model.addAttribute("trackerDateNext", start.plusDays(2L * days - 1).getYear() <= 9999
                 ? url.apply(start.plusDays(days), currentPage) : null);
-        model.addAttribute("trackerDateToday", upcoming ? link.apply(null, null).build(true).toUriString()
+        model.addAttribute("trackerDateToday", referenceControls ? reset.build(true).toUriString()
                 : url.apply(defaultStart, currentPage));
-        model.addAttribute("trackerReferenceDate", upcoming ? reference : null);
-        model.addAttribute("trackerRangeStart", upcoming ? from : start);
+        model.addAttribute("trackerReferenceDate", referenceControls ? reference : null);
+        model.addAttribute("trackerUpcomingFrom", upcoming ? reference : null);
+        model.addAttribute("trackerRangeStart", referenceControls ? from : start);
         model.addAttribute("trackerMaxRangeStart", lastStart);
         model.addAttribute("trackerPagePrevious", topics.hasPrevious() ? url.apply(from, currentPage - 1) : null);
         model.addAttribute("trackerPageNext", topics.hasNext() ? url.apply(from, currentPage + 1) : null);

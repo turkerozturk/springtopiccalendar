@@ -1,0 +1,106 @@
+.custom-list-tree {
+    margin: 0;
+    padding-inline-start: .9rem;
+    list-style: none;
+}
+
+.custom-list-tree a {
+    display: inline-block;
+    padding: .4rem .25rem;
+    color: var(--bs-emphasis-color);
+    text-decoration: none;
+    overflow-wrap: anywhere;
+}
+
+.custom-list-tree a:hover {
+    text-decoration: underline;
+}
+
+.custom-list-tree a[aria-current="page"] {
+    background: var(--bs-primary-bg-subtle);
+    border-radius: .35rem;
+    font-weight: 600;
+}
+
+.custom-list-tree summary {
+    cursor: pointer;
+}
+
+.custom-list-topic {
+    display: flex;
+    align-items: baseline;
+    gap: .6rem;
+    cursor: pointer;
+    overflow-wrap: anywhere;
+}
+
+.custom-list-topic input {
+    flex: none;
+}
+
+.custom-list-sidebar {
+    border: 1px solid var(--bs-border-color);
+    border-radius: .5rem;
+    padding: .75rem;
+    margin: .4rem .5rem;
+    background: var(--bs-body-bg);
+}
+
+.custom-list-tracker-content {
+    min-width: 0;
+}
+
+.custom-list-splitter {
+    display: none;
+}
+
+@media (min-width: 768px) {
+    .custom-list-tracker {
+        display: grid;
+        grid-template-columns: minmax(0, var(--custom-list-width, 25%)) .65rem minmax(0, 1fr);
+        align-items: start;
+    }
+
+    .custom-list-sidebar {
+        position: sticky;
+        top: .4rem;
+        max-height: calc(100vh - .8rem);
+        overflow: auto;
+    }
+
+    .custom-list-splitter {
+        display: block;
+        align-self: stretch;
+        border-inline: 2px solid var(--bs-border-color);
+        background-color: var(--bs-secondary-bg);
+        min-height: 5rem;
+        cursor: col-resize;
+        touch-action: none;
+    }
+
+    .custom-list-splitter:focus-visible {
+        outline: 2px solid var(--bs-primary);
+    }
+
+    .custom-list-tracker[data-tree-hidden] {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .custom-list-tracker[data-tree-hidden] .custom-list-splitter {
+        display: none;
+    }
+}
+
+@media (max-width: 767.98px) {
+    .custom-list-tracker:not([data-tree-shown]) .custom-list-sidebar {
+        display: none;
+    }
+}
+
+.custom-list-tracker[data-tree-hidden] .custom-list-sidebar {
+    display: none;
+}
+
+.custom-list-tracker.is-resizing {
+    user-select: none;
+}

@@ -36,10 +36,16 @@ public class TrackerTopicService {
     }
 
     @Transactional(readOnly = true)
-    public Page<Topic> browse(Long profileId, Long entryFrom, List<String> include, List<String> exclude,
+    public Page<Topic> browse(Long listId, Long profileId, Long entryFrom, List<String> include, List<String> exclude,
                               int pageIndex, int size) {
         var filter = new StringBuilder(" FROM topics t WHERE 1=1");
         var params = new MapSqlParameterSource();
+        if (listId != null) {
+            filter.append("""
+                     AND EXISTS (SELECT 1 FROM custom_topic_list_members m WHERE m.list_id = :listId AND m.topic_id = t.id)
+                    """);
+            params.addValue("listId", listId);
+        }
         if (profileId != null) {
             filter.append("""
                      AND t.category_id IN (SELECT category_id FROM category_profile_categories WHERE profile_id = :profileId)

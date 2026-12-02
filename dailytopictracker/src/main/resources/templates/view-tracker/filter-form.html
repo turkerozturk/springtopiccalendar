@@ -631,11 +631,16 @@ background: radial-gradient(circle, gainsboro 30%, rgba(255, 255, 255, 1) 100%);
     <link rel="stylesheet" th:href="@{/css/entity-icons.css}">
     <link rel="stylesheet" th:href="@{/css/tracker-controls.css}">
     <link rel="stylesheet" th:href="@{/css/tracker-cells.css}">
+    <link th:if="${selectedList != null}" rel="stylesheet" th:href="@{/css/custom-topic-lists.css}">
 </head>
 <body>
+<div th:class="${selectedList != null ? 'custom-list-tracker' : null}" th:remove="${selectedList == null ? 'tag' : 'none'}">
+    <th:block th:if="${selectedList != null}">
+        <th:block th:replace="~{topic-lists/tree :: sidebar}"></th:block>
+    </th:block>
+    <main class="custom-list-tracker-content" th:remove="${selectedList == null ? 'tag' : 'none'}">
 
-
-<div id="navigation-panel" th:unless="${trackerMode == 'upcoming'}" th:with="topicView=${trackerMode != null}">
+<div id="navigation-panel" th:unless="${trackerReferenceDate != null}" th:with="topicView=${trackerMode != null}">
 
 
     <div th:replace="~{fragments/fragnavigation :: fragnavigation}"></div>
@@ -981,7 +986,7 @@ background: radial-gradient(circle, gainsboro 30%, rgba(255, 255, 255, 1) 100%);
 <div th:if="${trackerMode != null or filterDto.categoryId != null}" class="centered"
      th:with="entryReturnPage=${trackerMode != null ? 'trackerTopics' : 'pivottable'}">
 
-    <th:block th:unless="${trackerMode == 'upcoming'}"
+    <th:block th:unless="${trackerReferenceDate != null}"
               th:insert="~{view-tracker/topic-view-controls :: sort}"></th:block>
 
     <!--/* Tabloyu sarmalayan scrollable container */-->
@@ -993,7 +998,7 @@ background: radial-gradient(circle, gainsboro 30%, rgba(255, 255, 255, 1) 100%);
 
     <table id="pivot-table" data-tracker-entry-container class="table-bordered table-sm caption-top"
            th:data-tracker-return="${trackerReturn}"
-           th:data-tracker-upcoming-from="${trackerReferenceDate}"
+           th:data-tracker-upcoming-from="${trackerUpcomingFrom}"
            th:data-tracker-locale="${@environment.getProperty('app.locale', 'en')}">
 
         <colgroup>
@@ -1573,6 +1578,7 @@ background: radial-gradient(circle, gainsboro 30%, rgba(255, 255, 255, 1) 100%);
             <span th:if="${trackerMode == 'upcoming'}"
                   th:text="|No topics with entries on or after ${trackerReferenceDate} match the current filters.|"></span>
             <span th:if="${trackerMode == 'all-topics'}">No topics match the current filters.</span>
+            <span th:if="${trackerMode == 'list'}">No topics in this list match the current filters.</span>
         </p>
         <th:block th:if="${trackerMode == null and (pivotData.topicList == null or #lists.isEmpty(pivotData.topicList))}">
             <br />
@@ -1586,6 +1592,9 @@ background: radial-gradient(circle, gainsboro 30%, rgba(255, 255, 255, 1) 100%);
 
 
 
+</div>
+
+    </main>
 </div>
 
 <!--/* Modal yapısı weekly entry calendar icin */-->
@@ -2158,6 +2167,7 @@ new source repository URL is https://git.sheetjs.com/sheetjs/sheetjs*/-->
 
 <script th:if="${trackerMode != null}" defer th:src="@{/js/topic-tag-filter.js}"></script>
 <script th:if="${trackerMode != null}" defer th:src="@{/js/tracker-topic-views.js}"></script>
+<script th:if="${selectedList != null}" defer th:src="@{/js/custom-list-tracker.js}"></script>
 <script defer th:src="@{/js/tracker-view.js}"></script>
 <script defer th:src="@{/js/tracker-cell.js}"></script>
 </body>
