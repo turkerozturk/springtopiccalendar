@@ -119,7 +119,10 @@ public class EntryFilterController {
                                @RequestParam(defaultValue = "false") boolean useProfile,
                                @RequestParam MultiValueMap<String, String> query) {
         boolean listView = view.equals("list");
-        if (listView && listId == null) return "redirect:/topic-lists";
+        if (listView && listId == null) {
+            return customLists.firstRootId().map(id -> "redirect:/entry-filter/list?listId=" + id)
+                    .orElse("redirect:/topic-lists");
+        }
         var list = listView ? customLists.require(listId) : null;
         boolean upcoming = view.equals("upcoming") || (listView && upcomingOnly);
         boolean referenceControls = upcoming || listView;

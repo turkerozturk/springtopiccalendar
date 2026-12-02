@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:fragment="head(title)">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title th:text="${title}">Manage Topic Tags</title>
+    <link rel="stylesheet" th:href="@{/webjars/bootstrap/css/bootstrap.min.css}">
+    <link rel="stylesheet" th:href="@{/css/topic-tags.css}">
+    <script defer th:src="@{/js/topic-tags.js}"></script>
+</head>
+<body class="bg-body-tertiary">
+<main class="container py-3">
+    <header class="d-flex flex-wrap gap-2 align-items-center mb-3">
+        <a class="btn btn-sm btn-outline-secondary" th:href="@{/topics/tags}">Topic Tags</a>
+        <h1 class="h4 mb-0" th:text="${single != null} ? 'Edit topic tags' : 'Bulk tag changes'"></h1>
+    </header>
+    <p th:if="${error != null}" class="alert alert-danger" role="alert" th:text="${error}"></p>
+    <form method="post" th:action="@{/topics/tags/manage/preview}" class="card card-body tag-form">
+        <div th:if="${single != null}" class="mb-3">
+            <input type="hidden" name="topicId" th:value="${single.topic.id}">
+            <input type="hidden" name="operation" value="REPLACE">
+            <a class="fw-semibold text-break" th:href="@{/topics/{id}(id=${single.topic.id})}" th:text="${single.topic.name}"></a>
+            <small class="d-block text-body-secondary" th:text="${single.topic.category}"></small>
+        </div>
+        <div th:if="${single == null}" class="mb-3">
+            <label class="form-label" for="tag-operation">Operation</label>
+            <select id="tag-operation" name="operation" class="form-select">
+                <option value="ADD" th:selected="${form.operation.name() == 'ADD'}">Add tags</option>
+                <option value="REMOVE" th:selected="${form.operation.name() == 'REMOVE'}">Remove tags</option>
+                <option value="RENAME" th:selected="${form.operation.name() == 'RENAME'}">Rename a tag</option>
+            </select>
+        </div>
+        <label class="form-label" for="tag-lines">Tags</label>
+        <textarea id="tag-lines" class="form-control mb-1" name="tagLines" rows="5"
+                  aria-describedby="tag-lines-help" maxlength="32768" th:text="${form.tagLines}"></textarea>
+        <p id="tag-lines-help" class="form-text mb-3">Enter one tag per line. Tags can contain spaces. Matching is case-sensitive.</p>
+        <div th:if="${single == null}" class="mb-3" id="tag-destination">
+            <label class="form-label" for="new-tag">New name for Rename</label>
+            <input id="new-tag" name="destination" class="form-control" type="text" maxlength="32768"
+                   th:value="${form.destination}" placeholder="Destination tag">
+        </div>
+        <details th:if="${single == null and !tagOptions.empty}" class="mb-3">
+            <summary>Find an existing tag</summary>
+            <label class="visually-hidden" for="tag-source-filter">Find an existing tag</label>
+            <input hidden type="search" id="tag-source-filter" class="form-control form-control-sm my-2"
+                   placeholder="Find an existing tag" data-tag-filter-input="tag-source-options">
+            <div id="tag-source-options" class="tag-scroll border rounded p-2">
+                <button type="button" class="btn btn-sm btn-outline-secondary mb-1 text-wrap text-break"
+                        th:each="tag : ${tagOptions}" th:data-filter-text="${tag}" th:data-insert-tag="${tag}"
+                        th:text="${tag}"></button>
+            </div>
+        </details>
+        <fieldset th:if="${single == null}" class="mb-3">
+            <legend class="h6">Scope</legend>
+            <p class="small text-body-secondary">With no selection, all topics are included. If you select categories and groups,
+                a topic is included when it belongs to any selection.</p>
+            <div class="row g-2">
+                <div class="col-md-6">
+                    <details class="border rounded p-2" th:open="${!form.categories.empty}">
+                        <summary>Categories</summary>
+                        <label class="visually-hidden" for="tag-category-search">Find categories</label>
+                        <input hidden type="search" id="tag-category-search" class="form-control form-control-sm my-2"
+                               placeholder="Find categories" data-tag-filter-input="tag-category-options">
+                        <div id="tag-category-options" class="tag-scroll">
+                            <label class="form-check d-block text-break" th:each="item : ${categories}" th:data-filter-text="${item.name}">
+                                <input class="form-check-input" type="checkbox" name="categoryIds" th:value="${item.id}"
+                                       th:checked="${form.categories.contains(item.id)}">
+                                <span th:text="${item.name}"></span>
+                            </label>
+                        </div>
+                    </details>
+                </div>
+                <div class="col-md-6">
+                    <details class="border rounded p-2" th:open="${!form.groups.empty}">
+                        <summary>Category groups</summary>
+                        <label class="visually-hidden" for="tag-group-search">Find category groups</label>
+                        <input hidden type="search" id="tag-group-search" class="form-control form-control-sm my-2"
+                               placeholder="Find category groups" data-tag-filter-input="tag-group-options">
+                        <div id="tag-group-options" class="tag-scroll">
+                            <label class="form-check d-block text-break" th:each="item : ${groups}" th:data-filter-text="${item.name}">
+                                <input class="form-check-input" type="checkbox" name="groupIds" th:value="${item.id}"
+                                       th:checked="${form.groups.contains(item.id)}">
+                                <span th:text="${item.name}"></span>
+                            </label>
+                        </div>
+                    </details>
+                </div>
+            </div>
+        </fieldset>
+        <div><button class="btn btn-primary" type="submit">Preview changes</button></div>
+    </form>
+</main>
+</body>
+</html>

@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{topic-tags/manage :: head('Preview Topic Tag Changes')}"></head>
+<body class="bg-body-tertiary">
+<main class="container py-3">
+    <header class="d-flex flex-wrap align-items-center gap-2 mb-3">
+        <a class="btn btn-sm btn-outline-secondary" th:href="@{/topics/tags}">Topic Tags</a>
+        <h1 class="h4 mb-0">Preview tag changes</h1>
+    </header>
+    <div class="card card-body mb-3">
+        <p class="mb-2" th:switch="${request.operation.name()}">
+            <span th:case="'ADD'">Add tags</span>
+            <span th:case="'REMOVE'">Remove tags</span>
+            <span th:case="'RENAME'">Rename tag</span>
+            <span th:case="'REPLACE'">Replace this topic’s tags</span>
+        </p>
+        <ul class="mb-2 text-break">
+            <li th:each="tag : ${request.tags}" th:text="${tag}"></li>
+            <li th:if="${request.operation.name() == 'RENAME'}" th:text="|New name: ${request.destination}|"></li>
+            <li th:if="${request.tags.empty}">Clear all tags from this topic</li>
+        </ul>
+        <p th:if="${request.topicId == null and request.categoryIds.empty and request.groupIds.empty}">Scope: all topics</p>
+        <ul th:if="${!selectedCategories.empty or !selectedGroups.empty}" class="text-break">
+            <li th:each="item : ${selectedCategories}" th:text="|Category: ${item.name}|"></li>
+            <li th:each="item : ${selectedGroups}" th:text="|Category group: ${item.name}|"></li>
+        </ul>
+        <p th:if="${preview.affected == 0}" class="text-body-secondary mb-2">No topics would change.</p>
+        <p th:if="${preview.affected > 0}" class="mb-2" th:text="|${preview.affected} topic(s) would change.|"></p>
+        <p th:if="${preview.examples.size() < preview.affected}" class="small text-body-secondary"
+           th:text="|Showing the first ${preview.examples.size()} affected topics.|"></p>
+        <div th:if="${token != null}" class="d-flex flex-wrap gap-2">
+            <form method="post" th:action="@{/topics/tags/manage/apply}">
+                <input type="hidden" name="token" th:value="${token}">
+                <button class="btn btn-primary" type="submit">Apply tag changes</button>
+            </form>
+            <form method="post" th:action="@{/topics/tags/manage/cancel}">
+                <input type="hidden" name="token" th:value="${token}">
+                <button class="btn btn-outline-secondary" type="submit">Cancel</button>
+            </form>
+        </div>
+        <div th:if="${token == null}"><a class="btn btn-outline-secondary"
+             th:href="@{/topics/tags/manage(topicId=${request.topicId})}">Back to tag management</a></div>
+    </div>
+    <section th:each="example : ${preview.examples}" class="card card-body mb-2 tag-example">
+        <h2 class="h6 text-break">
+            <a th:href="@{/topics/{id}(id=${example.topic.id})}" th:text="${example.topic.name}"></a>
+            <small class="text-body-secondary" th:text="${example.topic.category}"></small>
+        </h2>
+        <div class="row g-2">
+            <div class="col-sm-6">
+                <h3 class="small fw-semibold">Before</h3>
+                <p th:if="${example.before.empty}" class="small text-body-secondary mb-0">No tags</p>
+                <ul class="mb-0 text-break" th:unless="${example.before.empty}">
+                    <li th:each="tag : ${example.before}" th:text="${tag}"></li>
+                </ul>
+            </div>
+            <div class="col-sm-6">
+                <h3 class="small fw-semibold">After</h3>
+                <p th:if="${example.after.empty}" class="small text-body-secondary mb-0">No tags</p>
+                <ul class="mb-0 text-break" th:unless="${example.after.empty}">
+                    <li th:each="tag : ${example.after}" th:text="${tag}"></li>
+                </ul>
+            </div>
+        </div>
+    </section>
+</main>
+</body>
+</html>

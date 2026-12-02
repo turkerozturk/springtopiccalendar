@@ -18,6 +18,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 
 @Service
@@ -37,6 +38,12 @@ public class CustomTopicListService {
         return jdbc.query("SELECT * FROM custom_topic_lists WHERE id = ?", LIST_ROW, id)
                 .stream().findFirst()
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Topic list not found"));
+    }
+
+    public Optional<Long> firstRootId() {
+        return jdbc.queryForList("""
+                SELECT id FROM custom_topic_lists WHERE parent_id IS NULL ORDER BY sort_order, id LIMIT 1
+                """, Long.class).stream().findFirst();
     }
 
     public List<TopicList> lists() {

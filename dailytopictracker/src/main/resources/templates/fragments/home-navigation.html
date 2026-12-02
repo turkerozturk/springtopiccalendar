@@ -47,7 +47,8 @@
                 <li th:if="${hasCategoryGroups}"><a th:href="@{/categories}" th:text="#{categories}">Categories</a></li>
                 <li th:if="${hasCategories}"><a th:href="@{/topics}" th:text="#{topics}">Topics</a></li>
                 <li th:if="${entriesCount > 0}"><a th:href="@{/topic-tree}">Topic Tree</a></li>
-                <li><a th:href="@{/topic-lists}">Custom Topic Lists</a></li>
+                <li><a th:href="@{/entry-filter/list}">Custom List Tracker</a></li>
+                <li><a th:href="@{/topic-lists}">Manage Custom Topic Lists</a></li>
                 <li th:if="${hasTopics}"><a th:href="@{/entries}" th:text="#{entries}">Entries</a></li>
             </ul>
         </details>
@@ -74,6 +75,7 @@
         <details class="home-panel">
             <summary><i class="fa-solid fa-sliders" aria-hidden="true"></i> Manage</summary>
             <ul>
+                <li><a th:href="@{/topics/tags}">Topic Tags</a></li>
                 <li th:if="${entriesCount > 0}"><a th:href="@{/settings}">Settings</a></li>
                 <li><a th:href="@{/imports/loop}">Import Loop Habit Tracker</a></li>
                 <li th:if="${hasTopics}"><a th:href="@{/export/loop}">Export to Loop Habit Tracker</a></li>

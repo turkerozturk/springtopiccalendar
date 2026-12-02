@@ -1,0 +1,16 @@
+.tag-form {
+    max-width: 58rem;
+}
+
+.tag-scroll {
+    max-height: 16rem;
+    overflow: auto;
+}
+
+.tag-scroll [hidden] {
+    display: none !important;
+}
+
+.tag-example li {
+    white-space: pre-wrap;
+}

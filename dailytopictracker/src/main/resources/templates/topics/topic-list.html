@@ -25,7 +25,10 @@
 </div>
 <main class="container topics-page my-3">
     <header class="bg-body border rounded p-3 mb-3">
-        <h1 class="h3 mb-3">Topics</h1>
+        <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+            <h1 class="h3 mb-0">Topics</h1>
+            <a class="btn btn-sm btn-outline-secondary" th:href="@{/topics/tags}">Topic Tags</a>
+        </div>
         <form method="get" th:action="@{/topics}" th:attr="hx-get=@{/topics}"
               hx-trigger="submit, input changed delay:350ms from:#topic-query, change from:#topic-category, change from:#topic-sort"
               hx-target="#topic-results" hx-swap="outerHTML" hx-sync="this:replace">

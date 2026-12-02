@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{topic-tags/manage :: head('Topic Tags')}"></head>
+<body class="bg-body-tertiary">
+<main class="container py-3">
+    <header class="d-flex flex-wrap gap-2 align-items-center mb-3">
+        <a class="btn btn-sm btn-outline-secondary" th:href="@{/}">Home</a>
+        <h1 class="h4 mb-0">Topic Tags</h1>
+        <a class="btn btn-sm btn-primary ms-md-auto" th:href="@{/topics/tags/manage}">Bulk tag changes</a>
+    </header>
+    <p th:if="${notice != null}" th:text="${notice}" class="alert alert-success" role="status"></p>
+    <div class="row g-3">
+        <aside class="col-md-4" aria-label="Browse tags">
+            <div class="card card-body">
+                <h2 class="h6">Tags</h2>
+                <label for="tag-catalog-search" class="visually-hidden">Find a tag</label>
+                <input hidden type="search" class="form-control form-control-sm mb-2" id="tag-catalog-search"
+                       placeholder="Find a tag" data-tag-filter-input="tag-catalog">
+                <p th:if="${browse.tags.empty}" class="text-body-secondary mb-0">No tags yet.</p>
+                <div class="list-group tag-scroll" id="tag-catalog">
+                    <a class="list-group-item list-group-item-action" th:href="@{/topics/tags(q=${q})}">All topics</a>
+                    <a th:each="item : ${browse.tags}" class="list-group-item list-group-item-action d-flex gap-2 justify-content-between"
+                       th:classappend="${item.tag == tag} ? 'active' : ''"
+                       th:href="@{/topics/tags(tag=${item.tag},q=${q})}" th:data-filter-text="${item.tag}">
+                        <span class="text-break" th:text="${item.tag}"></span><span th:text="${item.total}"></span>
+                    </a>
+                </div>
+            </div>
+        </aside>
+        <section class="col-md-8" aria-labelledby="tag-topics-heading">
+            <div class="card card-body">
+                <div class="d-flex flex-wrap justify-content-between align-items-start gap-2">
+                    <h2 class="h6 text-break" id="tag-topics-heading" th:text="${tag != null} ? |Topics tagged “${tag}”| : 'All topics'">Topics</h2>
+                    <a th:if="${tag != null}" class="btn btn-sm btn-outline-primary"
+                       th:href="@{/topics/tags/manage(tag=${tag})}">Manage this tag</a>
+                </div>
+                <form method="get" th:action="@{/topics/tags}" class="d-flex gap-2 mb-3">
+                    <input th:if="${tag != null}" type="hidden" name="tag" th:value="${tag}">
+                    <label class="visually-hidden" for="tag-topic-search">Find topics</label>
+                    <input class="form-control" id="tag-topic-search" type="search" name="q" th:value="${q}"
+                           placeholder="Find topics by name">
+                    <button class="btn btn-outline-secondary" type="submit">Search</button>
+                </form>
+                <p class="small text-body-secondary" th:text="|${browse.total} topic(s)|"></p>
+                <ul class="list-group list-group-flush">
+                    <li th:each="item : ${browse.topics}" class="list-group-item px-0">
+                        <div class="d-flex flex-wrap justify-content-between align-items-start gap-2">
+                            <div class="text-break">
+                                <a class="fw-semibold" th:href="@{/topics/{id}(id=${item.topic.id})}" th:text="${item.topic.name}"></a>
+                                <small class="d-block text-body-secondary" th:text="${item.topic.category}"></small>
+                            </div>
+                            <a class="btn btn-sm btn-outline-secondary"
+                               th:href="@{/topics/tags/manage(topicId=${item.topic.id})}">Edit tags</a>
+                        </div>
+                        <div class="d-flex flex-wrap gap-1 mt-2">
+                            <span th:if="${item.tags.empty}" class="small text-body-secondary">No tags</span>
+                            <a th:each="value : ${item.tags}" class="badge text-bg-light border text-wrap text-break"
+                               th:href="@{/topics/tags(tag=${value})}" th:text="${value}"></a>
+                        </div>
+                    </li>
+                </ul>
+                <nav th:if="${browse.lastPage > 0}" class="d-flex align-items-center gap-2 mt-3" aria-label="Topic pages">
+                    <a th:if="${browse.currentPage > 0}" class="btn btn-sm btn-outline-secondary" rel="prev"
+                       th:href="@{/topics/tags(tag=${tag},q=${q},page=${browse.currentPage - 1})}">Previous</a>
+                    <span th:text="|${browse.currentPage + 1} / ${browse.lastPage + 1}|"></span>
+                    <a th:if="${browse.currentPage < browse.lastPage}" class="btn btn-sm btn-outline-secondary" rel="next"
+                       th:href="@{/topics/tags(tag=${tag},q=${q},page=${browse.currentPage + 1})}">Next</a>
+                </nav>
+            </div>
+        </section>
+    </div>
+</main>
+</body>
+</html>
