@@ -118,6 +118,7 @@
     <details class="tracker-view-options">
         <summary>Tracker view</summary>
         <label><input type="checkbox" id="tracker-group-pinned" checked> Keep pinned topics on top</label>
+        <label th:replace="~{fragments/tracker-cell-dialogs :: animationPreference}"></label>
         <fieldset>
             <legend class="mb-1 fs-6">Show full column headings</legend>
             <label><input type="checkbox" data-tracker-heading="topic" checked> Topic Name</label>

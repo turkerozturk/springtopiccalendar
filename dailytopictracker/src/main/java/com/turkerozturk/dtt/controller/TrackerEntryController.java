@@ -42,38 +42,50 @@ public class TrackerEntryController {
 
     @PostMapping
     @Transactional
-    public CellEntry saveNote(@RequestBody CellNote request) {
-        if (request.topicId() == null || request.localDate() == null || request.content() == null) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Topic, date and note are required");
+    public CellEntry save(@RequestBody CellUpdate request) {
+        Integer status = request.status();
+        if (request.topicId() == null || request.localDate() == null
+                || (request.content() == null && status == null)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Topic, date and a change are required");
+        }
+        if (status != null && (status < 0 || status > 2)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid status");
         }
 
+        boolean creating = request.entryId() == null;
         Entry entry;
-        if (request.entryId() == null) {
-            if (request.content().isBlank()) {
-                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "A new note cannot be empty");
+        if (creating) {
+            if (status == null && request.content().isBlank()) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "A new entry needs a status or note");
             }
             Topic topic = topicService.getTopicById(request.topicId())
                     .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Topic not found"));
-            long dateMillis = request.localDate().atStartOfDay(timeZoneProvider.getZoneId()).toInstant().toEpochMilli();
-            if (entryRepository.findByTopicIdAndDateMillisYmd(topic.getId(), dateMillis).isPresent()) {
+            var zone = timeZoneProvider.getZoneId();
+            long dayStart = request.localDate().atStartOfDay(zone).toInstant().toEpochMilli();
+            long dayEnd = request.localDate().plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli();
+            if (entryRepository.existsByTopicIdAndDateMillisYmdBetween(topic.getId(), dayStart, dayEnd - 1)) {
                 throw new ResponseStatusException(HttpStatus.CONFLICT, "An entry already exists for this date");
             }
             entry = new Entry();
             entry.setTopic(topic);
-            entry.setDateMillisYmd(dateMillis);
+            entry.setDateMillisYmd(dayStart);
             entry.setStatus(0);
         } else {
             entry = findCellEntry(request.entryId(), request.topicId(), request.localDate());
         }
 
-        if (entry.getNote() == null) {
-            Note note = new Note();
-            note.setEntry(entry);
-            entry.setNote(note);
+        boolean statusChanged = status != null && !Objects.equals(status, entry.getStatus());
+        if (statusChanged) entry.setStatus(status);
+        if (creating || request.content() != null) {
+            if (entry.getNote() == null) {
+                Note note = new Note();
+                note.setEntry(entry);
+                entry.setNote(note);
+            }
+            entry.getNote().setContent(Objects.toString(request.content(), ""));
         }
-        entry.getNote().setContent(request.content());
-        Entry saved = entryRepository.save(entry);
-        if (request.entryId() == null) {
+        Entry saved = entryRepository.saveAndFlush(entry);
+        if (creating || statusChanged) {
             topicService.updateTopicStatus(request.topicId());
         }
         return CellEntry.from(saved);
@@ -102,7 +114,7 @@ public class TrackerEntryController {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Entry not found"));
     }
 
-    public record CellNote(Long entryId, Long topicId, LocalDate localDate, String content) {
+    public record CellUpdate(Long entryId, Long topicId, LocalDate localDate, String content, Integer status) {
     }
 
     public record CellEntry(Long id, Integer status, String content, boolean hasNote, LocalDate predictionDate) {

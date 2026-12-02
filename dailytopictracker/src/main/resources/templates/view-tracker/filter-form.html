@@ -630,6 +630,7 @@ background: radial-gradient(circle, gainsboro 30%, rgba(255, 255, 255, 1) 100%);
     </style>
     <link rel="stylesheet" th:href="@{/css/entity-icons.css}">
     <link rel="stylesheet" th:href="@{/css/tracker-controls.css}">
+    <link rel="stylesheet" th:href="@{/css/tracker-cells.css}">
 </head>
 <body>
 
@@ -1228,7 +1229,8 @@ background: radial-gradient(circle, gainsboro 30%, rgba(255, 255, 255, 1) 100%);
         <!--/* Eger en az bir topic varsa */-->
         <!--/* Her topic için bir satır */-->
         <tr th:each="topic, iStat : ${pivotData.topicList}"
-            th:attr="data-tracker-topic=${topic.name},data-tracker-pinned=${topic.pinned},data-tracker-topic-id=${topic.id}">
+            th:attr="data-tracker-topic=${topic.name},data-tracker-pinned=${topic.pinned},data-tracker-topic-id=${topic.id}"
+            th:with="topicIcon=${entityIconsEnabled == true ? @entityIcons.find(topic.iconKey) : null}">
 
             <!--/* ilk sütun Topic adı (sütun sırasını değiştirme veya scriptin bozulmaması için orayı güncelle) */-->
             <td class="left-frozen-topic" id="topic-name" style="width: 100px;"
@@ -1237,7 +1239,8 @@ background: radial-gradient(circle, gainsboro 30%, rgba(255, 255, 255, 1) 100%);
                 hx-trigger="click"
                 data-bs-toggle="modal"
                 data-bs-target="#topicInfoModal">
-                <i th:replace="~{fragments/entity-icons :: icon(${topic.iconKey})}"></i><span th:text="${topic.name}">Topic Name</span>
+                <span th:if="${topicIcon != null}" class="dtt-entity-icon" aria-hidden="true"><th:block
+                        th:replace="~{fragments/entity-icons :: glyph(${topicIcon})}"></th:block></span><span th:text="${topic.name}">Topic Name</span>
             </td>
 
             <!--/* kondisyonal sütun: category sütunu sadece tek bir kategori seçilmediğinde görünsün */-->
@@ -1260,6 +1263,7 @@ background: radial-gradient(circle, gainsboro 30%, rgba(255, 255, 255, 1) 100%);
                         th:data-topic-id="${topic.id}"
                         th:data-date-local="${day}"
                         th:data-old-status="${entryItem.status}"
+                        th:data-tracker-predicted="${day.equals(topic.predictionDate) ? 'true' : null}"
                     >
 
                         <span th:data-href="@{/entries/edit/{id}(id=${entryItem.id},
@@ -1271,7 +1275,7 @@ background: radial-gradient(circle, gainsboro 30%, rgba(255, 255, 255, 1) 100%);
 
                             <th:block th:if="${entryItem.hasNote}">
                                 <span class="entry-with-content" th:title="${'Entry ID: ' + entryItem.id}">
-                                    <i class="fa-brands fa-readme" style="color: blue;"></i>
+                                    &nbsp;<span th:replace="~{fragments/tracker-cell-dialogs :: noteSymbol(${topicIcon})}"></span>
                                 </span>
                             </th:block>
                             <th:block th:if="${not entryItem.hasNote}">
@@ -1308,7 +1312,7 @@ background: radial-gradient(circle, gainsboro 30%, rgba(255, 255, 255, 1) 100%);
                         th:data-category-id="${topic.category.id}"
                         th:data-date-local="${day}"
                         th:data-topic-id="${topic.id}"
-                        data-old-status="3"
+                        data-old-status="3" data-tracker-predicted="true"
                     >
                         <span th:data-href="@{/entries/new(topicId=${topic.id},
                                        dateYmd=${day},

@@ -42,6 +42,8 @@ public interface EntryRepository extends JpaRepository<Entry, Long>, EntryReposi
 
     Optional<Entry> findByTopicIdAndDateMillisYmd(Long topicId, Long dateMillisYmd);
 
+    boolean existsByTopicIdAndDateMillisYmdBetween(Long topicId, long start, long end);
+
     // Veya eğer birden fazla varsa:
     // List<Entry> findAllByTopicIdAndDateMillisYmd(Long topicId, Long dateMillisYmd);
 

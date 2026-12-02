@@ -72,7 +72,7 @@ public class DayTrackerService {
                             int page) throws SQLException {
         String sql = """
                 SELECT cg.id AS group_id, cg.name AS group_name, c.id AS category_id, c.name AS category_name,
-                       t.id AS topic_id, t.name AS topic_name, e.id AS entry_id, e.status,
+                       t.id AS topic_id, t.name AS topic_name, t.icon_key, e.id AS entry_id, e.status,
                        NULLIF(trim(n.content, char(9,10,11,12,13,32)), '') IS NOT NULL AS has_note,
                        COALESCE(t.prediction_date_millis_ymd >= ? AND t.prediction_date_millis_ymd < ?, 0) AS predicted
                 FROM topics t
@@ -108,7 +108,7 @@ public class DayTrackerService {
                     Integer status = rows.wasNull() ? null : code;
                     result.add(new TopicRow(rows.getLong("group_id"), rows.getString("group_name"),
                             rows.getLong("category_id"), rows.getString("category_name"),
-                            rows.getLong("topic_id"), rows.getString("topic_name"),
+                            rows.getLong("topic_id"), rows.getString("topic_name"), rows.getString("icon_key"),
                             entryId, status,
                             rows.getBoolean("has_note"), rows.getBoolean("predicted")));
                 }
@@ -122,7 +122,7 @@ public class DayTrackerService {
     public record Chunk(List<TopicRow> topics, boolean hasMore) {}
 
     public record TopicRow(long groupId, String groupName, long categoryId, String categoryName,
-                           long topicId, String topicName, Long entryId, Integer status,
+                           long topicId, String topicName, String iconKey, Long entryId, Integer status,
                            boolean hasNote, boolean predicted) {
         public String statusLabel() {
             if (status == null) return "No entry";

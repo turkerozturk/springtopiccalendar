@@ -18,6 +18,26 @@
     const csrfToken = document.querySelector('meta[name="_csrf"]').content;
     let active;
 
+    const animationPreference = document.querySelector("[data-tracker-animate]");
+    if (animationPreference) {
+        const key = "dtt.tracker.animate";
+        try {
+            animationPreference.checked = localStorage.getItem(key) !== "off";
+        } catch {
+            // Use the default if storage is unavailable.
+        }
+        container.dataset.trackerMotion = animationPreference.checked ? "on" : "off";
+        animationPreference.addEventListener("change", () => {
+            const motion = animationPreference.checked ? "on" : "off";
+            container.dataset.trackerMotion = motion;
+            try {
+                localStorage.setItem(key, motion);
+            } catch {
+                // Keep the setting on this page.
+            }
+        });
+    }
+
     function updateEditor() {
         const lines = editor.value.split("\n").length;
         editor.rows = Math.min(lines, 5);
@@ -34,13 +54,16 @@
         const locked = active.pending || active.closing;
         editor.disabled = !active.noteReady || locked;
         newline.disabled = editor.disabled;
-        save.disabled = editor.disabled
-            || (active.entryId ? editor.value === active.originalNote : !editor.value.trim());
+        const noteChanged = active.entryId ? editor.value !== active.originalNote : Boolean(editor.value.trim());
+        save.disabled = editor.disabled || (!noteChanged && active.selectedStatus === active.originalStatus);
         remove.hidden = !active.entryId;
         remove.disabled = locked;
         preview.disabled = !active.entryId || locked;
         edit.disabled = locked;
-        statusButtons.forEach(button => { button.disabled = locked; });
+        statusButtons.forEach(button => {
+            button.disabled = locked || !active.noteReady;
+            button.setAttribute("aria-pressed", String(Number(button.dataset.status) === active.selectedStatus));
+        });
     }
 
     function fillEditor(text) {
@@ -74,8 +97,35 @@
         return browseReturn ? { returnPage: "trackerTopics", browseReturn } : { returnPage: "pivottable" };
     }
 
-    function paintCell(cell, entry, predictionDate = entry?.predictionDate) {
+    function noteSymbol(cell) {
+        const symbol = document.createElement("span");
+        symbol.className = "tracker-note-symbol";
+        symbol.setAttribute("aria-hidden", "true");
+        const source = cell.closest("tr").querySelector(".left-frozen-topic .dtt-icon-glyph");
+        const glyph = source ? source.cloneNode(true) : document.createElement("i");
+        if (!source) glyph.className = "fa-brands fa-readme";
+        if (glyph.classList.contains("dtt-material-icon")) {
+            glyph.dataset.ligature = glyph.textContent;
+            glyph.textContent = "";
+        }
+        symbol.append(glyph);
+        return symbol;
+    }
+
+    function paintPrediction(cell, predictionDate) {
         const predicted = predictionDate === cell.dataset.dateLocal;
+        if (predicted) cell.dataset.trackerPredicted = "true";
+        else delete cell.dataset.trackerPredicted;
+
+        if (cell.classList.contains("pivot-table-entry-cell") && !cell.dataset.entryId) {
+            cell.classList.toggle("status-3", predicted);
+            if (predicted) cell.dataset.oldStatus = "3";
+            else delete cell.dataset.oldStatus;
+        }
+        return predicted;
+    }
+
+    function paintCell(cell, entry, predictionDate = entry?.predictionDate) {
         if (cell.classList.contains("day-tracker-topic")) {
             if (entry) {
                 cell.dataset.entryId = entry.id;
@@ -84,6 +134,7 @@
                 delete cell.dataset.entryId;
                 delete cell.dataset.oldStatus;
             }
+            const predicted = paintPrediction(cell, predictionDate);
             cell.dispatchEvent(new CustomEvent("day-tracker-entry-updated", { bubbles: true, detail: { entry, predicted } }));
             return;
         }
@@ -100,33 +151,30 @@
             link.dataset.href = entryUrl(dialog.dataset.entryEditUrl + "/" + entry.id, { categoryId, ...pivotReturnParams() });
             const content = document.createElement("span");
             content.title = "Entry ID: " + entry.id;
+            content.textContent = "\u00a0";
             if (entry.hasNote) {
                 content.className = "entry-with-content";
-                content.innerHTML = '<i class="fa-brands fa-readme" style="color: blue;"></i>';
-            } else {
-                content.textContent = "\u00a0";
+                content.append(noteSymbol(cell));
             }
             link.append(content);
             cell.replaceChildren(link, document.createElement("br"));
         } else {
             delete cell.dataset.entryId;
             delete cell.dataset.oldStatus;
-            if (predicted) {
-                cell.dataset.oldStatus = "3";
-                cell.classList.add("status-3");
-            }
             link.dataset.href = entryUrl(dialog.dataset.entryNewUrl, { topicId, dateYmd: dateLocal, categoryId, ...pivotReturnParams() });
             link.title = "Add New Entry";
             link.classList.add("add-new-entry");
             link.textContent = "+";
             cell.replaceChildren(link);
         }
+        cell.closest("tr").querySelectorAll(".pivot-table-entry-cell")
+            .forEach(dayCell => paintPrediction(dayCell, predictionDate));
         cell.dispatchEvent(new Event("tracker-status-updated", { bubbles: true }));
     }
 
     function cellData() {
-        const { topicId, categoryId, dateLocal } = active.cell.dataset;
-        return { entryId: active.entryId, topicId, categoryId, localDate: dateLocal };
+        const { topicId, dateLocal } = active.cell.dataset;
+        return { entryId: active.entryId, topicId, localDate: dateLocal };
     }
 
     function closeDialog() {
@@ -157,8 +205,9 @@
         if (!cell || active) return;
 
         const entryId = cell.dataset.entryId ?? null;
+        const status = entryId ? Number(cell.dataset.oldStatus ?? 0) : null;
         const opened = { cell, entryId, noteReady: !entryId, originalNote: "",
-            pending: false, shown: false, closing: false, focusAtEnd: false };
+            originalStatus: status, selectedStatus: status, pending: false, shown: false, closing: false, focusAtEnd: false };
         active = opened;
         title.textContent = cell.querySelector("[data-topic-name]")?.textContent
             || cell.closest("tr")?.dataset.trackerTopic || "Entry";
@@ -176,6 +225,7 @@
             const entry = await request(dialog.dataset.cellUrl + "/" + entryId);
             if (active !== opened || opened.closing) return;
             opened.noteReady = true;
+            opened.originalStatus = opened.selectedStatus = entry.status ?? 0;
             fillEditor(entry.content);
             opened.originalNote = editor.value;
             opened.focusAtEnd = Boolean(editor.value);
@@ -209,7 +259,8 @@
         const opened = active;
         opened.focusAtEnd = false;
         requestAnimationFrame(() => {
-            if (active !== opened || document.activeElement !== editor) return;
+            if (active !== opened || document.activeElement !== editor
+                    || editor.selectionStart !== editor.selectionEnd) return;
             const end = editor.value.length;
             editor.setSelectionRange(end, end);
         });
@@ -229,11 +280,13 @@
         event.preventDefault();
         if (!active || save.disabled) return;
         const { cell } = active;
-        const payload = { ...cellData(), content: editor.value };
+        const payload = { ...cellData() };
+        if (editor.value !== active.originalNote) payload.content = editor.value;
+        if (active.selectedStatus !== active.originalStatus) payload.status = active.selectedStatus;
         mutate(async () => {
             const entry = await request(dialog.dataset.cellUrl, "POST", payload);
             paintCell(cell, entry);
-        }, "Could not save the note. Your text is still here.");
+        }, "Could not save the entry. Your changes are still here.");
     });
 
     remove.addEventListener("click", () => {
@@ -249,13 +302,8 @@
     });
 
     statusButtons.forEach(button => button.addEventListener("click", () => {
-        const { cell } = active;
-        const hasNote = Boolean(cell.querySelector(".entry-with-content, [data-entry-note-icon]:not([hidden])"));
-        const payload = { ...cellData(), status: button.dataset.status, oldStatus: cell.dataset.oldStatus };
-        mutate(async () => {
-            const entry = await request(dialog.dataset.statusUrl, "POST", payload);
-            paintCell(cell, { ...entry, hasNote });
-        }, "Could not update the status.");
+        active.selectedStatus = Number(button.dataset.status);
+        syncControls();
     }));
 
     edit.addEventListener("click", () => {
