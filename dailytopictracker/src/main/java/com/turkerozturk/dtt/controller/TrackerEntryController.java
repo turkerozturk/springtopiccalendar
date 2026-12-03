@@ -5,6 +5,7 @@ import com.turkerozturk.dtt.entity.Entry;
 import com.turkerozturk.dtt.dto.TrackerRowStats;
 import com.turkerozturk.dtt.entity.Note;
 import com.turkerozturk.dtt.entity.Topic;
+import com.turkerozturk.dtt.helper.CountdownSettings;
 import com.turkerozturk.dtt.repository.EntryRepository;
 import com.turkerozturk.dtt.service.EntryService;
 import com.turkerozturk.dtt.service.TopicService;
@@ -27,6 +28,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDate;
 import java.util.Objects;
+import java.util.UUID;
 
 @RestController
 @RequestMapping("/entry-filter/cell")
@@ -115,6 +117,33 @@ public class TrackerEntryController {
         topicService.updateTopicStatus(request.topicId());
         return CellEntry.from(saved, stats(saved.getTopic(), request.rangeStart(), request.rangeEnd()));
     }
+
+    @PostMapping("/{id}/countdown")
+    @Transactional
+    public CountdownResult saveCountdown(@PathVariable Long id, @RequestBody CountdownSave request) {
+        if (request.runId() == null || request.topicId() == null || request.localDate() == null
+                || request.seconds() < 1 || request.seconds() > CountdownSettings.MAX_SECONDS) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid countdown result");
+        }
+        // Claim the browser's run in the same transaction as the note, so retries cannot add it twice.
+        boolean newSave = entryRepository.claimCountdownSave(request.runId().toString(), id) != 0;
+        Entry entry = findCellEntry(id, request.topicId(), request.localDate());
+        String minutes = CountdownSettings.formatMinutes(request.seconds());
+        if (newSave) {
+            String previous = entry.getNote() == null ? "" : Objects.toString(entry.getNote().getContent(), "");
+            if (entry.getNote() == null) {
+                Note note = new Note();
+                note.setEntry(entry);
+                entry.setNote(note);
+            }
+            entry.getNote().setContent(previous.isEmpty() ? minutes : minutes + "\n" + previous);
+            entryRepository.saveAndFlush(entry);
+        }
+        return new CountdownResult(CellEntry.from(entry, null), minutes);
+    }
+
+    public record CountdownResult(CellEntry entry, String minutes) {}
+    public record CountdownSave(UUID runId, Long topicId, LocalDate localDate, int seconds) {}
 
     @PostMapping("/move")
     @Transactional
@@ -208,11 +237,12 @@ public class TrackerEntryController {
     }
 
     public record CellEntry(Long id, Integer status, String content, boolean hasNote, LocalDate predictionDate,
-                            TrackerRowStats stats) {
+                            TrackerRowStats stats, Integer countdownSeconds) {
         private static CellEntry from(Entry entry, TrackerRowStats stats) {
             String content = entry.getNote() == null ? null : entry.getNote().getContent();
             return new CellEntry(entry.getId(), entry.getStatus(), content == null ? "" : content,
-                    content != null && !content.isBlank(), entry.getTopic().getPredictionDate(), stats);
+                    content != null && !content.isBlank(), entry.getTopic().getPredictionDate(),
+                    stats, entry.getTopic().getCountdownSeconds());
         }
     }
 

@@ -13,6 +13,7 @@
     </style>
 </head>
 <body class="bg-body-tertiary">
+<th:block th:replace="~{fragments/countdown :: widget}"></th:block>
 <main id="entry-network" class="container-fluid px-3 px-xl-4 py-3"
       th:attr="data-network-url=@{/entry-network},data-data-url=@{/entry-network/data},data-events-url=@{/entry-network/events},
                data-topic-url=@{/topics/},data-entry-url=@{/entries/edit/}">

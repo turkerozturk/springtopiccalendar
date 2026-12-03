@@ -24,6 +24,7 @@ package com.turkerozturk.dtt.repository;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
@@ -41,6 +42,14 @@ public interface EntryRepository extends JpaRepository<Entry, Long>, EntryReposi
     long countByTopicId(Long topicId);
 
     Optional<Entry> findByTopicIdAndDateMillisYmd(Long topicId, Long dateMillisYmd);
+
+    @Modifying
+    @Query(value = """
+            INSERT INTO entry_countdown_saves(run_id, entry_id)
+            SELECT :runId, id FROM entries WHERE id = :entryId
+            ON CONFLICT (run_id) DO NOTHING
+            """, nativeQuery = true)
+    int claimCountdownSave(String runId, long entryId);
 
     List<Entry> findByTopicIdAndStatusAndDateMillisYmdBetween(Long topicId, int status, long start, long end,
                                                             Pageable pageable);

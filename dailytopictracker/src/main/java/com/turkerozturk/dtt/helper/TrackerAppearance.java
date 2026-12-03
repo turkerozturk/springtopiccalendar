@@ -20,7 +20,7 @@ public class TrackerAppearance {
     public static final int MAX_SHADE = 100;
     private static final Pattern HEX_COLOR = Pattern.compile("#[0-9a-fA-F]{6}");
     private static final List<StatusColor> COLORS = List.of(
-            new StatusColor("neutral", "Not marked", "#ffe674"),
+            new StatusColor("neutral", "Not marked", "#595cd5"),
             new StatusColor("done", "Done", "#98fb98"),
             new StatusColor("warning", "Warning", "#ff6347"),
             new StatusColor("prediction", "Prediction", "#add8e6"));
@@ -48,7 +48,7 @@ public class TrackerAppearance {
         for (int index = 0; index < colors.size(); index++) {
             var color = colors.get(index);
             // Leave existing view-specific shades in place when this role uses its default.
-            if (color.value().equals(COLORS.get(index).value())) continue;
+            if (index != 0 && color.value().equals(COLORS.get(index).value())) continue;
 
             css.append(" --dtt-").append(color.id()).append(": ").append(color.value()).append(';')
                     .append(" --dtt-").append(color.id()).append("-ink: ").append(contrastInk(color.value())).append(';')

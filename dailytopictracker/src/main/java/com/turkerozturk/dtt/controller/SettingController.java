@@ -26,6 +26,7 @@ import com.turkerozturk.dtt.dto.ActivityLevel;
 import com.turkerozturk.dtt.dto.Gender;
 import com.turkerozturk.dtt.entity.Setting;
 import com.turkerozturk.dtt.commands.CommandCaptureService;
+import com.turkerozturk.dtt.helper.CountdownSettings;
 import com.turkerozturk.dtt.helper.EntityIcons;
 import com.turkerozturk.dtt.helper.TrackerAppearance;
 import com.turkerozturk.dtt.service.SettingService;
@@ -47,6 +48,7 @@ public class SettingController {
     private final SettingService settingService;
     private final SettingHelper settingHelper;
     private final TrackerAppearance trackerAppearance;
+    private final CountdownSettings countdownSettings;
 
     @GetMapping
     public String page(Model model) {
@@ -93,6 +95,12 @@ public class SettingController {
                                  @RequestParam String warning, @RequestParam String prediction,
                                  @RequestParam(defaultValue = "false") boolean defaults) {
         trackerAppearance.saveStatusColors(neutral, done, warning, prediction, defaults);
+        return "redirect:/settings";
+    }
+
+    @PostMapping("/countdown")
+    public String setCountdownDefault(@RequestParam String minutes) {
+        countdownSettings.saveDefault(minutes);
         return "redirect:/settings";
     }
 

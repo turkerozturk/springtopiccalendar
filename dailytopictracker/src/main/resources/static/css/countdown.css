@@ -1,0 +1,27 @@
+#dtt-countdown {
+    position: fixed;
+    inset-inline-end: .5rem;
+    bottom: max(.5rem, env(safe-area-inset-bottom));
+    width: min(23rem, calc(100% - 1rem));
+    z-index: 1040;
+}
+
+body.modal-open #dtt-countdown {
+    display: none;
+}
+
+#tracker-countdown-toggle,
+#dtt-countdown [data-countdown-toggle] {
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+#statusModal .tracker-cell-actions {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: start;
+}
+
+#tracker-cell-note-newline { justify-self: start; }
+#tracker-cell-delete { grid-column: 2; }
+#tracker-countdown-toggle { grid-column: 3; justify-self: end; }

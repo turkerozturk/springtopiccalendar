@@ -8,6 +8,7 @@
     <script defer th:src="@{/js/topic-merge.js}"></script>
 </head>
 <body>
+<th:block th:replace="~{fragments/countdown :: widget}"></th:block>
 <main class="container py-3" style="max-width: 58rem;">
     <a th:href="@{/topics}">← Topics</a>
     <h1 class="h3 mt-2">Merge Topics</h1>

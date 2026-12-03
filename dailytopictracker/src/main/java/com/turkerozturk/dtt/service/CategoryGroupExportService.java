@@ -198,8 +198,9 @@ public class CategoryGroupExportService {
             data_class_name, image_file_name, interval_rule,
             prediction_date_millis_ymd, last_past_entry_date_millis_ymd, 
             first_warning_entry_date_millis_ymd, first_future_neutral_entry_date_millis_ymd,
-            base_date_millis_ymd, end_date_millis_ymd, weight, category_id, icon_key, first_neutral_entry_date_millis_ymd
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            base_date_millis_ymd, end_date_millis_ymd, weight, category_id, icon_key, first_neutral_entry_date_millis_ymd,
+            countdown_seconds
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """;
 
         try (PreparedStatement ps = conn.prepareStatement(sql)) {
@@ -221,6 +222,7 @@ public class CategoryGroupExportService {
             ps.setLong(16, categoryId);
             ps.setString(17, topic.getIconKey());
             ps.setObject(18, topic.getFirstNeutralEntryDateMillisYmd(), java.sql.Types.BIGINT);
+            ps.setObject(19, topic.getCountdownSeconds(), java.sql.Types.INTEGER);
 
             ps.executeUpdate();
         }

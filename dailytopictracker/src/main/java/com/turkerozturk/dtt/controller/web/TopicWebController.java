@@ -44,6 +44,7 @@ import com.turkerozturk.dtt.service.TopicListService;
 import com.turkerozturk.dtt.service.TopicService;
 import com.turkerozturk.dtt.service.TopicTagService;
 import com.turkerozturk.dtt.helper.EntityIcons;
+import com.turkerozturk.dtt.helper.CountdownSettings;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.io.File;
@@ -231,6 +232,7 @@ public class TopicWebController {
     @PostMapping
     @Transactional
     public String saveTopic(@ModelAttribute("topic") Topic topic,
+                            @RequestParam(required = false) String countdownMinutes,
                             @RequestParam(required = false) String tagLines,
                             @RequestParam(required = false) String iconKey,
                             @RequestParam(required = false) String listReturn,
@@ -253,6 +255,8 @@ public class TopicWebController {
         topic.setCategory(category);
 
         // Kaydet
+        topic.setCountdownSeconds(countdownMinutes == null || countdownMinutes.isBlank()
+                ? null : CountdownSettings.parseMinutes(countdownMinutes));
         topic.setIconKey(icons.selection(null, iconKey));
         Topic saved = topicService.saveTopic(topic);
         topicTags.addTags(saved.getId(), topicTags.parseTags(tagLines));
@@ -360,6 +364,7 @@ public class TopicWebController {
     @PostMapping("/update/{id}")
     @Transactional
     public String updateTopic(@PathVariable Long id,
+                              @RequestParam(required = false) String countdownMinutes,
                               @RequestParam(required = false) String tagLines,
                               @RequestParam(required = false) String iconKey,
                               @RequestParam(required = false) String listReturn,
@@ -387,6 +392,9 @@ public class TopicWebController {
         existingTopic.setCategory(category);
 
         existingTopic.setSomeTimeLater(topic.getSomeTimeLater());
+        if (countdownMinutes != null) {
+            existingTopic.setCountdownSeconds(countdownMinutes.isBlank() ? null : CountdownSettings.parseMinutes(countdownMinutes));
+        }
         existingTopic.setPinned(topic.isPinned());
         existingTopic.setWeight(topic.getWeight());
 

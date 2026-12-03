@@ -23,12 +23,18 @@
     const animationPreference = document.querySelector("[data-tracker-animate]");
     if (animationPreference) {
         const key = "dtt.tracker.animate";
+        const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+        let preference;
         try {
-            animationPreference.checked = localStorage.getItem(key) !== "off";
+            preference = localStorage.getItem(key);
         } catch {
-            // Use the default if storage is unavailable.
+            // Follow the device default if storage is unavailable.
         }
-        container.dataset.trackerMotion = animationPreference.checked ? "on" : "off";
+        container.dataset.trackerMotion = preference === "on" || preference === "off" ? preference : "auto";
+        animationPreference.checked = preference === "on" || (preference !== "off" && !reducedMotion.matches);
+        reducedMotion.addEventListener("change", event => {
+            if (container.dataset.trackerMotion === "auto") animationPreference.checked = !event.matches;
+        });
         animationPreference.addEventListener("change", () => {
             const motion = animationPreference.checked ? "on" : "off";
             container.dataset.trackerMotion = motion;
@@ -53,7 +59,7 @@
     }
 
     function syncControls() {
-        const locked = active.pending || active.closing;
+        const locked = active.pending || active.closing || active.timerSaving;
         editor.disabled = !active.noteReady || locked;
         newline.disabled = editor.disabled;
         const noteChanged = active.entryId ? editor.value !== active.originalNote : Boolean(editor.value.trim());
@@ -274,6 +280,8 @@
             opened.originalStatus = opened.selectedStatus = entry.status ?? 0;
             fillEditor(entry.content);
             opened.originalNote = editor.value;
+            window.dttCountdown?.setEntry({ id: entry.id, topicId, localDate: dateLocal, title: title.textContent,
+                countdownSeconds: entry.countdownSeconds });
             opened.focusAtEnd = Boolean(editor.value);
             showMessage("");
         } catch {
@@ -289,7 +297,7 @@
         if (active.closing) modal.hide();
     });
     dialog.addEventListener("hide.bs.modal", event => {
-        if (active?.pending) {
+        if (active?.pending || active?.timerSaving) {
             event.preventDefault();
         } else if (active) {
             active.closing = true;
@@ -298,8 +306,35 @@
     dialog.addEventListener("hidden.bs.modal", () => {
         const opened = active;
         active = null;
+        window.dttCountdown?.setEntry(null);
         if (opened?.trigger.classList.contains("day-tracker-topic")) opened.trigger.focus({ preventScroll: true });
         if (opened?.marker) opened.trigger.querySelector(".tracker-day-entry")?.focus({ preventScroll: true });
+    });
+
+    document.addEventListener("countdown-before-save", event => {
+        if (String(active?.entryId) !== String(event.detail.id)) return;
+        if (active.pending || !active.noteReady) {
+            event.preventDefault();
+        } else {
+            active.timerSaving = true;
+            syncControls();
+        }
+    });
+
+    document.addEventListener("countdown-saved", ({ detail: { entry, minutes } }) => {
+        if (String(active?.entryId) === String(entry.id) && active.noteReady) {
+            const draft = editor.value;
+            fillEditor(draft === active.originalNote ? entry.content : minutes + (draft ? "\n" + draft : ""));
+            active.originalNote = entry.content;
+        }
+        const cell = container.querySelector(`[data-entry-id="${entry.id}"]`);
+        if (cell) paintCell(cell, entry, entry.predictionDate, null, false);
+    });
+
+    document.addEventListener("countdown-save-finished", () => {
+        if (!active?.timerSaving) return;
+        active.timerSaving = false;
+        syncControls();
     });
 
     editor.addEventListener("focus", () => {

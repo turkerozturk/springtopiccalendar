@@ -1,0 +1,69 @@
+package com.turkerozturk.dtt.helper;
+
+import com.turkerozturk.dtt.service.SettingService;
+import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Component;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.HexFormat;
+import java.util.regex.Pattern;
+
+@Component
+@RequiredArgsConstructor
+public class CountdownSettings {
+    private static final String DEFAULT_KEY = "countdown.defaultSeconds";
+    private static final int DEFAULT_SECONDS = 450;
+    public static final int MAX_SECONDS = 24 * 60 * 60;
+    private static final BigDecimal SECONDS_PER_MINUTE = BigDecimal.valueOf(60);
+    private static final Pattern MINUTES = Pattern.compile("(?:\\d{1,4}(?:[.,]\\d{1,9})?|[.,]\\d{1,9})");
+
+    private final SettingHelper settings;
+    private final SettingService settingService;
+
+    @Value("${spring.datasource.url}")
+    private String datasource;
+
+    public String browserScope() {
+        try {
+            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
+                    .digest(datasource.getBytes(StandardCharsets.UTF_8)));
+        } catch (NoSuchAlgorithmException impossible) {
+            throw new IllegalStateException(impossible);
+        }
+    }
+
+    public int defaultSeconds() {
+        int value = settings.getInt(DEFAULT_KEY, DEFAULT_SECONDS);
+        return value >= 1 && value <= MAX_SECONDS ? value : DEFAULT_SECONDS;
+    }
+
+    public void saveDefault(String minutes) {
+        settingService.setValue(DEFAULT_KEY, Integer.toString(parseMinutes(minutes)));
+    }
+
+    public static int parseMinutes(String minutes) {
+        String value = minutes.strip();
+        if (MINUTES.matcher(value).matches()) {
+            BigDecimal seconds = new BigDecimal(value.replace(',', '.')).multiply(SECONDS_PER_MINUTE);
+            int rounded = seconds.setScale(0, RoundingMode.HALF_UP).intValueExact();
+            if (rounded >= 1 && seconds.compareTo(BigDecimal.valueOf(MAX_SECONDS)) <= 0) return rounded;
+        }
+        throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Enter a countdown from 1 second to 24 hours using decimal minutes.");
+    }
+
+    public static String formatMinutes(int seconds) {
+        return BigDecimal.valueOf(seconds).divide(SECONDS_PER_MINUTE, 4, RoundingMode.HALF_UP)
+                .stripTrailingZeros().toPlainString();
+    }
+
+    public String displayMinutes(Integer seconds) {
+        return seconds == null ? "" : formatMinutes(seconds).replace('.', ',');
+    }
+}

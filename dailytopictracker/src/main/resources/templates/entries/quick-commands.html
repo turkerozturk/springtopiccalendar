@@ -15,6 +15,7 @@
     </style>
 </head>
 <body class="bg-body-tertiary">
+<th:block th:replace="~{fragments/countdown :: widget}"></th:block>
 <main id="quick-commands" class="container-fluid px-3 px-xl-4 py-3"
       th:attr="data-preview-url=@{/quick-commands/preview},data-save-url=@{/quick-commands/save},
                data-lookup-url=@{/quick-commands/topics},data-topic-url=@{/topics/},data-entry-url=@{/entries/edit/}">

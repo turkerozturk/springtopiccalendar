@@ -1,0 +1,28 @@
+<th:block xmlns:th="http://www.thymeleaf.org" th:fragment="widget">
+    <link rel="stylesheet" th:href="@{/css/countdown.css}">
+    <aside id="dtt-countdown" class="border rounded shadow bg-body text-body p-2" aria-label="Entry countdown"
+           th:data-scope="${@countdownSettings.browserScope()}"
+           th:data-default-seconds="${@countdownSettings.defaultSeconds()}"
+           th:data-cell-url="@{/entry-filter/cell}"
+           th:data-csrf-header="${_csrf.headerName}" th:data-csrf-token="${_csrf.token}" hidden>
+        <div class="d-flex justify-content-between align-items-center gap-2">
+            <div class="text-truncate">
+                <div class="fw-semibold text-truncate" data-countdown-topic></div>
+                <time class="small text-body-secondary" data-countdown-date></time>
+            </div>
+            <button class="btn btn-sm btn-primary" type="button" data-countdown-toggle></button>
+        </div>
+        <div th:replace="~{fragments/countdown :: actions}"></div>
+    </aside>
+    <script defer th:src="@{/js/countdown.js}"></script>
+</th:block>
+
+<div xmlns:th="http://www.thymeleaf.org" th:fragment="actions" class="mt-2" data-countdown-actions hidden>
+    <p class="small mb-2" data-countdown-status role="status" hidden></p>
+    <div class="d-flex justify-content-end flex-wrap gap-1">
+        <button class="btn btn-sm btn-outline-secondary" type="button" data-countdown-sound hidden>Enable sound</button>
+        <button class="btn btn-sm btn-outline-secondary" type="button" data-countdown-stop hidden>Stop</button>
+        <button class="btn btn-sm btn-outline-secondary" type="button" data-countdown-reset>Reset</button>
+        <button class="btn btn-sm btn-primary" type="button" data-countdown-save hidden>Save time to entry</button>
+    </div>
+</div>

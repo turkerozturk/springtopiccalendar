@@ -57,6 +57,9 @@ public class Topic {
     @Column(name = "some_time_later")
     private Long someTimeLater;
 
+    @Column(name = "countdown_seconds")
+    private Integer countdownSeconds;
+
     @Column(name = "is_pinned", nullable = false)
     private boolean pinned;
 

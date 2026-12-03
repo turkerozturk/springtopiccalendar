@@ -9,6 +9,7 @@
     <link rel="stylesheet" type="text/css" th:href="@{/webjars/font-awesome/css/all.min.css}">
 </head>
 <body class="pb-5"> <!-- pb-5: altta fixed bar için boşluk bırak -->
+<th:block th:replace="~{fragments/countdown :: widget}"></th:block>
 <div class="container py-3">
 
     <h2 th:text="${profileForm.id == null ? 'New Category Profile' : 'Edit Category Profile'}"></h2>

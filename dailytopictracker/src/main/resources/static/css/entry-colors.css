@@ -1,5 +1,3 @@
-:root { --dtt-neutral: #ffe674; }
-
 .entry-status-fill[data-entry-status="0"] {
     --entry-status-color: var(--dtt-neutral);
     --entry-status-ink: var(--dtt-neutral-ink, #000);

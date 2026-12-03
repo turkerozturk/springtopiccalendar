@@ -67,6 +67,16 @@
             <p class="small text-body-secondary w-100 mb-0">Applies to empty past cells. Set to 0% to turn shading off.</p>
         </form>
 
+        <form class="d-flex flex-wrap align-items-end gap-2 my-3" th:action="@{/settings/countdown}" method="post">
+            <div>
+                <label class="form-label mb-1" for="countdown-default">Default countdown (minutes)</label>
+                <input class="form-control form-control-sm" id="countdown-default" name="minutes" type="text"
+                       inputmode="decimal" maxlength="14" required
+                       th:value="${@countdownSettings.displayMinutes(@countdownSettings.defaultSeconds())}">
+            </div>
+            <button type="submit" class="btn btn-sm btn-outline-primary">Save</button>
+        </form>
+
         <form class="my-3" th:action="@{/settings/entry-colors}" method="post">
             <fieldset>
                 <legend class="fs-6 fw-semibold">Entry status colors</legend>
