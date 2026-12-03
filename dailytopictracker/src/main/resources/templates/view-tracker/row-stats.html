@@ -1,7 +1,9 @@
 <td xmlns:th="http://www.thymeleaf.org" th:fragment="day(metric, value, column, filled)"
     th:class="|${column} tracker-day-metric ${value.offset != null ? filled : ''}|"
     th:data-tracker-metric="${metric}" th:data-tracker-filled-class="${filled}"
-    th:data-tracker-day="${value.offset}" th:title="${value.title}">
-    <span class="tracker-day-number" th:if="${value.offset != null}"><span class="tracker-day-minus"
-          th:if="${value.offset < 0}">-</span><span th:text="${T(java.lang.Math).abs(value.offset)}"></span></span>
+    th:data-tracker-day="${value.offset}" th:data-tracker-marker-date="${value.date}" th:title="${value.title}">
+    <button type="button" class="tracker-day-entry" th:if="${value.offset != null}" th:aria-label="|${value.title} · Edit entry|">
+        <span class="tracker-day-number"><span class="tracker-day-minus"
+              th:if="${value.offset < 0}">-</span><span th:text="${T(java.lang.Math).abs(value.offset)}"></span></span>
+    </button>
 </td>

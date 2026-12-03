@@ -998,6 +998,8 @@ background: radial-gradient(circle, gainsboro 30%, rgba(255, 255, 255, 1) 100%);
         <div class="table-wrapper">
 
     <table id="pivot-table" data-tracker-entry-container class="table-bordered table-sm caption-top"
+           th:style="|--tracker-past-shade: ${@trackerAppearance.pastShade()}%|"
+           th:data-tracker-statuses="${filterDto.statuses == null ? '' : #strings.listJoin(filterDto.statuses, ',')}"
            th:data-tracker-return="${trackerReturn}"
            th:data-tracker-upcoming-from="${trackerUpcomingFrom}"
            th:data-tracker-range-start="${filterDto.startDate}"
@@ -1239,7 +1241,7 @@ background: radial-gradient(circle, gainsboro 30%, rgba(255, 255, 255, 1) 100%);
         <!--/* Eger en az bir topic varsa */-->
         <!--/* Her topic için bir satır */-->
         <tr th:each="topic, iStat : ${pivotData.topicList}"
-            th:attr="data-tracker-topic=${topic.name},data-tracker-pinned=${topic.pinned},data-tracker-topic-id=${topic.id}"
+            th:attr="data-tracker-topic=${topic.name},data-tracker-pinned=${topic.pinned},data-tracker-topic-id=${topic.id},data-tracker-category-id=${topic.category.id}"
             th:with="topicIcon=${entityIconsEnabled == true ? @entityIcons.find(topic.iconKey) : null}">
 
             <!--/* ilk sütun Topic adı (sütun sırasını değiştirme veya scriptin bozulmaması için orayı güncelle) */-->
@@ -1271,6 +1273,7 @@ background: radial-gradient(circle, gainsboro 30%, rgba(255, 255, 255, 1) 100%);
                         th:data-entry-id="${entryItem.id}"
                         th:data-category-id="${topic.category.id}"
                         th:data-topic-id="${topic.id}"
+                        th:classappend="${day.isBefore(today)} ? 'tracker-past-day' : ''"
                         th:data-date-local="${day}"
                         th:data-old-status="${entryItem.status}"
                         th:data-tracker-predicted="${day.equals(topic.predictionDate) ? 'true' : null}"
@@ -1302,6 +1305,7 @@ background: radial-gradient(circle, gainsboro 30%, rgba(255, 255, 255, 1) 100%);
                 <th:block th:if="${entriesForDay == null or #lists.isEmpty(entriesForDay)}">
                     <td class="pivot-table-entry-cell prevent-select"
                         th:data-category-id="${topic.category.id}"
+                        th:classappend="${day.isBefore(today)} ? 'tracker-past-day' : ''"
                         th:data-date-local="${day}"
                         th:data-topic-id="${topic.id}"
                     >
@@ -1320,6 +1324,7 @@ background: radial-gradient(circle, gainsboro 30%, rgba(255, 255, 255, 1) 100%);
                      and !#lists.isEmpty(entriesForDay.?[status == 3])}">
                     <td th:class="'pivot-table-entry-cell  prevent-select status-3'"
                         th:data-category-id="${topic.category.id}"
+                        th:classappend="${day.isBefore(today)} ? 'tracker-past-day' : ''"
                         th:data-date-local="${day}"
                         th:data-topic-id="${topic.id}"
                         data-old-status="3" data-tracker-predicted="true"
@@ -1992,6 +1997,14 @@ new source repository URL is https://git.sheetjs.com/sheetjs/sheetjs*/-->
 <script th:if="${selectedList != null}" defer th:src="@{/js/custom-list-tracker.js}"></script>
 <script defer th:src="@{/js/tracker-view.js}"></script>
 <p id="tracker-move-status" class="tracker-move-status" role="status" hidden></p>
+<dialog id="tracker-move-alert" class="tracker-move-alert" aria-labelledby="tracker-move-alert-title"
+        aria-describedby="tracker-move-alert-message">
+    <h2 class="h6" id="tracker-move-alert-title">Entry could not be moved</h2>
+    <p id="tracker-move-alert-message"></p>
+    <form method="dialog" class="text-end">
+        <button type="submit" class="btn btn-primary btn-sm" autofocus>OK</button>
+    </form>
+</dialog>
 <script defer th:src="@{/js/tracker-cell.js}"></script>
 <script defer th:src="@{/js/tracker-move.js}"></script>
 </body>

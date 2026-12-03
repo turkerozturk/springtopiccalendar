@@ -177,9 +177,15 @@
             cell.replaceChildren();
             if (value.offset === null) {
                 delete cell.dataset.trackerDay;
+                delete cell.dataset.trackerMarkerDate;
                 return;
             }
             cell.dataset.trackerDay = value.offset;
+            cell.dataset.trackerMarkerDate = value.date;
+            const button = document.createElement("button");
+            button.type = "button";
+            button.className = "tracker-day-entry";
+            button.setAttribute("aria-label", value.title + " · Edit entry");
             const number = document.createElement("span");
             number.className = "tracker-day-number";
             if (value.offset < 0) {
@@ -191,7 +197,8 @@
             const digits = document.createElement("span");
             digits.textContent = Math.abs(value.offset);
             number.append(digits);
-            cell.append(number);
+            button.append(number);
+            cell.append(button);
         });
     }
 

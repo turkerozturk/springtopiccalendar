@@ -27,6 +27,7 @@ import com.turkerozturk.dtt.dto.Gender;
 import com.turkerozturk.dtt.entity.Setting;
 import com.turkerozturk.dtt.commands.CommandCaptureService;
 import com.turkerozturk.dtt.helper.EntityIcons;
+import com.turkerozturk.dtt.helper.TrackerAppearance;
 import com.turkerozturk.dtt.service.SettingService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -45,11 +46,14 @@ public class SettingController {
 
     private final SettingService settingService;
     private final SettingHelper settingHelper;
+    private final TrackerAppearance trackerAppearance;
 
     @GetMapping
     public String page(Model model) {
 
         model.addAttribute("settings", settingService.findAll());
+        model.addAttribute("trackerPastShade", trackerAppearance.pastShade());
+        model.addAttribute("trackerMaxShade", TrackerAppearance.MAX_SHADE);
         model.addAttribute("rawCommandsTopic", settingHelper.get(CommandCaptureService.ARCHIVE_SETTING,
                 CommandCaptureService.DEFAULT_ARCHIVE));
         model.addAttribute("showTreeDate", settingHelper.getBoolean(TopicTreeController.SHOW_DATE, true));
@@ -73,6 +77,12 @@ public class SettingController {
                                           @RequestParam(defaultValue = "false") boolean showTags) {
         settingService.setValue(TopicTreeController.SHOW_DATE, Boolean.toString(showLastEntryDate));
         settingService.setValue(TopicTreeController.SHOW_TAGS, Boolean.toString(showTags));
+        return "redirect:/settings";
+    }
+
+    @PostMapping("/tracker-shading")
+    public String setTrackerShading(@RequestParam int percent) {
+        trackerAppearance.savePastShade(percent);
         return "redirect:/settings";
     }
 

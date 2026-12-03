@@ -5,6 +5,7 @@
     const dialog = document.getElementById("statusModal");
     const modal = bootstrap.Modal.getOrCreateInstance(dialog);
     const title = document.getElementById("statusModalTitle");
+    const markerDate = document.getElementById("tracker-cell-marker-date");
     const form = document.getElementById("tracker-cell-note-form");
     const editor = document.getElementById("tracker-cell-note");
     const save = document.getElementById("tracker-cell-note-save");
@@ -60,7 +61,7 @@
         remove.hidden = !active.entryId;
         remove.disabled = locked;
         preview.disabled = !active.entryId || locked;
-        edit.disabled = locked;
+        edit.disabled = locked || (active.marker && !active.noteReady);
         statusButtons.forEach(button => {
             button.disabled = locked || !active.noteReady;
             button.setAttribute("aria-pressed", String(Number(button.dataset.status) === active.selectedStatus));
@@ -168,9 +169,31 @@
             link.textContent = "+";
             cell.replaceChildren(link);
         }
-        cell.closest("tr").querySelectorAll(".pivot-table-entry-cell")
-            .forEach(dayCell => paintPrediction(dayCell, predictionDate));
+        paintRowPrediction(cell.closest("tr"), predictionDate);
         if (notify) notifyRow(cell, stats);
+    }
+
+    function paintRowPrediction(row, predictionDate) {
+        row.querySelectorAll(".pivot-table-entry-cell").forEach(cell => paintPrediction(cell, predictionDate));
+    }
+
+    function paintEdited(opened, entry, result) {
+        let cell = opened.cell;
+        if (opened.marker && entry) {
+            const statuses = container.dataset.trackerStatuses;
+            if (statuses && !statuses.split(",").includes(String(entry.status))) {
+                entry = null;
+            } else if (!cell) {
+                cell = [...opened.row.querySelectorAll(".pivot-table-entry-cell:not([data-entry-id])")]
+                    .find(dayCell => dayCell.dataset.dateLocal === opened.localDate);
+            }
+        }
+        if (cell) {
+            paintCell(cell, entry, result.predictionDate, result.stats);
+        } else {
+            paintRowPrediction(opened.row, result.predictionDate);
+            notifyRow(opened.row, result.stats);
+        }
     }
 
     function notifyRow(cell, stats) {
@@ -183,8 +206,8 @@
     }
 
     function cellData() {
-        const { topicId, dateLocal } = active.cell.dataset;
-        return { entryId: active.entryId, topicId, localDate: dateLocal };
+        const { entryId, topicId, localDate } = active;
+        return { entryId, topicId, localDate };
     }
 
     function closeDialog() {
@@ -211,29 +234,42 @@
     }
 
     container.addEventListener("click", async event => {
-        const cell = event.target.closest(".pivot-table-entry-cell, .day-tracker-topic");
-        if (!cell || active || moving) return;
+        const trigger = event.target.closest(".pivot-table-entry-cell, .day-tracker-topic, [data-tracker-marker-date]");
+        if (!trigger || active || moving) return;
 
-        const entryId = cell.dataset.entryId ?? null;
-        const status = entryId ? Number(cell.dataset.oldStatus ?? 0) : null;
-        const opened = { cell, entryId, noteReady: !entryId, originalNote: "",
+        const row = trigger.closest("tr");
+        const marker = trigger.dataset.trackerMarkerDate;
+        const { entryId = null, oldStatus, topicId = row?.dataset.trackerTopicId,
+            categoryId = row?.dataset.trackerCategoryId, dateLocal = marker } = trigger.dataset;
+        const status = entryId ? Number(oldStatus ?? 0) : null;
+        const opened = { trigger, row, marker, cell: marker ? null : trigger, entryId, topicId,
+            categoryId, localDate: dateLocal, noteReady: !entryId && !marker, originalNote: "",
             originalStatus: status, selectedStatus: status, pending: false, shown: false, closing: false, focusAtEnd: false };
         active = opened;
-        title.textContent = cell.querySelector("[data-topic-name]")?.textContent
-            || cell.closest("tr")?.dataset.trackerTopic || "Entry";
+        title.textContent = trigger.querySelector("[data-topic-name]")?.textContent || row?.dataset.trackerTopic || "Entry";
         title.title = title.textContent;
+        markerDate.hidden = !marker;
+        markerDate.textContent = marker ?? "";
+        markerDate.dateTime = marker ?? "";
         dialog.querySelectorAll("[data-day-link]").forEach(link => {
-            link.href = cell.dataset[link.dataset.dayLink];
+            link.href = trigger.dataset[link.dataset.dayLink];
         });
         fillEditor("");
-        showMessage(entryId ? "Loading note…" : "");
+        showMessage(opened.noteReady ? "" : "Loading note…");
         syncControls();
         modal.show();
 
-        if (!entryId) return;
+        if (opened.noteReady) return;
         try {
-            const entry = await request(dialog.dataset.cellUrl + "/" + entryId);
+            const url = marker ? entryUrl(dialog.dataset.cellUrl + "/marker",
+                { topicId, localDate: marker, metric: trigger.dataset.trackerMetric }) : dialog.dataset.cellUrl + "/" + entryId;
+            const entry = await request(url);
             if (active !== opened || opened.closing) return;
+            if (marker) {
+                opened.entryId = entry.id;
+                opened.cell = [...row.querySelectorAll(".pivot-table-entry-cell[data-entry-id]")]
+                    .find(cell => cell.dataset.entryId === String(entry.id));
+            }
             opened.noteReady = true;
             opened.originalStatus = opened.selectedStatus = entry.status ?? 0;
             fillEditor(entry.content);
@@ -242,7 +278,8 @@
             showMessage("");
         } catch {
             if (active !== opened || opened.closing) return;
-            showMessage("Could not load the note. Reopen the cell to try again.", true);
+            showMessage(marker ? "Could not load this entry. Refresh the tracker and try again."
+                : "Could not load the note. Reopen the cell to try again.", true);
         }
         syncControls();
     });
@@ -259,9 +296,10 @@
         }
     });
     dialog.addEventListener("hidden.bs.modal", () => {
-        const cell = active?.cell;
+        const opened = active;
         active = null;
-        if (cell?.classList.contains("day-tracker-topic")) cell.focus({ preventScroll: true });
+        if (opened?.trigger.classList.contains("day-tracker-topic")) opened.trigger.focus({ preventScroll: true });
+        if (opened?.marker) opened.trigger.querySelector(".tracker-day-entry")?.focus({ preventScroll: true });
     });
 
     editor.addEventListener("focus", () => {
@@ -289,26 +327,26 @@
     form.addEventListener("submit", event => {
         event.preventDefault();
         if (!active || save.disabled) return;
-        const { cell } = active;
+        const opened = active;
         const payload = { ...cellData(), ...rangeData() };
         if (editor.value !== active.originalNote) payload.content = editor.value;
         if (active.selectedStatus !== active.originalStatus) payload.status = active.selectedStatus;
         mutate(async () => {
             const entry = await request(dialog.dataset.cellUrl, "POST", payload);
-            paintCell(cell, entry, entry.predictionDate, entry.stats);
+            paintEdited(opened, entry, entry);
         }, "Could not save the entry. Your changes are still here.");
     });
 
     remove.addEventListener("click", () => {
         if (!active?.entryId || !window.confirm("Delete this entry and its note?")) return;
-        const { cell } = active;
+        const opened = active;
         const { entryId, topicId, localDate } = cellData();
         const params = new URLSearchParams({ topicId, localDate, ...rangeData() });
         if (container.dataset.trackerUpcomingFrom) params.set("upcomingFrom", container.dataset.trackerUpcomingFrom);
         mutate(async () => {
             const result = await request(dialog.dataset.cellUrl + "/" + entryId + "?" + params, "DELETE");
-            paintCell(cell, null, result.predictionDate, result.stats);
-            cell.dispatchEvent(new CustomEvent("tracker-scope-changed", { bubbles: true, detail: result }));
+            paintEdited(opened, null, result);
+            opened.trigger.dispatchEvent(new CustomEvent("tracker-scope-changed", { bubbles: true, detail: result }));
         }, "Could not delete the entry.");
     });
 
@@ -337,7 +375,7 @@
             source.dispatchEvent(new CustomEvent("tracker-scope-changed", { bubbles: true, detail: result.source }));
         } catch (error) {
             announce(error.status === 409 ? "The target is occupied or the source changed. Refresh the tracker and try again."
-                : "Could not confirm the move. Refresh the tracker before retrying.");
+                : "Could not confirm the move. Refresh the tracker before retrying.", true);
         } finally {
             moving = false;
         }
@@ -349,9 +387,13 @@
     }));
 
     edit.addEventListener("click", () => {
-        const cell = active?.cell;
-        if (!cell) return;
-
+        if (!active) return;
+        if (active.marker && active.entryId) {
+            window.location.href = entryUrl(dialog.dataset.entryEditUrl + "/" + active.entryId,
+                { categoryId: active.categoryId, ...pivotReturnParams() });
+            return;
+        }
+        const cell = active.cell;
         const link = cell.querySelector("[data-href]");
         if (link) {
             window.location.href = link.dataset.href;

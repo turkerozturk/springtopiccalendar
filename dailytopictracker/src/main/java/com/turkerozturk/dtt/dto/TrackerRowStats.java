@@ -27,10 +27,10 @@ public record TrackerRowStats(Prediction prediction, Day lastDone, Day firstWarn
     }
 
     private static Day day(LocalDate date, LocalDate today, String label, String emptyTitle) {
-        if (date == null) return new Day(null, emptyTitle);
-        return new Day(ChronoUnit.DAYS.between(today, date), label + ": " + date);
+        if (date == null) return new Day(null, null, emptyTitle);
+        return new Day(ChronoUnit.DAYS.between(today, date), date, label + ": " + date);
     }
 
     public record Prediction(Integer code, String label, String style, String title) {}
-    public record Day(Long offset, String title) {}
+    public record Day(Long offset, LocalDate date, String title) {}
 }

@@ -10,6 +10,8 @@ import com.turkerozturk.dtt.service.EntryService;
 import com.turkerozturk.dtt.service.TopicService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.transaction.annotation.Transactional;
@@ -40,6 +42,30 @@ public class TrackerEntryController {
     @Transactional(readOnly = true)
     public CellEntry read(@PathVariable Long id) {
         return CellEntry.from(findEntry(id), null);
+    }
+
+    @GetMapping("/marker")
+    @Transactional(readOnly = true)
+    public CellEntry marker(@RequestParam Long topicId,
+                            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate localDate,
+                            @RequestParam String metric) {
+        int status = switch (metric) {
+            case "lastDone" -> 1;
+            case "firstWarn" -> 2;
+            case "neutral" -> 0;
+            default -> throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unknown tracker marker");
+        };
+        if (localDate.getYear() < 1 || localDate.getYear() > 9999) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid tracker date");
+        }
+        var zone = timeZoneProvider.getZoneId();
+        long start = localDate.atStartOfDay(zone).toInstant().toEpochMilli();
+        long end = localDate.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli();
+        var order = status == 1 ? Sort.Direction.DESC : Sort.Direction.ASC;
+        var page = PageRequest.of(0, 1, Sort.by(order, "dateMillisYmd", "id"));
+        return entryRepository.findByTopicIdAndStatusAndDateMillisYmdBetween(topicId, status, start, end - 1, page)
+                .stream().findFirst().map(entry -> CellEntry.from(entry, null))
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "This tracker entry has changed"));
     }
 
     @PostMapping

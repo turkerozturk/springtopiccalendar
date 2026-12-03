@@ -3,13 +3,21 @@
     const mode = document.getElementById("tracker-move-mode");
     const status = document.getElementById("tracker-move-status");
     if (!table || !mode) return;
+    const alert = document.getElementById("tracker-move-alert");
+    const alertMessage = document.getElementById("tracker-move-alert-message");
 
     let drag;
     let ignoreClick = false;
     let noticeTimer;
 
-    function announce(text) {
+    function announce(text, blocking = false) {
         clearTimeout(noticeTimer);
+        if (blocking) {
+            status.hidden = true;
+            alertMessage.textContent = text;
+            if (!alert.open) alert.showModal();
+            return;
+        }
         status.textContent = text;
         status.hidden = false;
         noticeTimer = setTimeout(() => { status.hidden = true; }, 5500);
@@ -67,7 +75,7 @@
         drag = null;
         if (!target || target === source) return;
         if (target.hasAttribute("data-entry-id")) {
-            announce("This cell already contains an entry.");
+            announce("This cell already contains an entry.", true);
             return;
         }
         table.dispatchEvent(new CustomEvent("tracker-move-request", { detail: { source, target, announce } }));

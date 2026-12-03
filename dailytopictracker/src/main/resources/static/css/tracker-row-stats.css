@@ -31,3 +31,21 @@
     font-size: .82rem;
     letter-spacing: -.03em;
 }
+
+.tracker-day-entry {
+    display: inline-block;
+    color: inherit;
+    font: inherit;
+    padding: 0;
+    border: 0;
+    background: transparent;
+}
+
+.tracker-day-metric[data-tracker-marker-date] {
+    cursor: pointer;
+}
+
+.tracker-day-metric[data-tracker-marker-date]:hover .tracker-day-entry,
+.tracker-day-entry:focus-visible {
+    text-decoration: underline;
+}
