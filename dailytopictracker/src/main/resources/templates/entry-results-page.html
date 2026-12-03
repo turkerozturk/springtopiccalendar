@@ -11,6 +11,7 @@
     <link rel="stylesheet" th:href="@{/webjars/bootstrap/css/bootstrap.min.css}">
     <link rel="stylesheet" th:href="@{/webjars/font-awesome/css/all.min.css}">
     <link rel="stylesheet" th:href="@{/css/result-pages.css}">
+    <th:block th:replace="~{fragments/entry-colors :: entryColors}"></th:block>
     <style th:inline="css">body { background-color: /*[[${htmlBackgroundColor}]]*/ #f4f5f7; }</style>
 </head>
 <body>

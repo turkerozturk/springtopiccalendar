@@ -4,7 +4,7 @@
     height: 14px;
     place-items: center;
     font-size: 14px;
-    color: var(--bs-body-color);
+    color: var(--tracker-note-ink, var(--bs-body-color));
     line-height: 1;
     overflow: hidden;
     vertical-align: middle;
@@ -15,7 +15,7 @@
 }
 
 .tracker-note-symbol > .fa-readme {
-    color: blue;
+    color: var(--tracker-note-ink, blue);
 }
 
 .tracker-note-symbol .dtt-material-icon::before {
@@ -36,6 +36,24 @@
 #statusModal .status-btn {
     width: 50px;
     height: 50px;
+    color: var(--tracker-status-button-ink);
+    background-color: var(--tracker-status-button-color);
+}
+#statusModal .status-btn[data-status="0"] {
+    --tracker-status-button-color: var(--dtt-neutral);
+    --tracker-status-button-ink: var(--dtt-neutral-ink, #000);
+}
+#statusModal .status-btn[data-status="1"] {
+    --tracker-status-button-color: var(--dtt-done, var(--bs-success));
+    --tracker-status-button-ink: var(--dtt-done-ink, #fff);
+}
+#statusModal .status-btn[data-status="2"] {
+    --tracker-status-button-color: var(--dtt-warning, var(--bs-danger));
+    --tracker-status-button-ink: var(--dtt-warning-ink, #fff);
+}
+#statusModal .status-btn:focus-visible {
+    outline: 2px solid var(--bs-emphasis-color);
+    outline-offset: 2px;
 }
 
 #statusModal .status-btn:not([aria-pressed="true"]) i {
@@ -46,17 +64,27 @@
     box-shadow: inset 0 0 0 2px white, 0 0 0 2px var(--bs-emphasis-color);
 }
 
-.pivot-table-entry-cell.status-2 { --tracker-flash: lightsalmon; }
-.day-tracker-topic[data-old-status="2"] { --tracker-flash: #fff1f2; }
+.pivot-table-entry-cell.status-2 { --tracker-flash: var(--dtt-warning, lightsalmon); }
+.day-tracker-topic[data-old-status="2"] { --tracker-flash: var(--dtt-warning, #fff1f2); }
 
-[data-tracker-entry-container] [data-entry-id][data-tracker-predicted="true"] {
-    --tracker-flash: lightblue;
-    background-image: linear-gradient(135deg, transparent 50%, lightblue 50%);
+.pivot-table-entry-cell.status-0 { --tracker-note-ink: var(--dtt-neutral-ink); }
+.pivot-table-entry-cell.status-1 { --tracker-note-ink: var(--dtt-done-ink); }
+.pivot-table-entry-cell.status-2,
+.day-tracker-topic[data-old-status="2"] { --tracker-flash-ink: var(--dtt-warning-ink); }
+.pivot-table-entry-cell.status-2 { --tracker-note-ink: var(--dtt-warning-ink); }
+
+[data-tracker-entry-container] .pivot-table-entry-cell[data-entry-id][data-tracker-predicted="true"] {
+    --tracker-flash-ink: var(--dtt-prediction-ink);
+    --tracker-flash: var(--dtt-prediction, lightblue);
+    background-image: linear-gradient(135deg, transparent 50%, var(--tracker-flash) 50%);
 }
 
 @keyframes tracker-flash {
     0%, 100% { background-image: none; }
-    50% { background-image: linear-gradient(var(--tracker-flash), var(--tracker-flash)); }
+    50% {
+        background-image: linear-gradient(var(--tracker-flash), var(--tracker-flash));
+        color: var(--tracker-flash-ink, inherit);
+    }
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -79,8 +107,17 @@
     cursor: grab;
 }
 
-#pivot-table .tracker-past-day {
-    --tracker-cell-shade: rgb(0 0 0 / var(--tracker-past-shade));
+#pivot-table .tracker-past-day:not([data-entry-id]) {
+    --tracker-cell-shade: color-mix(in srgb, var(--tracker-past-color) var(--tracker-past-shade), transparent);
+}
+
+#pivot-table .tracker-past-day[data-tracker-predicted="true"]:not([data-entry-id]) {
+    --tracker-key-top: inset 0 3px var(--dtt-prediction, lightblue);
+}
+
+#pivot-table .pivot-table-entry-cell[data-entry-id] {
+    --tracker-key-top: inset 0 2px rgb(255 255 255 / 40%);
+    --tracker-key-bottom: inset -1px -3px rgb(0 0 0 / 24%);
 }
 
 #pivot-table .tracker-move-source {
@@ -96,8 +133,10 @@
     --tracker-move-ring: #960f29;
 }
 
-#pivot-table :is(.tracker-past-day, .tracker-move-source, .tracker-move-target, .tracker-move-blocked) {
+#pivot-table :is(.tracker-past-day, .tracker-move-source, .tracker-move-target, .tracker-move-blocked, .pivot-table-entry-cell[data-entry-id]) {
     box-shadow: inset 0 0 0 2px var(--tracker-move-ring, transparent),
+                var(--tracker-key-top, inset 0 0 transparent),
+                var(--tracker-key-bottom, inset 0 0 transparent),
                 inset 0 0 0 100vmax var(--tracker-cell-shade, transparent);
 }
 

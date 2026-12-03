@@ -1,0 +1,22 @@
+:root { --dtt-neutral: #ffe674; }
+
+.entry-status-fill[data-entry-status="0"] {
+    --entry-status-color: var(--dtt-neutral);
+    --entry-status-ink: var(--dtt-neutral-ink, #000);
+}
+.entry-status-fill[data-entry-status="1"] {
+    --entry-status-color: var(--dtt-done, #198754);
+    --entry-status-ink: var(--dtt-done-ink, #fff);
+}
+.entry-status-fill[data-entry-status="2"] {
+    --entry-status-color: var(--dtt-warning, #ffc107);
+    --entry-status-ink: var(--dtt-warning-ink, #000);
+}
+.entry-status-fill[data-entry-status="3"] {
+    --entry-status-color: var(--dtt-prediction, lightblue);
+    --entry-status-ink: var(--dtt-prediction-ink, #000);
+}
+.entry-status-fill {
+    color: var(--entry-status-ink);
+    background-color: var(--entry-status-color);
+}

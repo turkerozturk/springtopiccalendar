@@ -6,6 +6,7 @@
     <title th:text="${topic.name} + ' | Daily Topic Tracker'">Topic | Daily Topic Tracker</title>
     <link rel="stylesheet" th:href="@{/webjars/bootstrap/css/bootstrap.min.css}">
     <link rel="stylesheet" th:href="@{/webjars/font-awesome/css/all.min.css}">
+    <th:block th:replace="~{fragments/entry-colors :: entryColors}"></th:block>
     <style>
         .topic-detail { max-width: 56rem; overflow-wrap: anywhere; }
         .topic-detail img { max-width: 100%; height: auto; }
@@ -78,13 +79,13 @@
                 <details th:if="${entry.note != null and !entry.note.isBlank()}">
                     <summary class="entry-summary">
                         <time th:attr="datetime=${entry.date}" th:text="${entry.date}"></time>
-                        <span class="ms-2 text-body-secondary" th:text="${status}"></span>
+                        <span class="ms-2 badge entry-status-fill" th:data-entry-status="${entry.status == 1 or entry.status == 2 ? entry.status : 0}" th:text="${status}"></span>
                     </summary>
                     <div class="entry-note mt-2" th:text="${entry.note}"></div>
                 </details>
                 <div th:unless="${entry.note != null and !entry.note.isBlank()}">
                     <time th:attr="datetime=${entry.date}" th:text="${entry.date}"></time>
-                    <span class="ms-2 text-body-secondary" th:text="${status}"></span>
+                    <span class="ms-2 badge entry-status-fill" th:data-entry-status="${entry.status == 1 or entry.status == 2 ? entry.status : 0}" th:text="${status}"></span>
                 </div>
             </li>
         </ul>

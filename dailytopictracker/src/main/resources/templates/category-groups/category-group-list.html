@@ -28,6 +28,7 @@
 
     <link rel="stylesheet" type="text/css" th:href="@{/webjars/jquery-ui/1.14.1/jquery-ui.min.css}">
 
+    <th:block th:replace="~{fragments/entry-colors :: entryColors}"></th:block>
     <style>
 
         body {
@@ -324,13 +325,13 @@ background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/s
 
                                             <td>
                                                   <span
-                                                          style="color:red; font-weight:normal; cursor:pointer;"
+                                                          style="color:var(--dtt-warning, red); font-weight:normal; cursor:pointer;"
                                                           th:attr="hx-get=@{/entries/warnings/category-group/{id}(id=${grp.id})}"
                                                           hx-target="#warningModal .modal-body"
                                                           hx-trigger="click"
                                                           data-bs-toggle="modal"
                                                           data-bs-target="#warningModal">
-                                        <span th:classappend="${grp.totalWarningCount > 0} ? ' blink_me' : ''">⚠</span>
+                                        <span th:classappend="${grp.totalWarningCount > 0} ? ' blink_me' : ''">⚠&#xfe0e;</span>
                                     </span>
 
                                             </td>
@@ -350,7 +351,7 @@ background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/s
 
                                                 <!--/* https://stackoverflow.com/questions/42598497/how-to-change-the-color-of-a-unicode-character ONEMLI BILGI*/-->
                                                 <!--/* mesela 🔜 mor renkli. Ama renksiz veya farkli renkte kullanmak icin &#128284; olarak yazdiktan sonra(mor), sagina &#xfe0e; yazarsan renksiz olur ve stil color ile renklendirilebilir. Asagida kullandim.  */-->
-                                                <span style="color:darkgray; cursor:pointer;"
+                                                <span style="color:var(--dtt-neutral); cursor:pointer;"
                                                       th:attr="hx-get=@{/entries/neutrals/category-group/{id}(id=${grp.id})}"
                                                       hx-target="#neutralModal .modal-body"
                                                       hx-trigger="click"
@@ -372,13 +373,13 @@ background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/s
                                         <tr>
 
                                             <td>
-                                            <span style="color:darkgreen; cursor:pointer;"
+                                            <span style="color:var(--dtt-done, darkgreen); cursor:pointer;"
                                                   th:attr="hx-get=@{/entries/dones/category-group/{id}(id=${grp.id})}"
                                                   hx-target="#doneModal .modal-body"
                                                   hx-trigger="click"
                                                   data-bs-toggle="modal"
                                                   data-bs-target="#doneModal"
-                                            >✅</span>
+                                            >✔&#xfe0e;</span>
 
                                             </td>
                                             <td>
@@ -394,7 +395,7 @@ background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/s
                                             <td>
                                                 <!--/* https://stackoverflow.com/questions/42598497/how-to-change-the-color-of-a-unicode-character ONEMLI BILGI*/-->
                                                 <!--/* https://www.unicodepedia.com/unicode/geometric-shapes/25a0/black-square/ ■ */-->
-                                                <span style="color:lightskyblue; cursor:pointer;"
+                                                <span style="color:var(--dtt-prediction, lightskyblue); cursor:pointer;"
                                                       th:attr="hx-get=@{/entries/predictions/category-group/{id}(id=${grp.id})}"
                                                       hx-target="#predictionModal .modal-body"
                                                       hx-trigger="click"
@@ -488,13 +489,13 @@ background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/s
 
 
                                             <span
-                                                  th:if="${cat.warningCount > 0}" style="color:red; font-weight:normal; cursor:pointer;"
+                                                  th:if="${cat.warningCount > 0}" style="color:var(--dtt-warning, red); font-weight:normal; cursor:pointer;"
                                                   th:attr="hx-get=@{/entries/warnings/category/{id}(id=${cat.id})}"
                                                   hx-target="#warningModal .modal-body"
                                                   hx-trigger="click"
                                                   data-bs-toggle="modal"
                                                   data-bs-target="#warningModal">
-                                                <span th:classappend="${cat.warningCount > 0} ? ' blink_me' : ''">⚠</span>
+                                                <span th:classappend="${cat.warningCount > 0} ? ' blink_me' : ''">⚠&#xfe0e;</span>
                                                 <span th:text="${cat.warningCount}" style="color:black;" ></span>
                                                   <span th:if="${cat.futureNotMarked > 0 or cat.todayDone > 0 or cat.predictionCount > 0}"
                                                         style="color:black;">&nbsp;</span>
@@ -503,7 +504,7 @@ background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/s
 
                                             <!--/* https://stackoverflow.com/questions/42598497/how-to-change-the-color-of-a-unicode-character ONEMLI BILGI*/-->
                                             <!--/* mesela 🔜 mor renkli. Ama renksiz veya farkli renkte kullanmak icin &#128284; olarak yazdiktan sonra(mor), sagina &#xfe0e; yazarsan renksiz olur ve stil color ile renklendirilebilir. Asagida kullandim.  */-->
-                                            <span th:if="${cat.futureNotMarked > 0}" style="color:darkgray; cursor:pointer;"
+                                            <span th:if="${cat.futureNotMarked > 0}" style="color:var(--dtt-neutral); cursor:pointer;"
                                                   th:attr="hx-get=@{/entries/neutrals/category/{id}(id=${cat.id})}"
                                                   hx-target="#neutralModal .modal-body"
                                                   hx-trigger="click"
@@ -515,20 +516,20 @@ background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/s
                                             </span>
 
 
-                                            <span th:if="${cat.todayDone > 0}" style="color:darkgreen; cursor:pointer;"
+                                            <span th:if="${cat.todayDone > 0}" style="color:var(--dtt-done, darkgreen); cursor:pointer;"
                                                   th:attr="hx-get=@{/entries/dones/category/{id}(id=${cat.id})}"
                                                   hx-target="#doneModal .modal-body"
                                                   hx-trigger="click"
                                                   data-bs-toggle="modal"
                                                   data-bs-target="#doneModal"
-                                            >✅ <span th:text="${cat.todayDone}" style="color:black;"></span>
+                                            >✔&#xfe0e; <span th:text="${cat.todayDone}" style="color:black;"></span>
                                                  <span th:if="${cat.predictionCount > 0}" style="color:black;"></span>
                                             </span>
 
 
                                             <!--/* https://stackoverflow.com/questions/42598497/how-to-change-the-color-of-a-unicode-character ONEMLI BILGI*/-->
                                             <!--/* https://www.unicodepedia.com/unicode/geometric-shapes/25a0/black-square/ ■ */-->
-                                            <span th:if="${cat.predictionCount > 0}" style="color:lightskyblue; cursor:pointer;"
+                                            <span th:if="${cat.predictionCount > 0}" style="color:var(--dtt-prediction, lightskyblue); cursor:pointer;"
                                                   th:attr="hx-get=@{/entries/predictions/category/{id}(id=${cat.id})}"
                                                   hx-target="#predictionModal .modal-body"
                                                   hx-trigger="click"

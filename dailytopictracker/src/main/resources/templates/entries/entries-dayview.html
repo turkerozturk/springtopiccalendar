@@ -31,6 +31,7 @@
 
   <link rel="stylesheet" type="text/css" th:href="@{/webjars/datatables/2.3.0/css/dataTables.jqueryui.min.css}">
 
+    <th:block th:replace="~{fragments/entry-colors :: entryColors}"></th:block>
   <style>
 
     a.category-name:hover {
@@ -85,23 +86,23 @@
     }
 
   .status-0 {
-    background-color: gainsboro !important;
+    background-color: var(--dtt-neutral) !important;
   }
   .status-1 {
-    background-color: palegreen !important;
+    background-color: var(--dtt-done, palegreen) !important;
   }
   .status-2 {
-    background-color: tomato !important;
+    background-color: var(--dtt-warning, tomato) !important;
   }
 
   .status-fg-0 {
-    color: gainsboro !important;
+    color: var(--dtt-neutral) !important;
   }
   .status-fg-1 {
-    color: palegreen !important;
+    color: var(--dtt-done, palegreen) !important;
   }
   .status-fg-2 {
-    color: tomato !important;
+    color: var(--dtt-warning, tomato) !important;
   }
   </style>
 

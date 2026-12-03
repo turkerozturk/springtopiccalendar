@@ -12,8 +12,7 @@
                                th:text="${r.topicName}"></a>
                             <span th:unless="${r.topicId != null}">Entry</span>
                         </h3>
-                        <span class="badge rounded-pill"
-                              th:classappend="${r.status == 1 ? 'text-bg-success' : (r.status == 2 ? 'text-bg-warning' : 'text-bg-secondary')}"
+                        <span class="badge rounded-pill entry-status-fill" th:data-entry-status="${r.status == 1 or r.status == 2 ? r.status : 0}"
                               th:text="${r.status == 1 ? 'Done' : (r.status == 2 ? 'Warning' : 'Not marked')}"></span>
                     </div>
                     <div class="small text-body-secondary mt-1 d-flex flex-wrap gap-2">

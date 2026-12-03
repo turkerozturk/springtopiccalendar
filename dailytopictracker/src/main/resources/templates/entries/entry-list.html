@@ -10,6 +10,7 @@
     <link rel="manifest" th:href="@{/manifest.json}">
     <link rel="stylesheet" th:href="@{/webjars/bootstrap/css/bootstrap.min.css}">
     <link rel="stylesheet" th:href="@{/webjars/font-awesome/css/all.min.css}">
+    <th:block th:replace="~{fragments/entry-colors :: entryColors}"></th:block>
     <style th:inline="css">
         body { background-color: /*[[${htmlBackgroundColor}]]*/ #f4f5f7; }
         .entries-page { max-width: 64rem; overflow-wrap: anywhere; }
@@ -87,8 +88,7 @@
                     <div class="d-flex flex-wrap align-items-baseline gap-2">
                         <a class="fw-semibold"
                            th:href="@{/topics/{id}(id=${entry.topic.id})}" th:text="${entry.topic.name}">Topic</a>
-                        <span class="badge rounded-pill"
-                              th:classappend="${entry.status == 1 ? 'text-bg-success' : (entry.status == 2 ? 'text-bg-warning' : 'text-bg-secondary')}"
+                        <span class="badge rounded-pill entry-status-fill" th:data-entry-status="${entry.status == 1 or entry.status == 2 ? entry.status : 0}"
                               th:text="${entry.status == 1 ? 'Done' : (entry.status == 2 ? 'Warning' : 'Not marked')}"></span>
                     </div>
                     <div class="small text-body-secondary">

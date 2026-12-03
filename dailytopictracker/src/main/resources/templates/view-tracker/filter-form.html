@@ -29,6 +29,7 @@
     <link rel="stylesheet" type="text/css" th:href="@{/webjars/bootstrap-datepicker/dist/css/bootstrap-datepicker.css}">
 
 
+    <th:block th:replace="~{fragments/entry-colors :: entryColors}"></th:block>
     <style>
 
         body {
@@ -112,19 +113,19 @@ background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/s
 
 
 #header-next-prediction {
-background: linear-gradient(180deg, LightBlue 0%, rgba(255, 255, 255, 1) 20%);
+background: linear-gradient(180deg, var(--dtt-prediction-tint, var(--dtt-prediction, lightblue)) 0%, rgba(255, 255, 255, 1) 20%);
 }
 
 #header-last-done {
-background: linear-gradient(180deg, palegreen 0%, rgba(255, 255, 255, 1) 20%);
+background: linear-gradient(180deg, var(--dtt-done-tint, var(--dtt-done, palegreen)) 0%, rgba(255, 255, 255, 1) 20%);
 }
 
 #header-first-warn {
-background: linear-gradient(180deg, Tomato 0%, rgba(255, 255, 255, 1) 20%);
+background: linear-gradient(180deg, var(--dtt-warning-tint, var(--dtt-warning, tomato)) 0%, rgba(255, 255, 255, 1) 20%);
 }
 
 #header-upcoming-note {
-background: linear-gradient(180deg, gainsboro 0%, rgba(255, 255, 255, 1) 20%);
+background: linear-gradient(180deg, var(--dtt-neutral-tint, var(--dtt-neutral)) 0%, rgba(255, 255, 255, 1) 20%);
 }
 
 
@@ -132,16 +133,15 @@ background: linear-gradient(180deg, gainsboro 0%, rgba(255, 255, 255, 1) 20%);
 
 
 .last-done {
-background: radial-gradient(circle, palegreen 30%, rgba(255, 255, 255, 1) 100%);
+background: radial-gradient(circle, var(--dtt-done-tint, var(--dtt-done, palegreen)) 30%, rgba(255, 255, 255, 1) 100%);
 }
 
 .first-warn {
-background: radial-gradient(circle, Tomato 30%, rgba(255, 255, 255, 1) 100%);
+background: radial-gradient(circle, var(--dtt-warning-tint, var(--dtt-warning, tomato)) 30%, rgba(255, 255, 255, 1) 100%);
 }
 
 .upcoming-note {
-background: #CDD3CE;
-background: radial-gradient(circle, gainsboro 30%, rgba(255, 255, 255, 1) 100%);
+background: radial-gradient(circle, var(--dtt-neutral-tint, var(--dtt-neutral)) 30%, rgba(255, 255, 255, 1) 100%);
 }
 
 
@@ -296,22 +296,23 @@ background: radial-gradient(circle, gainsboro 30%, rgba(255, 255, 255, 1) 100%);
                }
 
                .status-0 {
-                   background-color: gainsboro !important;
+                   background-color: var(--dtt-neutral) !important;
                }
                .status-1 {
-                   background-color: palegreen !important;
+                   background-color: var(--dtt-done, palegreen) !important;
                }
                .status-2 {
-                   background-color: tomato !important;
+                   background-color: var(--dtt-warning, tomato) !important;
                }
                .status-3 {
-                   background-color: LightBlue !important;
+                   background-color: var(--dtt-prediction, lightblue) !important;
                }
                .status-4 {
                    background-color: WhiteSmoke !important;
                }
                .status-5 {
-                   background-color: LightSteelBlue !important;
+                   background-color: var(--dtt-prediction, lightsteelblue) !important;
+                   color: var(--dtt-prediction-ink, black);
                }
 
                /* gelecekte yeni status değerleri eklemek kolaylaşır */
@@ -998,7 +999,7 @@ background: radial-gradient(circle, gainsboro 30%, rgba(255, 255, 255, 1) 100%);
         <div class="table-wrapper">
 
     <table id="pivot-table" data-tracker-entry-container class="table-bordered table-sm caption-top"
-           th:style="|--tracker-past-shade: ${@trackerAppearance.pastShade()}%|"
+           th:style="|--tracker-past-shade: ${@trackerAppearance.pastShade()}%; --tracker-past-color: ${@trackerAppearance.pastColor()}|"
            th:data-tracker-statuses="${filterDto.statuses == null ? '' : #strings.listJoin(filterDto.statuses, ',')}"
            th:data-tracker-return="${trackerReturn}"
            th:data-tracker-upcoming-from="${trackerUpcomingFrom}"
@@ -1197,7 +1198,7 @@ background: radial-gradient(circle, gainsboro 30%, rgba(255, 255, 255, 1) 100%);
 
             <th class="right-frozen-last-done text-center status-1" style="vertical-align: middle;"
                 id="header-last-done"
-                title="Last Past Done Entry Date: Shows the day count and the date(hover mouse) of the 'done(green colored)' entry closest to the current day in the past.">
+                title="Last Past Done Entry Date: Shows the day count and the date(hover mouse) of the Done entry closest to the current day in the past.">
                 <button type="button" class="tracker-sort-button" data-tracker-sort="last-done" data-compact-label="D"
                         aria-label="Sort by Last Done Day" title="Sort by Last Done Day">
                     <span class="tracker-heading">Last<br>Done<br>(day)</span>

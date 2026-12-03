@@ -54,6 +54,8 @@ public class SettingController {
         model.addAttribute("settings", settingService.findAll());
         model.addAttribute("trackerPastShade", trackerAppearance.pastShade());
         model.addAttribute("trackerMaxShade", TrackerAppearance.MAX_SHADE);
+        model.addAttribute("trackerPastColor", trackerAppearance.pastColor());
+        model.addAttribute("entryStatusColors", trackerAppearance.statusColors());
         model.addAttribute("rawCommandsTopic", settingHelper.get(CommandCaptureService.ARCHIVE_SETTING,
                 CommandCaptureService.DEFAULT_ARCHIVE));
         model.addAttribute("showTreeDate", settingHelper.getBoolean(TopicTreeController.SHOW_DATE, true));
@@ -81,8 +83,16 @@ public class SettingController {
     }
 
     @PostMapping("/tracker-shading")
-    public String setTrackerShading(@RequestParam int percent) {
-        trackerAppearance.savePastShade(percent);
+    public String setTrackerShading(@RequestParam int percent, @RequestParam(defaultValue = "#000000") String color) {
+        trackerAppearance.savePastShade(percent, color);
+        return "redirect:/settings";
+    }
+
+    @PostMapping("/entry-colors")
+    public String setEntryColors(@RequestParam String neutral, @RequestParam String done,
+                                 @RequestParam String warning, @RequestParam String prediction,
+                                 @RequestParam(defaultValue = "false") boolean defaults) {
+        trackerAppearance.saveStatusColors(neutral, done, warning, prediction, defaults);
         return "redirect:/settings";
     }
 

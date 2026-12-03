@@ -58,7 +58,28 @@
                 <input class="form-control form-control-sm" id="tracker-past-shade" name="percent" type="number"
                        min="0" th:max="${trackerMaxShade}" th:value="${trackerPastShade}" required>
             </div>
+            <div>
+                <label class="form-label mb-1" for="tracker-past-color">Shading color</label>
+                <input class="form-control form-control-sm form-control-color" id="tracker-past-color"
+                       name="color" type="color" th:value="${trackerPastColor}" required>
+            </div>
             <button type="submit" class="btn btn-sm btn-outline-primary">Save</button>
+            <p class="small text-body-secondary w-100 mb-0">Applies to empty past cells. Set to 0% to turn shading off.</p>
+        </form>
+
+        <form class="my-3" th:action="@{/settings/entry-colors}" method="post">
+            <fieldset>
+                <legend class="fs-6 fw-semibold">Entry status colors</legend>
+                <div class="d-flex flex-wrap align-items-end gap-2">
+                    <div th:each="entryColor : ${entryStatusColors}">
+                        <label class="form-label mb-1" th:for="|entry-color-${entryColor.id}|" th:text="${entryColor.label}"></label>
+                        <input class="form-control form-control-sm form-control-color" type="color" required
+                               th:id="|entry-color-${entryColor.id}|" th:name="${entryColor.id}" th:value="${entryColor.value}">
+                    </div>
+                    <button type="submit" class="btn btn-sm btn-outline-primary">Save</button>
+                    <button type="submit" class="btn btn-sm btn-outline-secondary" name="defaults" value="true">Restore defaults</button>
+                </div>
+            </fieldset>
         </form>
 
         <form class="d-flex flex-wrap align-items-end gap-2 my-3" th:action="@{/settings/raw-commands-topic}" method="post">

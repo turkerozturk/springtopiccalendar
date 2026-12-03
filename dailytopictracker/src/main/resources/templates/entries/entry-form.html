@@ -27,6 +27,7 @@
 
 
     <script defer th:src="@{/js/entry-link-picker.js}"></script>
+    <th:block th:replace="~{fragments/entry-colors :: entryColors}"></th:block>
     <style>
         form {
             background-color: WhiteSmoke;
@@ -166,20 +167,20 @@
 
                 <label>
                     <input type="radio" th:field="*{status}" value="2" th:attr="tabindex=${nativeEntryDate ? null : 6}" aria-label="Warning">
-                    <i th:unless="${nativeEntryDate}" class="fas fa-circle-exclamation" title="Warning" style="cursor: pointer; color: tomato; font-size: 1.5em;"></i>
-                    <span th:if="${nativeEntryDate}">Warning</span>
+                    <i th:unless="${nativeEntryDate}" class="fas fa-circle-exclamation" title="Warning" style="cursor: pointer; color: var(--dtt-warning, tomato); font-size: 1.5em;"></i>
+                    <span th:if="${nativeEntryDate}" class="badge entry-status-fill" data-entry-status="2">Warning</span>
                 </label>
 
                 <label>
                     <input type="radio" th:field="*{status}" value="0" th:attr="tabindex=${nativeEntryDate ? null : 7}" aria-label="Not marked">
-                    <i th:unless="${nativeEntryDate}" class="fas fa-circle-dot text-secondary" title="Not Marked" style="cursor: pointer; color: gainsboro; font-size: 1.5em;"></i>
-                    <span th:if="${nativeEntryDate}">Not marked</span>
+                    <i th:unless="${nativeEntryDate}" class="fas fa-circle-dot" title="Not Marked" style="cursor: pointer; color: var(--dtt-neutral); font-size: 1.5em;"></i>
+                    <span th:if="${nativeEntryDate}" class="badge entry-status-fill" data-entry-status="0">Not marked</span>
                 </label>
 
                 <label>
                     <input type="radio" th:field="*{status}" value="1" th:attr="tabindex=${nativeEntryDate ? null : 8}" aria-label="Done">
-                    <i th:unless="${nativeEntryDate}" class="fas fa-check-circle text-success" title="Done" style="cursor: pointer; color: palegreen; font-size: 1.5em;"></i>
-                    <span th:if="${nativeEntryDate}">Done</span>
+                    <i th:unless="${nativeEntryDate}" class="fas fa-check-circle" title="Done" style="cursor: pointer; color: var(--dtt-done, palegreen); font-size: 1.5em;"></i>
+                    <span th:if="${nativeEntryDate}" class="badge entry-status-fill" data-entry-status="1">Done</span>
                 </label>
 
 

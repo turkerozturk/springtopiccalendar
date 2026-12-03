@@ -25,6 +25,7 @@
     <link rel="stylesheet" type="text/css" th:href="@{/webjars/font-awesome/css/all.min.css}">
     <title>Weekly Calendar</title>
 
+    <th:block th:replace="~{fragments/entry-colors :: entryColors}"></th:block>
     <style>
 
         .weekly-table-entry-cell {
@@ -95,22 +96,22 @@
                 }
 
         .status-0 {
-         /*   background-color: gainsboro !important; */
-         background: radial-gradient(circle, gainsboro 30%, rgba(255, 255, 255, 1) 100%);
+
+         background: radial-gradient(circle, var(--dtt-neutral-tint, var(--dtt-neutral)) 30%, rgba(255, 255, 255, 1) 100%);
 
         }
         .status-1 {
-           /* background-color: palegreen !important; */
-            background: radial-gradient(circle, palegreen 30%, rgba(255, 255, 255, 1) 100%);
+
+            background: radial-gradient(circle, var(--dtt-done-tint, var(--dtt-done, palegreen)) 30%, rgba(255, 255, 255, 1) 100%);
 
         }
         .status-2 {
-        /*    background-color: tomato !important; */
-        background: radial-gradient(circle, Tomato 30%, rgba(255, 255, 255, 1) 100%);
+
+        background: radial-gradient(circle, var(--dtt-warning-tint, var(--dtt-warning, tomato)) 30%, rgba(255, 255, 255, 1) 100%);
 
         }
         .status-3 {
-            background-color: LightBlue !important;
+            background-color: var(--dtt-prediction, lightblue) !important;
         }
 
     </style>
@@ -659,7 +660,7 @@
                     const tdPrediction = document.querySelector(`td[data-ymd='${predictionDate}']`);
                     if (!tdPrediction) return;
 
-                    const highlightGradient = 'radial-gradient(circle, LightBlue 30%, rgba(255, 255, 255, 1) 100%)';
+                    const highlightGradient = 'radial-gradient(circle, var(--dtt-prediction-tint, var(--dtt-prediction, lightblue)) 30%, rgba(255, 255, 255, 1) 100%)';
                     toggleBlinkMarker(tdPrediction, highlightGradient);
                 });
 

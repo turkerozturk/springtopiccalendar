@@ -84,9 +84,9 @@
     outline-offset: -2px;
 }
 
-.day-tracker-topic[data-old-status="0"] { background: #eceff3; }
-.day-tracker-topic[data-old-status="1"] { background: #d9efde; }
-.day-tracker-topic[data-old-status="2"] { background: #f8dce0; }
+.day-tracker-topic[data-old-status="0"] { background: var(--dtt-neutral); color: var(--dtt-neutral-ink, #1b293a); }
+.day-tracker-topic[data-old-status="1"] { background: var(--dtt-done, #d9efde); color: var(--dtt-done-ink, #1b293a); }
+.day-tracker-topic[data-old-status="2"] { background: var(--dtt-warning, #f8dce0); color: var(--dtt-warning-ink, #1b293a); }
 
 .day-tracker-topic-name {
     grid-column: 2;
@@ -104,11 +104,13 @@
 .day-tracker-topic [data-entry-note-icon] {
     grid-column: 1;
     justify-self: end;
+    color: currentColor;
 }
 
-.day-tracker-prediction {
+.day-tracker-topic .day-tracker-prediction {
     border-radius: 1rem;
-    background: #bde6fc;
+    background: var(--dtt-prediction, #bde6fc);
+    color: var(--dtt-prediction-ink, #154875);
     padding: .15rem .4rem;
     font-size: .85rem;
 }
