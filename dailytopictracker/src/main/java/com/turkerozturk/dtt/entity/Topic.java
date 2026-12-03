@@ -60,6 +60,9 @@ public class Topic {
     @Column(name = "countdown_seconds")
     private Integer countdownSeconds;
 
+    @Column(name = "countdown_alarm_sound")
+    private String countdownAlarmSound;
+
     @Column(name = "is_pinned", nullable = false)
     private boolean pinned;
 

@@ -157,6 +157,19 @@
                                th:placeholder="${@countdownSettings.displayMinutes(@countdownSettings.defaultSeconds())}">
                         <div class="form-text" id="topic-countdown-help">Leave blank to use the Settings default. Use a comma or a dot for decimals.</div>
                     </div>
+                    <div class="mb-3" th:with="sounds=${@alarmSoundService.library()}">
+                        <label for="topic-alarm-sound" class="form-label">Countdown alarm sound</label>
+                        <select id="topic-alarm-sound" name="alarmSound" class="form-select"
+                                th:data-options-url="@{/alarm-sounds/options}">
+                            <option value="">Default alarm (WAV)</option>
+                            <option th:if="${topic.countdownAlarmSound != null and !sounds.contains(topic.countdownAlarmSound)}"
+                                    th:value="${topic.countdownAlarmSound}" th:text="|${topic.countdownAlarmSound} (missing, uses default)|"
+                                    selected></option>
+                            <option th:each="sound : ${sounds}" th:value="${sound}" th:text="${sound}"
+                                    th:selected="${sound == topic.countdownAlarmSound}"></option>
+                        </select>
+                        <a class="form-text" th:href="@{/alarm-sounds}" target="_blank" rel="noopener">Manage and preview sounds (opens in a new tab)</a>
+                    </div>
                     <label for="dataClassName" class="form-label">Parser</label>
                     <select th:field="*{dataClassName}" class="form-select">
                         <option value="">Without parser</option>
@@ -194,6 +207,6 @@
     </form>
 </main>
 <script th:src="@{/webjars/easymde/2.18.0/dist/easymde.min.js}"></script>
-<script th:src="@{/js/topic-form.js}"></script>
+<script th:src="@{/js/topic-form.js(v=2)}"></script>
 </body>
 </html>

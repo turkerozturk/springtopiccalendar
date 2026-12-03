@@ -5,6 +5,8 @@
            th:data-default-seconds="${@countdownSettings.defaultSeconds()}"
            th:data-alarm-enabled="${@countdownSettings.alarmEnabled()}"
            th:data-alarm-seconds="${@countdownSettings.alarmSeconds()}"
+           th:data-alarm-gap-seconds="${@countdownSettings.alarmGapSeconds()}"
+           th:data-alarm-clip-url="@{/alarm-sounds/clip/}"
            th:data-cell-url="@{/entry-filter/cell}"
            th:data-csrf-header="${_csrf.headerName}" th:data-csrf-token="${_csrf.token}" hidden>
         <div class="d-flex justify-content-between align-items-center gap-2">
@@ -16,7 +18,7 @@
         </div>
         <div th:replace="~{fragments/countdown :: actions}"></div>
     </aside>
-    <script defer th:src="@{/js/countdown.js}"></script>
+    <script defer th:src="@{/js/countdown.js(v=2)}"></script>
 </th:block>
 
 <div xmlns:th="http://www.thymeleaf.org" th:fragment="actions" class="mt-2" data-countdown-actions hidden>

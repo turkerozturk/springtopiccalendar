@@ -10,8 +10,13 @@
     let currentEntry;
     let audio;
     let ringing;
+    let pendingAlarm;
+    let loadedClip;
+    let audioFailed = false;
     const alarmEnabled = widget.dataset.alarmEnabled === "true";
     const alarmSeconds = Number(widget.dataset.alarmSeconds);
+    const alarmGap = Number(widget.dataset.alarmGapSeconds);
+    const defaultClip = "default.wav";
     let saving = false;
     let errorMessage = "";
 
@@ -80,7 +85,7 @@
 
         const status = actions.querySelector("[data-countdown-status]");
         const text = !timer ? (otherEntry ? "Another entry's timer is active. Close this dialog to manage it." : "")
-            : errorMessage || (timer.phase === "finished" ? "Time is up."
+            : errorMessage || (timer.phase === "finished" ? (audioFailed ? "Time is up. Could not play the alarm sound." : "Time is up.")
                 : result ? "Stopped at " + displayTime(elapsed(timer) * 1000) + "." : "");
         actions.hidden = !timer && !otherEntry;
         status.hidden = !text;
@@ -92,8 +97,9 @@
         stop.hidden = !timer || Boolean(result);
         reset.hidden = !timer;
         save.hidden = !result || elapsed(timer) < 1;
-        sound.hidden = !alarmEnabled || !timer || timer.phase === "stopped" || audio?.state === "running";
-        actions.querySelector("[data-countdown-silence]").hidden = !ringing || !timer;
+        sound.hidden = !alarmEnabled || !timer || timer.phase === "stopped" ||
+            (!audioFailed && audio?.state === "running");
+        actions.querySelector("[data-countdown-silence]").hidden = !(ringing || pendingAlarm) || !timer;
         stop.disabled = reset.disabled = save.disabled = saving;
         setText(reset, result ? "Discard" : "Reset");
     }
@@ -112,6 +118,8 @@
     }
 
     function silence() {
+        pendingAlarm = null;
+        audioFailed = false;
         if (ringing) {
             ringing.stop();
             ringing = null;
@@ -119,33 +127,66 @@
         render();
     }
 
-    function alarm() {
-        if (!alarmEnabled || audio?.state !== "running" || ringing) return;
-        const now = audio.currentTime;
-        const oscillator = audio.createOscillator();
-        const gain = audio.createGain();
-        oscillator.connect(gain).connect(audio.destination);
+    function loadClip(key) {
+        const name = key || defaultClip;
+        if (loadedClip?.name === name) return loadedClip.buffer;
 
-        // Three short notes repeat each second. Scheduling on the audio clock keeps the cutoff exact.
-        for (let second = 0; second < alarmSeconds; second++) {
-            for (const [offset, pitch] of [[0, 740], [.23, 880], [.46, 988]]) {
-                const start = now + second + offset;
-                oscillator.frequency.setValueAtTime(pitch, start);
-                gain.gain.setValueAtTime(.001, start);
-                gain.gain.exponentialRampToValueAtTime(.28, start + .03);
-                gain.gain.exponentialRampToValueAtTime(.001, start + .21);
-            }
+        async function decode(filename) {
+            const response = await fetch(widget.dataset.alarmClipUrl + encodeURIComponent(filename));
+            if (!response.ok) throw new Error("Alarm sound unavailable");
+            return audio.decodeAudioData(await response.arrayBuffer());
         }
-        ringing = oscillator;
-        oscillator.onended = () => {
-            oscillator.disconnect();
-            gain.disconnect();
-            if (ringing === oscillator) ringing = null;
-            render();
-        };
-        oscillator.start(now);
-        oscillator.stop(now + alarmSeconds);
+
+        const buffer = decode(name).catch(error => {
+            if (name === defaultClip) throw error;
+            return decode(defaultClip);
+        });
+        loadedClip = { name, buffer };
+        buffer.catch(() => {
+            if (loadedClip?.buffer === buffer) loadedClip = null;
+        });
+        return buffer;
+    }
+
+    async function alarm() {
+        if (!alarmEnabled || audio?.state !== "running" || ringing || pendingAlarm) return;
+
+        const run = { id: state.runId };
+        pendingAlarm = run;
+        audioFailed = false;
         render();
+        try {
+            const clip = await loadClip(state.alarmSound);
+            if (pendingAlarm !== run || state?.runId !== run.id) return;
+
+            let buffer = clip;
+            if (alarmGap > 0 && clip.duration < alarmSeconds) {
+                // Silence is part of the loop, so background tab timers cannot stretch the gap.
+                const length = clip.length + Math.round(alarmGap * clip.sampleRate);
+                buffer = audio.createBuffer(clip.numberOfChannels, length, clip.sampleRate);
+                for (let channel = 0; channel < clip.numberOfChannels; channel++) {
+                    buffer.copyToChannel(clip.getChannelData(channel), channel);
+                }
+            }
+            const source = audio.createBufferSource();
+            source.buffer = buffer;
+            source.loop = true;
+            source.connect(audio.destination);
+            source.onended = () => {
+                source.disconnect();
+                if (ringing === source) ringing = null;
+                render();
+            };
+            const start = audio.currentTime;
+            source.start(start);
+            source.stop(start + alarmSeconds);
+            ringing = source;
+        } catch {
+            if (pendingAlarm === run) audioFailed = true;
+        } finally {
+            if (pendingAlarm === run) pendingAlarm = null;
+            render();
+        }
     }
 
     async function enableSound(replay = false) {
@@ -154,7 +195,12 @@
         try {
             audio ??= new Audio();
             await audio.resume();
-            if (replay && state?.phase === "finished") alarm();
+            if (replay && state?.phase === "finished") {
+                void alarm();
+            } else if (state?.phase === "running" || state?.phase === "paused") {
+                // Fetch and decode before the countdown expires where possible.
+                void loadClip(state.alarmSound).catch(() => {});
+            }
         } catch {
             // The visual alarm is still available.
         }
@@ -171,7 +217,7 @@
                 return;
             }
             storeState({ ...state, phase: "finished", remainingMs: 0, deadline: null });
-            alarm();
+            void alarm();
         } else if (state) {
             render();
         }

@@ -106,8 +106,8 @@ public class SettingController {
 
     @PostMapping("/countdown-alarm")
     public String setCountdownAlarm(@RequestParam(defaultValue = "false") boolean enabled,
-                                    @RequestParam int seconds) {
-        countdownSettings.saveAlarm(enabled, seconds);
+                                    @RequestParam int seconds, @RequestParam int gapSeconds) {
+        countdownSettings.saveAlarm(enabled, seconds, gapSeconds);
         return "redirect:/settings";
     }
 

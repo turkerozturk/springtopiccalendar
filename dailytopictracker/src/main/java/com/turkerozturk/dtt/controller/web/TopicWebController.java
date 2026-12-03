@@ -36,6 +36,7 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import org.springframework.web.server.ResponseStatusException;
 import com.turkerozturk.dtt.entity.Category;
 import com.turkerozturk.dtt.entity.Topic;
+import com.turkerozturk.dtt.service.AlarmSoundService;
 import com.turkerozturk.dtt.service.CategoryService;
 import com.turkerozturk.dtt.service.CategoryProfileService;
 import com.turkerozturk.dtt.service.TopicDetailsService;
@@ -74,17 +75,20 @@ public class TopicWebController {
     private final TopicListService topicListService;
     private final CategoryProfileService profileService;
     private final EntityIcons icons;
+    private final AlarmSoundService alarmSounds;
     private final TopicTagService topicTags;
 
     public TopicWebController(AppTimeZoneProvider timeZoneProvider, TopicDetailsService topicDetailsService,
                               MarkdownService markdownService, TopicListService topicListService,
-                              CategoryProfileService profileService, TopicTagService topicTags, EntityIcons icons) {
+                              CategoryProfileService profileService, TopicTagService topicTags, EntityIcons icons,
+                              AlarmSoundService alarmSounds) {
         this.timeZoneProvider = timeZoneProvider;
         this.topicDetailsService = topicDetailsService;
         this.markdownService = markdownService;
         this.topicListService = topicListService;
         this.profileService = profileService;
         this.icons = icons;
+        this.alarmSounds = alarmSounds;
         this.topicTags = topicTags;
     }
 
@@ -233,6 +237,7 @@ public class TopicWebController {
     @Transactional
     public String saveTopic(@ModelAttribute("topic") Topic topic,
                             @RequestParam(required = false) String countdownMinutes,
+                            @RequestParam(required = false) String alarmSound,
                             @RequestParam(required = false) String tagLines,
                             @RequestParam(required = false) String iconKey,
                             @RequestParam(required = false) String listReturn,
@@ -257,6 +262,7 @@ public class TopicWebController {
         // Kaydet
         topic.setCountdownSeconds(countdownMinutes == null || countdownMinutes.isBlank()
                 ? null : CountdownSettings.parseMinutes(countdownMinutes));
+        topic.setCountdownAlarmSound(alarmSounds.selection(null, alarmSound));
         topic.setIconKey(icons.selection(null, iconKey));
         Topic saved = topicService.saveTopic(topic);
         topicTags.addTags(saved.getId(), topicTags.parseTags(tagLines));
@@ -365,6 +371,7 @@ public class TopicWebController {
     @Transactional
     public String updateTopic(@PathVariable Long id,
                               @RequestParam(required = false) String countdownMinutes,
+                              @RequestParam(required = false) String alarmSound,
                               @RequestParam(required = false) String tagLines,
                               @RequestParam(required = false) String iconKey,
                               @RequestParam(required = false) String listReturn,
@@ -395,6 +402,7 @@ public class TopicWebController {
         if (countdownMinutes != null) {
             existingTopic.setCountdownSeconds(countdownMinutes.isBlank() ? null : CountdownSettings.parseMinutes(countdownMinutes));
         }
+        existingTopic.setCountdownAlarmSound(alarmSounds.selection(existingTopic.getCountdownAlarmSound(), alarmSound));
         existingTopic.setPinned(topic.isPinned());
         existingTopic.setWeight(topic.getWeight());
 

@@ -281,7 +281,7 @@
             fillEditor(entry.content);
             opened.originalNote = editor.value;
             window.dttCountdown?.setEntry({ id: entry.id, topicId, localDate: dateLocal, title: title.textContent,
-                countdownSeconds: entry.countdownSeconds });
+                countdownSeconds: entry.countdownSeconds, alarmSound: entry.countdownAlarmSound });
             opened.focusAtEnd = Boolean(editor.value);
             showMessage("");
         } catch {

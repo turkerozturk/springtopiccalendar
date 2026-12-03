@@ -89,7 +89,14 @@
                        type="number" min="1" th:max="${T(com.turkerozturk.dtt.helper.CountdownSettings).MAX_ALARM_SECONDS}"
                        th:value="${@countdownSettings.alarmSeconds()}" required>
             </div>
+            <div>
+                <label class="form-label mb-1" for="countdown-alarm-gap">Pause between repeats (seconds)</label>
+                <input class="form-control form-control-sm" id="countdown-alarm-gap" name="gapSeconds"
+                       type="number" min="0" th:max="${T(com.turkerozturk.dtt.helper.CountdownSettings).MAX_ALARM_GAP_SECONDS}"
+                       th:value="${@countdownSettings.alarmGapSeconds()}" required>
+            </div>
             <button type="submit" class="btn btn-sm btn-outline-primary">Save</button>
+            <a class="btn btn-sm btn-outline-secondary" th:href="@{/alarm-sounds}">Manage alarm sounds</a>
         </form>
 
         <form class="my-3" th:action="@{/settings/entry-colors}" method="post">

@@ -24,6 +24,9 @@ public class CountdownSettings {
     private static final String ALARM_ENABLED_KEY = "countdown.alarmEnabled";
     private static final String ALARM_SECONDS_KEY = "countdown.alarmSeconds";
     private static final int DEFAULT_ALARM_SECONDS = 5;
+    private static final String ALARM_GAP_KEY = "countdown.alarmGapSeconds";
+    private static final int DEFAULT_ALARM_GAP_SECONDS = 1;
+    public static final int MAX_ALARM_GAP_SECONDS = 30;
     public static final int MAX_ALARM_SECONDS = 60;
     public static final int MAX_SECONDS = 24 * 60 * 60;
     private static final BigDecimal SECONDS_PER_MINUTE = BigDecimal.valueOf(60);
@@ -62,11 +65,20 @@ public class CountdownSettings {
         return value >= 1 && value <= MAX_ALARM_SECONDS ? value : DEFAULT_ALARM_SECONDS;
     }
 
+    public int alarmGapSeconds() {
+        int value = settings.getInt(ALARM_GAP_KEY, DEFAULT_ALARM_GAP_SECONDS);
+        return value >= 0 && value <= MAX_ALARM_GAP_SECONDS ? value : DEFAULT_ALARM_GAP_SECONDS;
+    }
+
     @Transactional
-    public void saveAlarm(boolean enabled, int seconds) {
+    public void saveAlarm(boolean enabled, int seconds, int gapSeconds) {
         if (seconds < 1 || seconds > MAX_ALARM_SECONDS) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Choose an alarm from 1 to 60 seconds");
         }
+        if (gapSeconds < 0 || gapSeconds > MAX_ALARM_GAP_SECONDS) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Choose an alarm gap from 0 to 30 seconds");
+        }
+        settingService.setValue(ALARM_GAP_KEY, Integer.toString(gapSeconds));
         settingService.setValue(ALARM_ENABLED_KEY, Boolean.toString(enabled));
         settingService.setValue(ALARM_SECONDS_KEY, Integer.toString(seconds));
     }

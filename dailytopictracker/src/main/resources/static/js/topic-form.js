@@ -34,6 +34,26 @@
         });
     }
 
+    const soundSelect = document.getElementById('topic-alarm-sound');
+    if (soundSelect) {
+        window.addEventListener('focus', async () => {
+            try {
+                const response = await fetch(soundSelect.dataset.optionsUrl);
+                if (!response.ok) return;
+                const sounds = await response.json();
+                const selected = soundSelect.value;
+                const choices = sounds.map(sound => new Option(sound, sound));
+                if (selected && !sounds.includes(selected)) {
+                    choices.unshift(new Option(selected + ' (missing, uses default)', selected));
+                }
+                soundSelect.replaceChildren(soundSelect.options[0], ...choices);
+                soundSelect.value = selected;
+            } catch {
+                // Keep the options already available on the form.
+            }
+        });
+    }
+
     for (const type of ['base', 'end']) {
         const picker = document.getElementById(type + 'DatePicker');
         const stored = document.getElementById(type + 'DateMillisYmd');

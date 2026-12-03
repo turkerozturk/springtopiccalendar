@@ -237,12 +237,12 @@ public class TrackerEntryController {
     }
 
     public record CellEntry(Long id, Integer status, String content, boolean hasNote, LocalDate predictionDate,
-                            TrackerRowStats stats, Integer countdownSeconds) {
+                            TrackerRowStats stats, Integer countdownSeconds, String countdownAlarmSound) {
         private static CellEntry from(Entry entry, TrackerRowStats stats) {
             String content = entry.getNote() == null ? null : entry.getNote().getContent();
             return new CellEntry(entry.getId(), entry.getStatus(), content == null ? "" : content,
                     content != null && !content.isBlank(), entry.getTopic().getPredictionDate(),
-                    stats, entry.getTopic().getCountdownSeconds());
+                    stats, entry.getTopic().getCountdownSeconds(), entry.getTopic().getCountdownAlarmSound());
         }
     }
 
