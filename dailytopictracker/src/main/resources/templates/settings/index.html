@@ -77,6 +77,21 @@
             <button type="submit" class="btn btn-sm btn-outline-primary">Save</button>
         </form>
 
+        <form class="d-flex flex-wrap align-items-end gap-2 my-3" th:action="@{/settings/countdown-alarm}" method="post">
+            <div class="form-check form-switch mb-1">
+                <input class="form-check-input" type="checkbox" id="countdown-alarm-enabled" name="enabled"
+                       value="true" th:checked="${@countdownSettings.alarmEnabled()}">
+                <label class="form-check-label" for="countdown-alarm-enabled">Countdown alarm sound</label>
+            </div>
+            <div>
+                <label class="form-label mb-1" for="countdown-alarm-seconds">Alarm duration (seconds)</label>
+                <input class="form-control form-control-sm" id="countdown-alarm-seconds" name="seconds"
+                       type="number" min="1" th:max="${T(com.turkerozturk.dtt.helper.CountdownSettings).MAX_ALARM_SECONDS}"
+                       th:value="${@countdownSettings.alarmSeconds()}" required>
+            </div>
+            <button type="submit" class="btn btn-sm btn-outline-primary">Save</button>
+        </form>
+
         <form class="my-3" th:action="@{/settings/entry-colors}" method="post">
             <fieldset>
                 <legend class="fs-6 fw-semibold">Entry status colors</legend>

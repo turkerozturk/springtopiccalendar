@@ -104,6 +104,13 @@ public class SettingController {
         return "redirect:/settings";
     }
 
+    @PostMapping("/countdown-alarm")
+    public String setCountdownAlarm(@RequestParam(defaultValue = "false") boolean enabled,
+                                    @RequestParam int seconds) {
+        countdownSettings.saveAlarm(enabled, seconds);
+        return "redirect:/settings";
+    }
+
     @PostMapping("/raw-commands-topic")
     public String setRawCommandsTopic(@RequestParam String topicName) {
         String name = topicName.strip();

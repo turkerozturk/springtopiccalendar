@@ -90,5 +90,7 @@ https://github.com/turkerozturk/springtopiccalendar
         </div>
     </nav>
 
-    <th:block th:replace="~{fragments/countdown :: widget}"></th:block>
+    <th:block th:unless="${trackerQuickAdd == true}">
+        <th:block th:replace="~{fragments/countdown :: widget}"></th:block>
+    </th:block>
 </div>

@@ -115,6 +115,7 @@ public class EntryFilterController {
                                @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
                                @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate referenceDate,
                                @RequestParam(required = false) Long listId,
+                               @RequestParam(required = false) Long addedTopic,
                                @RequestParam(defaultValue = "false") boolean upcomingOnly,
                                @RequestParam(defaultValue = "false") boolean useProfile,
                                @RequestParam MultiValueMap<String, String> query) {
@@ -150,14 +151,33 @@ public class EntryFilterController {
         var topics = trackerTopics.browse(listView ? listId : null, profile == null ? null : profile.getId(), entryFrom, include, exclude,
                 Math.max(1, page) - 1, Math.max(1, Math.min(100, size)));
 
+        List<Topic> rows = new ArrayList<>(topics.getContent());
+        boolean quickAdd = listView || view.equals("upcoming");
+        if (quickAdd && addedTopic != null) {
+            var added = rows.stream().filter(topic -> addedTopic.equals(topic.getId())).findFirst();
+            if (added.isEmpty()) {
+                added = topicService.getTopicById(addedTopic);
+                added.ifPresent(rows::add);
+                model.addAttribute("quickAddExtraRow", added.isPresent());
+            }
+            if (added.isPresent()) {
+                model.addAttribute("quickAddedTopic", addedTopic);
+                if (today.isBefore(start) || today.isAfter(start.plusDays(days - 1L))) {
+                    start = today.minusDays(Math.min(days - 1L, Math.max(0, previousRangeDays)));
+                    from = start;
+                }
+            }
+        }
+        model.addAttribute("trackerQuickAdd", quickAdd);
+
         var filter = new FilterDto();
         filter.setStartDate(start);
         filter.setEndDate(start.plusDays(days - 1L));
-        filter.setTopicIds(topics.stream().map(Topic::getId).toList());
+        filter.setTopicIds(rows.stream().map(Topic::getId).toList());
         // The legacy entry filter interprets an empty ID list as all topics.
-        var entries = topics.isEmpty() ? List.<Entry>of() : filterService.filterEntries(filter);
+        var entries = rows.isEmpty() ? List.<Entry>of() : filterService.filterEntries(filter);
         var dateRange = filterService.buildDateRangeList(start, filter.getEndDate());
-        var pivot = buildPivotData(entries, dateRange, topics.getContent(), null, true);
+        var pivot = buildPivotData(entries, dateRange, rows, null, true);
 
         var path = "/entry-filter/" + view;
         BiFunction<LocalDate, LocalDate, UriComponentsBuilder> link = (day, cutoff) -> {

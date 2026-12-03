@@ -5,6 +5,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.math.BigDecimal;
@@ -20,6 +21,10 @@ import java.util.regex.Pattern;
 public class CountdownSettings {
     private static final String DEFAULT_KEY = "countdown.defaultSeconds";
     private static final int DEFAULT_SECONDS = 450;
+    private static final String ALARM_ENABLED_KEY = "countdown.alarmEnabled";
+    private static final String ALARM_SECONDS_KEY = "countdown.alarmSeconds";
+    private static final int DEFAULT_ALARM_SECONDS = 5;
+    public static final int MAX_ALARM_SECONDS = 60;
     public static final int MAX_SECONDS = 24 * 60 * 60;
     private static final BigDecimal SECONDS_PER_MINUTE = BigDecimal.valueOf(60);
     private static final Pattern MINUTES = Pattern.compile("(?:\\d{1,4}(?:[.,]\\d{1,9})?|[.,]\\d{1,9})");
@@ -46,6 +51,24 @@ public class CountdownSettings {
 
     public void saveDefault(String minutes) {
         settingService.setValue(DEFAULT_KEY, Integer.toString(parseMinutes(minutes)));
+    }
+
+    public boolean alarmEnabled() {
+        return settings.getBoolean(ALARM_ENABLED_KEY, true);
+    }
+
+    public int alarmSeconds() {
+        int value = settings.getInt(ALARM_SECONDS_KEY, DEFAULT_ALARM_SECONDS);
+        return value >= 1 && value <= MAX_ALARM_SECONDS ? value : DEFAULT_ALARM_SECONDS;
+    }
+
+    @Transactional
+    public void saveAlarm(boolean enabled, int seconds) {
+        if (seconds < 1 || seconds > MAX_ALARM_SECONDS) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Choose an alarm from 1 to 60 seconds");
+        }
+        settingService.setValue(ALARM_ENABLED_KEY, Boolean.toString(enabled));
+        settingService.setValue(ALARM_SECONDS_KEY, Integer.toString(seconds));
     }
 
     public static int parseMinutes(String minutes) {

@@ -1,0 +1,23 @@
+<dialog xmlns:th="http://www.thymeleaf.org" class="tracker-move-alert tracker-quick-add" id="tracker-quick-add"
+        aria-labelledby="tracker-quick-add-title" th:fragment="dialog"
+        th:data-url="@{/entry-filter/quick-add}" th:data-list-id="${selectedList?.id}"
+        th:data-return="${trackerReturn}" th:data-today="${today}" th:data-added="${quickAddedTopic}">
+    <form id="tracker-quick-add-form">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+            <h2 id="tracker-quick-add-title" class="h6 mb-0">Quick add topic</h2>
+            <button class="btn-close" type="button" data-quick-add-close aria-label="Close"></button>
+        </div>
+        <label for="tracker-quick-add-name" class="form-label mb-1">Find or name a topic</label>
+        <input class="form-control" type="search" id="tracker-quick-add-name" maxlength="255" autocomplete="off" autofocus>
+        <p class="small mt-2 mb-1" data-quick-add-status role="status"></p>
+        <div data-quick-add-matches class="list-group overflow-auto mb-2" style="max-height: min(12rem, 26vh)" aria-label="Matching topics"></div>
+        <div data-quick-add-new hidden>
+            <label for="tracker-quick-add-category" class="form-label mb-1">Category for the new topic</label>
+            <select class="form-select mb-2" id="tracker-quick-add-category">
+                <option value="">Select a category</option>
+            </select>
+            <a th:href="@{/categories}" class="small" data-quick-add-no-categories hidden>Manage categories</a>
+        </div>
+        <button type="submit" class="btn btn-sm btn-primary w-100 mt-2" data-quick-add-submit disabled>Add for today</button>
+    </form>
+</dialog>

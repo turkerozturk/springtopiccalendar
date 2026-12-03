@@ -10,6 +10,8 @@
         <button th:if="${selectedList != null}" class="btn btn-sm btn-outline-secondary" type="button"
                 id="custom-list-toggle" aria-expanded="true" aria-controls="custom-list-sidebar" hidden>Lists</button>
         <noscript th:if="${selectedList != null}"><a th:href="@{/topic-lists(listId=${selectedList.id})}">Lists</a></noscript>
+        <button th:if="${trackerQuickAdd == true}" class="btn btn-sm btn-outline-primary" type="button"
+                id="tracker-quick-add-open" aria-haspopup="dialog" aria-keyshortcuts="/" hidden>Quick add topic</button>
         <a th:if="${trackerReferenceDate != null}" th:href="@{/}" class="btn btn-sm btn-outline-secondary">Home</a>
     </header>
 

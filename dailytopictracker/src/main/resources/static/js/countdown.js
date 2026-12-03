@@ -9,6 +9,9 @@
     let state = readState();
     let currentEntry;
     let audio;
+    let ringing;
+    const alarmEnabled = widget.dataset.alarmEnabled === "true";
+    const alarmSeconds = Number(widget.dataset.alarmSeconds);
     let saving = false;
     let errorMessage = "";
 
@@ -25,6 +28,7 @@
     function storeState(value) {
         state = value;
         errorMessage = "";
+        if (!value) silence();
         try {
             if (value) localStorage.setItem(key, JSON.stringify(value));
             else localStorage.removeItem(key);
@@ -88,7 +92,8 @@
         stop.hidden = !timer || Boolean(result);
         reset.hidden = !timer;
         save.hidden = !result || elapsed(timer) < 1;
-        sound.hidden = !timer || timer.phase === "stopped" || audio?.state === "running";
+        sound.hidden = !alarmEnabled || !timer || timer.phase === "stopped" || audio?.state === "running";
+        actions.querySelector("[data-countdown-silence]").hidden = !ringing || !timer;
         stop.disabled = reset.disabled = save.disabled = saving;
         setText(reset, result ? "Discard" : "Reset");
     }
@@ -106,26 +111,46 @@
         renderControls(modal, matched, currentEntry);
     }
 
-    function alarm() {
-        if (audio?.state !== "running") return;
-        const now = audio.currentTime;
-        for (const [offset, pitch] of [[0, 740], [.23, 880], [.46, 988]]) {
-            const oscillator = audio.createOscillator();
-            const gain = audio.createGain();
-            const start = now + offset;
-            oscillator.frequency.value = pitch;
-            gain.gain.setValueAtTime(.001, start);
-            gain.gain.exponentialRampToValueAtTime(.35, start + .03);
-            gain.gain.exponentialRampToValueAtTime(.001, start + .21);
-            oscillator.connect(gain).connect(audio.destination);
-            oscillator.start(start);
-            oscillator.stop(start + .22);
+    function silence() {
+        if (ringing) {
+            ringing.stop();
+            ringing = null;
         }
+        render();
+    }
+
+    function alarm() {
+        if (!alarmEnabled || audio?.state !== "running" || ringing) return;
+        const now = audio.currentTime;
+        const oscillator = audio.createOscillator();
+        const gain = audio.createGain();
+        oscillator.connect(gain).connect(audio.destination);
+
+        // Three short notes repeat each second. Scheduling on the audio clock keeps the cutoff exact.
+        for (let second = 0; second < alarmSeconds; second++) {
+            for (const [offset, pitch] of [[0, 740], [.23, 880], [.46, 988]]) {
+                const start = now + second + offset;
+                oscillator.frequency.setValueAtTime(pitch, start);
+                gain.gain.setValueAtTime(.001, start);
+                gain.gain.exponentialRampToValueAtTime(.28, start + .03);
+                gain.gain.exponentialRampToValueAtTime(.001, start + .21);
+            }
+        }
+        ringing = oscillator;
+        oscillator.onended = () => {
+            oscillator.disconnect();
+            gain.disconnect();
+            if (ringing === oscillator) ringing = null;
+            render();
+        };
+        oscillator.start(now);
+        oscillator.stop(now + alarmSeconds);
+        render();
     }
 
     async function enableSound(replay = false) {
         const Audio = window.AudioContext || window.webkitAudioContext;
-        if (!Audio) return;
+        if (!alarmEnabled || !Audio) return;
         try {
             audio ??= new Audio();
             await audio.resume();
@@ -217,6 +242,7 @@
         root.querySelector("[data-countdown-reset]").addEventListener("click", () => storeState(null));
         root.querySelector("[data-countdown-save]").addEventListener("click", saveTime);
         root.querySelector("[data-countdown-sound]").addEventListener("click", () => void enableSound(true));
+        root.querySelector("[data-countdown-silence]").addEventListener("click", silence);
     }
 
     window.dttCountdown = {
@@ -228,9 +254,11 @@
 
     window.addEventListener("storage", event => {
         if (event.key !== key) return;
+        const previousRun = state?.runId;
         state = readState();
         errorMessage = "";
-        render();
+        if (state?.runId !== previousRun) silence();
+        else render();
     });
     window.addEventListener("pageshow", event => {
         if (event.persisted && storageAvailable) state = readState();

@@ -636,6 +636,9 @@ background: radial-gradient(circle, var(--dtt-neutral-tint, var(--dtt-neutral)) 
     <link th:if="${selectedList != null}" rel="stylesheet" th:href="@{/css/custom-topic-lists.css}">
 </head>
 <body>
+<th:block th:if="${trackerQuickAdd == true}">
+    <th:block th:replace="~{fragments/countdown :: widget}"></th:block>
+</th:block>
 <div th:class="${selectedList != null ? 'custom-list-tracker' : null}" th:remove="${selectedList == null ? 'tag' : 'none'}">
     <th:block th:if="${selectedList != null}">
         <th:block th:replace="~{topic-lists/tree :: sidebar}"></th:block>
@@ -983,6 +986,13 @@ background: radial-gradient(circle, var(--dtt-neutral-tint, var(--dtt-neutral)) 
 
 <th:block th:if="${trackerMode != null}">
     <section th:replace="~{view-tracker/topic-view-controls :: controls}"></section>
+    <p class="small text-center text-body-secondary" th:if="${quickAddExtraRow == true}">
+        The added topic is shown alongside the current page and filters for this visit.
+    </p>
+    <p id="tracker-quick-add-result" class="small text-center" role="status" hidden></p>
+    <th:block th:if="${trackerQuickAdd == true}">
+        <dialog th:replace="~{view-tracker/quick-add :: dialog}"></dialog>
+    </th:block>
 </th:block>
 
 <div th:if="${trackerMode != null or filterDto.categoryId != null}" class="centered"
@@ -1997,6 +2007,7 @@ new source repository URL is https://git.sheetjs.com/sheetjs/sheetjs*/-->
 <script th:if="${trackerMode != null}" defer th:src="@{/js/tracker-topic-views.js}"></script>
 <script th:if="${selectedList != null}" defer th:src="@{/js/custom-list-tracker.js}"></script>
 <script defer th:src="@{/js/tracker-view.js}"></script>
+<script th:if="${trackerQuickAdd == true}" defer th:src="@{/js/tracker-quick-add.js}"></script>
 <p id="tracker-move-status" class="tracker-move-status" role="status" hidden></p>
 <dialog id="tracker-move-alert" class="tracker-move-alert" aria-labelledby="tracker-move-alert-title"
         aria-describedby="tracker-move-alert-message">
