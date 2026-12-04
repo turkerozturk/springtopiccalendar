@@ -15,16 +15,16 @@
     const endpoint = dialog.dataset.url;
     let requested;
     let searchTimer;
-    let selected;
+    let selectedOption;
     let canCreate = false;
     let categoriesLoaded = false;
     let busy = false;
 
     function updateActions() {
-        go.disabled = busy || !selected;
+        go.disabled = busy || !selectedOption;
         if (!allowAdd) return;
-        submit.disabled = busy || !(selected || (canCreate && categories.value));
-        submit.textContent = canCreate && !selected ? "Create topic & add for today" : "Add for today";
+        submit.disabled = busy || !(selectedOption || (canCreate && categories.value));
+        submit.textContent = canCreate && !selectedOption ? "Create topic & add for today" : "Add for today";
     }
 
     async function loadCategories(signal) {
@@ -43,7 +43,9 @@
         requested?.abort();
         clearTimeout(searchTimer);
         canCreate = false;
-        selected = null;
+        selectedOption = null;
+        name.removeAttribute("aria-activedescendant");
+        name.setAttribute("aria-expanded", "false");
         if (newTopic) newTopic.hidden = true;
         matches.replaceChildren();
         updateActions();
@@ -63,20 +65,28 @@
             for (const row of rows) {
                 const item = document.createElement("button");
                 item.type = "button";
+                item.id = "tracker-quick-add-topic-" + row.id;
+                item.dataset.topicId = row.id;
+                item.tabIndex = -1;
+                item.setAttribute("role", "option");
+                item.setAttribute("aria-selected", "false");
                 item.className = "list-group-item list-group-item-action text-break";
                 item.textContent = row.name + " · " + row.category;
-                item.setAttribute("aria-pressed", "false");
-                item.addEventListener("click", () => selectTopic(row.id, item));
+                item.addEventListener("click", () => {
+                    selectTopic(item);
+                    name.focus({ preventScroll: true });
+                });
                 matches.append(item);
             }
+            name.setAttribute("aria-expanded", String(rows.length > 0));
             if (exact.length || !allowAdd) {
                 status.textContent = rows.length ? "Select a matching topic." : "No matching topics.";
-                if (exact.length === 1) selectTopic(exact[0].id, matches.children[rows.indexOf(exact[0])]);
+                if (exact.length === 1) selectTopic(matches.children[rows.indexOf(exact[0])]);
             } else {
                 await loadCategories(signal);
                 if (signal.aborted) return;
                 canCreate = true;
-                newTopic.hidden = Boolean(selected);
+                newTopic.hidden = Boolean(selectedOption);
                 status.textContent = rows.length ? "Select an existing topic or create this name." : "No existing topic matches this name.";
             }
             updateActions();
@@ -85,13 +95,16 @@
         }
     }
 
-    function selectTopic(id, item) {
+    function selectTopic(option) {
         if (busy) return;
-        selected = id;
-        for (const button of matches.children) {
-            button.classList.toggle("active", button === item);
-            button.setAttribute("aria-pressed", String(button === item));
+        if (selectedOption) {
+            selectedOption.classList.remove("active");
+            selectedOption.setAttribute("aria-selected", "false");
         }
+        selectedOption = option;
+        option.classList.add("active");
+        option.setAttribute("aria-selected", "true");
+        name.setAttribute("aria-activedescendant", option.id);
         if (newTopic) newTopic.hidden = true;
         updateActions();
     }
@@ -132,11 +145,30 @@
         status.textContent = query ? "Searching…" : "";
         if (query) searchTimer = setTimeout(() => lookup(query), 175);
     });
+    name.addEventListener("keydown", event => {
+        if (event.isComposing || event.keyCode === 229 || busy ||
+            event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+
+        if (event.key === "Enter" && selectedOption) {
+            event.preventDefault();
+            go.click();
+        } else if ((event.key === "ArrowDown" || event.key === "ArrowUp") && matches.childElementCount) {
+            event.preventDefault();
+            const options = Array.from(matches.children);
+            const current = options.indexOf(selectedOption);
+            const step = event.key === "ArrowDown" ? 1 : -1;
+            const index = current < 0 && step < 0 ? options.length - 1
+                : Math.max(0, Math.min(options.length - 1, current + step));
+            const option = options[index];
+            selectTopic(option);
+            option.scrollIntoView({ block: "nearest" });
+        }
+    });
     categories?.addEventListener("change", updateActions);
     go.addEventListener("click", () => {
         if (go.disabled) return;
         const destination = new URL(dialog.dataset.trackerUrl, location.href);
-        destination.searchParams.set("focusTopicId", selected);
+        destination.searchParams.set("focusTopicId", selectedOption.dataset.topicId);
         location.assign(destination);
     });
 
@@ -160,7 +192,8 @@
                 method: "POST",
                 headers: { "Content-Type": "application/json", [csrfName]: csrfToken },
                 body: JSON.stringify({
-                    topicId: selected, name: name.value.trim(), categoryId: Number(categories.value) || null,
+                    topicId: selectedOption ? Number(selectedOption.dataset.topicId) : null,
+                    name: name.value.trim(), categoryId: Number(categories.value) || null,
                     listId: Number(dialog.dataset.listId) || null
                 })
             });

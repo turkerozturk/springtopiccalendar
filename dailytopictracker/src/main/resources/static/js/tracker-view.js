@@ -43,6 +43,34 @@
     } catch {
         collator = new Intl.Collator(undefined, { sensitivity: "base" });
     }
+    const locale = collator.resolvedOptions().locale;
+
+    function searchKey(text) {
+        return text.normalize("NFC").toLocaleLowerCase(locale).normalize("NFD")
+            .replace(/(\p{Script=Latin})\p{Mark}+/gu, "$1")
+            .replaceAll("ı", "i").replaceAll("ς", "σ").replaceAll("ß", "ss");
+    }
+
+    const topicSearch = table.querySelector("#topicSearchBox");
+    const categorySearch = table.querySelector("#categorySearchBox");
+    const searchableRows = rows.map(row => ({
+        row,
+        topic: searchKey(row.dataset.trackerTopic ?? ""),
+        category: searchKey(row.querySelector("td.left-frozen-category")?.title ?? "")
+    }));
+
+    function applyNameFilters() {
+        const topic = searchKey(topicSearch?.value ?? "");
+        const category = searchKey(categorySearch?.value ?? "");
+        for (const result of searchableRows) {
+            result.row.hidden = !result.topic.includes(topic) || !result.category.includes(category);
+        }
+    }
+
+    topicSearch?.addEventListener("input", applyNameFilters);
+    categorySearch?.addEventListener("input", applyNameFilters);
+    applyNameFilters();
+
     let descending = false;
 
     let preferences = {};
