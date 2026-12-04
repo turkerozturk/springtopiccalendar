@@ -8,7 +8,7 @@
     <script defer th:src="@{/js/loop-export.js}"></script>
 </head>
 <body>
-<th:block th:replace="~{fragments/countdown :: widget}"></th:block>
+<th:block th:replace="~{fragments/application-tools :: tools}"></th:block>
 <main id="loop-export" class="container py-4" style="max-width: 64rem;" th:data-topics-url="@{/export/loop/topics}">
     <a th:href="@{/topics}">← Topics</a>
     <h1 class="h3 mt-3">Export to Loop Habit Tracker</h1>

@@ -13,6 +13,10 @@ https://github.com/turkerozturk/springtopiccalendar
             <!-- Sol tarafta logo veya Home -->
             <a class="navbar-brand" href="/">🏠 Home</a>
 
+            <th:block th:unless="${trackerQuickAdd == true}">
+                <button th:replace="~{fragments/application-tools :: finderButton('btn-outline-light ms-auto me-2')}"></button>
+            </th:block>
+
             <!-- Mobil icin toggle butonu -->
             <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#mainNavbar"
                     aria-controls="mainNavbar" aria-expanded="false" aria-label="Menüyü Aç/Kapat">
@@ -91,6 +95,6 @@ https://github.com/turkerozturk/springtopiccalendar
     </nav>
 
     <th:block th:unless="${trackerQuickAdd == true}">
-        <th:block th:replace="~{fragments/countdown :: widget}"></th:block>
+        <th:block th:replace="~{fragments/application-tools :: tools}"></th:block>
     </th:block>
 </div>

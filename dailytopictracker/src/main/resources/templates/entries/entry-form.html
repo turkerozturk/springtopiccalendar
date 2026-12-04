@@ -39,7 +39,7 @@
 
 
 <body>
-<th:block th:replace="~{fragments/countdown :: widget}"></th:block>
+<th:block th:replace="~{fragments/application-tools :: tools}"></th:block>
 
 <div class="container mx-auto mt-4" style="max-width: 400px;">
 
@@ -225,6 +225,9 @@
 
     </form>
 
+
+    <a th:if="${entry.id != null}" th:href="@{/entries/{id}/audit(id=${entry.id})}"
+       class="btn btn-outline-secondary mt-3">Entry history</a>
 
     <!-- Eğer entry.id null değilse, bir "Delete" linki göster -->
     <form th:if="${entry.id != null and entryReturnPath != null}"

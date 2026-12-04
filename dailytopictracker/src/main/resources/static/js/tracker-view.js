@@ -15,6 +15,15 @@
         });
     });
 
+    table.querySelectorAll("[data-clear-tracker-filter]").forEach(button => {
+        const input = document.getElementById(button.dataset.clearTrackerFilter);
+        button.addEventListener("click", () => {
+            input.value = "";
+            input.dispatchEvent(new Event("input", { bubbles: true }));
+            input.focus();
+        });
+    });
+
     const tbody = table.tBodies[0];
     const rows = Array.from(tbody.rows);
     const sortButtons = Array.from(table.querySelectorAll("[data-tracker-sort]"));

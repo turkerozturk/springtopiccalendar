@@ -25,7 +25,7 @@
     <link rel="stylesheet" th:href="@{/css/entity-icons.css}">
 </head>
 <body class="p-4">
-<th:block th:replace="~{fragments/countdown :: widget}"></th:block>
+<th:block th:replace="~{fragments/application-tools :: tools}"></th:block>
 <div class="container">
     <h1 th:text="${group.id} != null ? 'Edit Category Group' : 'New Category Group'">Form</h1>
     <form th:action="@{${group.id} != null

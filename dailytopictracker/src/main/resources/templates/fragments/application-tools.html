@@ -1,0 +1,12 @@
+<th:block xmlns:th="http://www.thymeleaf.org" th:fragment="tools">
+    <th:block th:replace="~{fragments/countdown :: widget}"></th:block>
+    <link rel="stylesheet" th:href="@{/css/topic-finder.css}">
+    <dialog th:replace="~{view-tracker/quick-add :: dialog(${trackerQuickAdd == true})}"></dialog>
+    <script defer th:src="@{/js/tracker-quick-add.js(v=3)}"></script>
+</th:block>
+
+<button xmlns:th="http://www.thymeleaf.org" th:fragment="finderButton(classes)" type="button"
+        th:class="|btn btn-sm ${classes}|" data-topic-finder-open aria-label="Find topic"
+        aria-haspopup="dialog" aria-keyshortcuts="/" title="Find topic (/)">
+    <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+</button>

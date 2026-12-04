@@ -25,7 +25,7 @@
     <link rel="stylesheet" th:href="@{/css/entity-icons.css}">
 </head>
 <body>
-<th:block th:replace="~{fragments/countdown :: widget}"></th:block>
+<th:block th:replace="~{fragments/application-tools :: tools}"></th:block>
 <main class="container topic-form-page py-3">
     <form th:object="${topic}" th:action="${topic.id != null} ? @{/topics/update/{id}(id=${topic.id})} : @{/topics}"
           method="post">

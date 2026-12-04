@@ -17,7 +17,7 @@
     <script defer th:src="@{/js/topic-tree.js}"></script>
 </head>
 <body>
-<th:block th:replace="~{fragments/countdown :: widget}"></th:block>
+<th:block th:replace="~{fragments/application-tools :: tools}"></th:block>
 <main id="topic-tree-page" class="container-fluid topic-tree-page"
       th:attr="data-nodes-url=@{/topic-tree/nodes},data-panel-url=@{/topic-tree/topic},data-icon-image=@{/entity-icons/image},
                data-show-date=${showTreeDate},data-show-tags=${showTreeTags},data-show-icons=${showTreeIcons}">

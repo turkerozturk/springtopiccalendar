@@ -195,10 +195,6 @@
     pointer-events: none;
 }
 
-.tracker-quick-add {
-    width: min(28rem, calc(100vw - 2rem));
-}
-
 #pivot-table td.tracker-quick-added {
     outline: 2px solid var(--bs-primary);
     outline-offset: -2px;

@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title th:text="${title}">Entry audit history</title>
+    <link rel="stylesheet" th:href="@{/webjars/bootstrap/css/bootstrap.min.css}">
+    <link rel="stylesheet" th:href="@{/webjars/font-awesome/css/all.min.css}">
+</head>
+<body>
+<main class="container my-3">
+    <div th:replace="~{fragments/fragnavigation :: fragnavigation}"></div>
+    <header class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+        <h1 class="h4 mb-0" th:text="${title}">Entry audit history</h1>
+        <a th:if="${back != null}" class="btn btn-sm btn-outline-secondary" th:href="@{${back}}">Back</a>
+    </header>
+    <p th:if="${events.empty}" class="text-body-secondary">No audit events on this page.</p>
+    <div th:each="event : ${events}" class="card mb-2">
+        <details class="card-body">
+            <summary class="text-break">
+                <strong th:text="${event.operation}">UPDATE</strong>
+                <span th:if="${event.subject == 'NOTE'}"> · Note</span>
+                <span th:text="| · Entry #${event.entryId} · ${event.occurredAt} · ${event.username ?: 'System or external'}|"></span>
+            </summary>
+            <a th:if="${deletedOnly == true}" th:href="@{/entries/{id}/audit(id=${event.entryId})}"
+               class="btn btn-sm btn-outline-secondary mt-2">Full entry history</a>
+            <div class="row g-3 mt-1">
+                <section class="col-md-6">
+                    <h2 class="h6">Before</h2>
+                    <div th:replace="~{entries/audit :: snapshot(${event.before})}"></div>
+                </section>
+                <section class="col-md-6">
+                    <h2 class="h6">After</h2>
+                    <div th:replace="~{entries/audit :: snapshot(${event.after})}"></div>
+                </section>
+            </div>
+        </details>
+    </div>
+    <nav class="d-flex gap-2 mt-3" aria-label="Audit history pages">
+        <a th:if="${latest != null}" class="btn btn-sm btn-outline-secondary" th:href="@{${latest}}">Latest</a>
+        <a th:if="${older != null}" class="btn btn-sm btn-outline-secondary" th:href="@{${older}}">Older</a>
+    </nav>
+</main>
+<script defer th:src="@{/webjars/bootstrap/js/bootstrap.bundle.min.js}"></script>
+</body>
+</html>
+
+<th:block th:remove="all">
+<th:block th:fragment="snapshot(value)">
+    <p th:if="${value == null}" class="text-body-secondary mb-0">No entry</p>
+    <div th:if="${value != null}">
+        <p class="small text-break mb-2" th:text="|${value.topicName ?: 'Topic'} (#${value.topicId}) · ${value.date ?: '—'} · ${value.statusLabel()}|"></p>
+        <pre class="border rounded bg-body-tertiary p-2 mb-0 text-break" style="white-space: pre-wrap"
+             th:text="${value.note == null or value.note.isEmpty() ? 'No note' : value.note}"></pre>
+    </div>
+</th:block>
+</th:block>

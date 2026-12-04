@@ -29,16 +29,19 @@
     </style>
 </head>
 <body>
-<th:block th:replace="~{fragments/countdown :: widget}"></th:block>
+<th:block th:replace="~{fragments/application-tools :: tools}"></th:block>
 <main class="container home-page">
     <header class="home-header">
         <h1 class="h4 mb-0">
             <a th:href="@{/}" aria-current="page" class="text-body text-decoration-none"
                th:text="${buildName != null ? buildName : #messages.msg('software.name')}">Daily Topic Tracker</a>
         </h1>
-        <form th:action="@{/logout}" method="post">
-            <button type="submit" class="btn btn-outline-secondary">Logout</button>
-        </form>
+        <div class="d-flex align-items-center gap-2">
+            <button th:replace="~{fragments/application-tools :: finderButton('btn-outline-secondary')}"></button>
+            <form th:action="@{/logout}" method="post">
+                <button type="submit" class="btn btn-outline-secondary">Logout</button>
+            </form>
+        </div>
     </header>
 
     <th:block th:if="${entriesCount == 0}">

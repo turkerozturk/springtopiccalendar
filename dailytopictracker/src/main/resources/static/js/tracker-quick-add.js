@@ -1,7 +1,7 @@
 (() => {
     const dialog = document.getElementById("tracker-quick-add");
-    const open = document.getElementById("tracker-quick-add-open");
-    if (!dialog || !open) return;
+    if (!dialog) return;
+    const allowAdd = dialog.dataset.allowAdd === "true";
 
     const form = dialog.querySelector("form");
     const name = form.querySelector("input");
@@ -22,6 +22,7 @@
 
     function updateActions() {
         go.disabled = busy || !selected;
+        if (!allowAdd) return;
         submit.disabled = busy || !(selected || (canCreate && categories.value));
         submit.textContent = canCreate && !selected ? "Create topic & add for today" : "Add for today";
     }
@@ -43,7 +44,7 @@
         clearTimeout(searchTimer);
         canCreate = false;
         selected = null;
-        newTopic.hidden = true;
+        if (newTopic) newTopic.hidden = true;
         matches.replaceChildren();
         updateActions();
     }
@@ -68,8 +69,8 @@
                 item.addEventListener("click", () => selectTopic(row.id, item));
                 matches.append(item);
             }
-            if (exact.length) {
-                status.textContent = "Select a matching topic.";
+            if (exact.length || !allowAdd) {
+                status.textContent = rows.length ? "Select a matching topic." : "No matching topics.";
                 if (exact.length === 1) selectTopic(exact[0].id, matches.children[rows.indexOf(exact[0])]);
             } else {
                 await loadCategories(signal);
@@ -91,18 +92,20 @@
             button.classList.toggle("active", button === item);
             button.setAttribute("aria-pressed", String(button === item));
         }
-        newTopic.hidden = true;
+        if (newTopic) newTopic.hidden = true;
         updateActions();
     }
 
     function show() {
-        if (dialog.open || document.querySelector("dialog[open], .modal.show")) return;
+        if (dialog.open || document.querySelector("dialog[open], .modal.show, .offcanvas.show")) return;
         dialog.showModal();
         name.focus();
     }
 
-    open.hidden = false;
-    open.addEventListener("click", show);
+    document.querySelectorAll("[data-topic-finder-open]").forEach(button => {
+        button.hidden = false;
+        button.addEventListener("click", show);
+    });
     dialog.querySelector("[data-quick-add-close]").addEventListener("click", () => {
         if (!busy) dialog.close();
     });
@@ -118,7 +121,7 @@
         if (event.defaultPrevented || event.key !== "/" || event.repeat || event.isComposing ||
             event.altKey || event.ctrlKey || event.metaKey ||
             event.target.closest?.("input, textarea, select, [role='textbox']") || event.target.isContentEditable ||
-            dialog.open || document.querySelector("dialog[open], .modal.show")) return;
+            dialog.open || document.querySelector("dialog[open], .modal.show, .offcanvas.show")) return;
 
         event.preventDefault();
         show();
@@ -129,7 +132,7 @@
         status.textContent = query ? "Searching…" : "";
         if (query) searchTimer = setTimeout(() => lookup(query), 175);
     });
-    categories.addEventListener("change", updateActions);
+    categories?.addEventListener("change", updateActions);
     go.addEventListener("click", () => {
         if (go.disabled) return;
         const destination = new URL(dialog.dataset.trackerUrl, location.href);
@@ -139,6 +142,10 @@
 
     form.addEventListener("submit", async event => {
         event.preventDefault();
+        if (!allowAdd) {
+            go.click();
+            return;
+        }
         if (submit.disabled) return;
         busy = true;
         name.disabled = true;
