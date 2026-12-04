@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title th:text="${file.filename}">Attachment</title>
+    <link rel="stylesheet" th:href="@{/webjars/bootstrap/css/bootstrap.min.css}">
+    <link rel="stylesheet" th:href="@{/webjars/font-awesome/css/all.min.css}">
+</head>
+<body>
+<main class="container my-3" style="max-width: 60rem">
+    <div th:replace="~{fragments/fragnavigation :: fragnavigation}"></div>
+    <a class="btn btn-sm btn-outline-secondary mb-3"
+       th:href="@{/attachments/{kind}/{id}(kind=${file.owner.key()},id=${file.ownerId})}">All attachments</a>
+    <h1 class="h4 text-break" th:text="${file.filename}">Attachment</h1>
+    <nav class="d-flex flex-wrap gap-2 mb-3" aria-label="Attachment preview modes">
+        <a class="btn btn-sm btn-primary" th:href="@{/attachments/file/{id}/download(id=${file.id})}">Download</a>
+        <a class="btn btn-sm btn-outline-secondary" th:href="@{/attachments/file/{id}(id=${file.id})}">Preview</a>
+        <a class="btn btn-sm btn-outline-secondary" th:href="@{/attachments/file/{id}(id=${file.id},mode='text')}">Text</a>
+        <a class="btn btn-sm btn-outline-secondary" th:href="@{/attachments/file/{id}(id=${file.id},mode='hex')}">Hex</a>
+        <a th:if="${file.image() and !annotate}" class="btn btn-sm btn-outline-secondary"
+           th:href="@{/attachments/file/{id}(id=${file.id},mode='annotate')}">Annotate image</a>
+    </nav>
+    <section class="border rounded bg-body p-3 mb-3" aria-label="Attachment preview">
+        <img th:if="${inlineMedia and file.image() and !annotate}" th:src="@{/attachments/file/{id}/content(id=${file.id})}"
+             th:alt="${file.filename}" class="d-block img-fluid mx-auto">
+        <form th:if="${annotate}" id="attachment-annotation"
+              th:data-image="@{/attachments/file/{id}/content(id=${file.id})}" th:data-name="${file.filename}"
+              th:data-attachment-prefix="@{/attachments/file/}"
+              th:data-upload="@{/attachments/{kind}/{id}/file(kind=${file.owner.key()},id=${file.ownerId})}"
+              th:data-csrf-header="${_csrf.headerName}" th:data-csrf-token="${_csrf.token}" th:data-limit="${limitMiB}">
+            <div class="d-flex flex-wrap align-items-end gap-2 mb-2">
+                <label>Pen color <input type="color" class="form-control form-control-color" value="#df2424"></label>
+                <button type="button" class="btn btn-sm btn-outline-secondary" data-undo disabled>Undo</button>
+                <button type="submit" class="btn btn-sm btn-primary" disabled>Save annotated copy</button>
+            </div>
+            <p class="small text-body-secondary" role="status" data-annotation-status>Loading image…</p>
+            <canvas class="d-block mx-auto img-fluid border rounded" style="touch-action: none"
+                    aria-label="Draw on image"></canvas>
+        </form>
+        <audio th:if="${inlineMedia and file.audio()}" th:src="@{/attachments/file/{id}/content(id=${file.id})}"
+               class="w-100" aria-label="Play attachment" controls preload="metadata"></audio>
+        <p th:if="${previewLabel != null}" class="small text-body-secondary" th:text="${previewLabel}"></p>
+        <div th:if="${sheet != null}" class="table-responsive">
+            <p class="small text-body-secondary">Worksheet preview. Up to 60 rows and 20 columns.</p>
+            <p th:if="${sheet.rows().isEmpty()}" class="small">No worksheet values.</p>
+            <table th:unless="${sheet.rows().isEmpty()}" class="table table-sm table-bordered">
+                <tbody>
+                <tr th:each="row : ${sheet.rows()}">
+                    <td th:each="value : ${row}" th:text="${value}" class="text-break"></td>
+                </tr>
+                </tbody>
+            </table>
+            <p th:if="${sheet.clipped()}" class="small text-body-secondary mb-0">Preview shortened.</p>
+        </div>
+        <pre th:if="${preview != null}" th:text="${preview.content()}" class="mb-0"></pre>
+        <p th:if="${preview != null and preview.clipped()}" class="small text-body-secondary mt-2 mb-0">Preview shortened.</p>
+        <p th:if="${previewError != null}" th:text="${previewError}" class="text-body-secondary mb-0"></p>
+        <p th:if="${!inlineMedia and preview == null and sheet == null and previewError == null}" class="text-body-secondary mb-0">Download the file or open the text or hex preview.</p>
+    </section>
+    <dl class="row small">
+        <dt class="col-sm-3">Size and type</dt><dd class="col-sm-9" th:text="|${file.size} bytes · ${file.mime}|"></dd>
+        <dt class="col-sm-3">Uploaded</dt><dd class="col-sm-9" th:text="${uploaded}"></dd>
+        <dt class="col-sm-3">Last modified</dt><dd class="col-sm-9" th:text="${modified ?: 'Unavailable'}"></dd>
+        <dt class="col-sm-3">SHA-256</dt><dd class="col-sm-9 text-break"><code th:text="${file.sha256}"></code></dd>
+    </dl>
+    <form method="post" th:action="@{/attachments/file/{id}/delete(id=${file.id})}"
+          onsubmit="return confirm('Delete this attachment?')">
+        <button class="btn btn-sm btn-outline-danger" type="submit">Delete attachment</button>
+    </form>
+</main>
+<script defer th:src="@{/webjars/bootstrap/js/bootstrap.bundle.min.js}"></script>
+<script th:if="${annotate}" type="module" th:src="@{/js/attachment-annotation.js}"></script>
+</body>
+</html>

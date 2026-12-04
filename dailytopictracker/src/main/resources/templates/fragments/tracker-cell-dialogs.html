@@ -2,7 +2,7 @@
 <!--/* Bu modal tablo hucresi uzerine tiklayinca secenekler gostermek icin kullaniliyor. */-->
 <div class="modal fade" id="statusModal" tabindex="-1" aria-labelledby="statusModalTitle" aria-hidden="true"
      th:attr="data-cell-url=@{/entry-filter/cell},
-              data-entry-url=@{/entries},data-entry-new-url=@{/entries/new},data-entry-edit-url=@{/entries/edit}">
+              data-entry-url=@{/entries},data-attachments-url=@{/attachments/entry},data-entry-new-url=@{/entries/new},data-entry-edit-url=@{/entries/edit}">
     <div class="modal-dialog modal-sm modal-dialog-centered">
         <div class="modal-content text-center p-3">
             <h6 class="mb-3 text-truncate" id="statusModalTitle">Entry</h6>
@@ -51,7 +51,10 @@
                 <div th:replace="~{fragments/countdown :: actions}"></div>
                 <p class="small text-start mb-0 mt-2" id="tracker-cell-message" role="status" hidden></p>
             </form>
-            <a id="tracker-cell-history" class="btn btn-sm btn-outline-secondary align-self-center mt-2" hidden>Entry history</a>
+            <div class="d-flex flex-wrap justify-content-center gap-2 mt-2">
+                <a id="tracker-cell-history" class="btn btn-sm btn-outline-secondary" hidden>Entry history</a>
+                <a id="tracker-cell-attachments" class="btn btn-sm btn-outline-secondary" hidden>Attachments</a>
+            </div>
             <nav th:if="${dayTracker == true}" class="day-tracker-dialog-links border-top pt-2 mt-3"
                  aria-label="Related pages">
                 <a data-day-link="categoryUrl"><i class="fa-solid fa-folder" aria-hidden="true"></i> Category</a>

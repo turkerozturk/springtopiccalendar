@@ -14,6 +14,7 @@
     const message = document.getElementById("tracker-cell-message");
     const edit = dialog.querySelector(".edit-btn");
     const historyLink = document.getElementById("tracker-cell-history");
+    const attachmentLink = document.getElementById("tracker-cell-attachments");
     const preview = dialog.querySelector(".note-read-btn");
     const statusButtons = dialog.querySelectorAll(".status-btn");
     const csrfName = document.querySelector('meta[name="_csrf_header"]').content;
@@ -67,7 +68,11 @@
         save.disabled = editor.disabled || (!noteChanged && active.selectedStatus === active.originalStatus);
         remove.hidden = !active.entryId;
         historyLink.hidden = !active.entryId || locked;
-        if (!historyLink.hidden) historyLink.href = dialog.dataset.entryUrl + "/" + active.entryId + "/audit";
+        attachmentLink.hidden = historyLink.hidden;
+        if (!historyLink.hidden) {
+            historyLink.href = dialog.dataset.entryUrl + "/" + active.entryId + "/audit";
+            attachmentLink.href = dialog.dataset.attachmentsUrl + "/" + active.entryId;
+        }
         remove.disabled = locked;
         preview.disabled = !active.entryId || locked;
         edit.disabled = locked || (active.marker && !active.noteReady);

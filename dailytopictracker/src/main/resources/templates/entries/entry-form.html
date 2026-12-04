@@ -229,6 +229,9 @@
     <a th:if="${entry.id != null}" th:href="@{/entries/{id}/audit(id=${entry.id})}"
        class="btn btn-outline-secondary mt-3">Entry history</a>
 
+    <a th:if="${entry.id != null}" th:href="@{/attachments/entry/{id}(id=${entry.id})}"
+       class="btn btn-outline-secondary mt-3">Attachments</a>
+
     <!-- Eğer entry.id null değilse, bir "Delete" linki göster -->
     <form th:if="${entry.id != null and entryReturnPath != null}"
           th:action="@{/entries/delete/{id}(id=${entry.id})}" method="post" class="mt-3"

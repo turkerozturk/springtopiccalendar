@@ -28,6 +28,8 @@
 <th:block th:replace="~{fragments/application-tools :: tools}"></th:block>
 <div class="container">
     <h1 th:text="${group.id} != null ? 'Edit Category Group' : 'New Category Group'">Form</h1>
+    <a th:if="${group.id != null}" class="btn btn-sm btn-outline-secondary mb-3"
+       th:href="@{/attachments/category-group/{id}(id=${group.id})}">Attachments</a>
     <form th:action="@{${group.id} != null
                    ? '/category-groups/edit/' + ${group.id}
                    : '/category-groups/new'}"

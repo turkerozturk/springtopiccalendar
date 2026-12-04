@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Attachments</title>
+    <link rel="stylesheet" th:href="@{/webjars/bootstrap/css/bootstrap.min.css}">
+    <link rel="stylesheet" th:href="@{/webjars/font-awesome/css/all.min.css}">
+</head>
+<body>
+<main class="container my-3" style="max-width: 60rem">
+    <div th:replace="~{fragments/fragnavigation :: fragnavigation}"></div>
+    <header class="d-flex align-items-start justify-content-between flex-wrap gap-2 mb-3">
+        <h1 class="h4 mb-0 text-break" th:text="|Attachments · ${ownerTitle}|">Attachments</h1>
+        <a class="btn btn-sm btn-outline-secondary" th:href="@{${owner.page(ownerId)}}"
+           th:text="|Back to ${owner.label()}|">Back</a>
+    </header>
+    <form id="attachment-upload" class="border rounded bg-body p-3 mb-3"
+          th:data-upload="@{/attachments/{kind}/{id}/file(kind=${owner.key()},id=${ownerId})}"
+          th:data-csrf-header="${_csrf.headerName}" th:data-csrf-token="${_csrf.token}" th:data-limit="${limitMiB}">
+        <label for="attachment-files" class="form-label">Choose files</label>
+        <div class="d-flex flex-wrap gap-2">
+            <input type="file" id="attachment-files" class="form-control w-auto mw-100" required multiple>
+            <button class="btn btn-primary" type="submit">Upload</button>
+        </div>
+        <p class="small text-body-secondary mt-2 mb-0" th:text="|${limitMiB} MiB per file|"></p>
+        <ul class="small mb-0" id="attachment-upload-results" aria-live="polite"></ul>
+        <a class="btn btn-sm btn-outline-secondary mt-2" id="attachment-upload-reload" hidden
+           th:href="@{/attachments/{kind}/{id}(kind=${owner.key()},id=${ownerId})}">Refresh attachment list</a>
+        <noscript><p class="small mb-0">Enable JavaScript to upload files.</p></noscript>
+    </form>
+    <p th:if="${files.empty}" class="text-body-secondary">No attachments on this page.</p>
+    <ul class="row g-3 list-unstyled">
+        <li class="col-sm-6 col-lg-4" th:each="file : ${files}">
+            <article class="card h-100">
+                <a th:if="${file.image()}" th:href="@{/attachments/file/{id}(id=${file.id})}"
+                   class="d-block p-2 bg-body-tertiary text-center rounded-top">
+                    <img th:src="@{/attachments/file/{id}/content(id=${file.id})}" th:alt="${file.filename}"
+                         loading="lazy" class="img-fluid" style="height: 8rem; max-width: 100%; object-fit: contain;">
+                </a>
+                <div class="card-body">
+                    <h2 class="h6 text-break">
+                        <a th:href="@{/attachments/file/{id}(id=${file.id})}" th:text="${file.filename}"></a>
+                    </h2>
+                    <p class="small text-body-secondary" th:text="|${file.size} bytes · ${file.mime}|"></p>
+                    <a class="btn btn-sm btn-outline-secondary" th:href="@{/attachments/file/{id}/download(id=${file.id})}">Download</a>
+                </div>
+            </article>
+        </li>
+    </ul>
+    <nav class="d-flex gap-2" th:if="${older != null or latest}" aria-label="Attachment pages">
+        <a th:if="${latest}" class="btn btn-sm btn-outline-secondary"
+           th:href="@{/attachments/{kind}/{id}(kind=${owner.key()},id=${ownerId})}">Latest</a>
+        <a th:if="${older != null}" class="btn btn-sm btn-outline-secondary"
+           th:href="@{/attachments/{kind}/{id}(kind=${owner.key()},id=${ownerId},before=${older})}">Older</a>
+    </nav>
+</main>
+<script defer th:src="@{/webjars/bootstrap/js/bootstrap.bundle.min.js}"></script>
+<script type="module" th:src="@{/js/attachment-upload.js}"></script>
+</body>
+</html>

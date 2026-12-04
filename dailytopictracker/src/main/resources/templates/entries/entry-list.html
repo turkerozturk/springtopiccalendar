@@ -106,6 +106,8 @@
                        th:href="@{/entries/edit/{id}(id=${entry.id},categoryId=${entry.topic.category.id},
                                                       returnPage='entryList',listTopicId=${topicId},
                                                       listPage=${entriesPage.number},listSize=${entriesPage.size})}">Edit</a>
+                    <a class="btn btn-sm btn-outline-secondary"
+                       th:href="@{/attachments/entry/{id}(id=${entry.id})}">Attachments</a>
                     <a th:if="${hasNote or (relatedEntryIds != null and relatedEntryIds.contains(entry.id))}"
                        class="btn btn-sm btn-outline-secondary entry-note-link"
                        th:href="@{/entries/{id}/note-full(id=${entry.id},details=true)}"

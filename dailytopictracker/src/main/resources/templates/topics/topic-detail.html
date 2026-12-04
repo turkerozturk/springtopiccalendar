@@ -39,6 +39,7 @@
             <a class="btn btn-outline-secondary"
                th:href="@{/topics/edit/{id}(id=${topic.id},returnPage='topicDetail',listReturn=${topicDetailPath})}">Edit topic</a>
             <a class="btn btn-outline-secondary" th:href="@{/entries(topicId=${topic.id})}">All entries</a>
+            <a class="btn btn-outline-secondary" th:href="@{/attachments/topic/{id}(id=${topic.id})}">Attachments</a>
             <a class="btn btn-outline-secondary" th:href="@{/topics/{id}/deleted-entries(id=${topic.id})}">Deleted entries</a>
             <a class="btn btn-outline-secondary" th:href="@{/entry-network(topicId=${topic.id})}">Entry network</a>
             <a class="btn btn-outline-secondary" th:href="@{/export/loop(topicId=${topic.id})}">Export to Loop</a>

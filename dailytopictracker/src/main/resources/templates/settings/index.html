@@ -99,6 +99,27 @@
             <a class="btn btn-sm btn-outline-secondary" th:href="@{/alarm-sounds}">Manage alarm sounds</a>
         </form>
 
+        <form class="my-3" th:action="@{/settings/attachments}" method="post">
+            <fieldset>
+                <legend class="fs-6 fw-semibold">Attachment storage</legend>
+                <div class="d-flex flex-wrap align-items-end gap-2">
+                    <div>
+                        <label class="form-label mb-1" for="attachments-directory">Directory for new files</label>
+                        <input class="form-control form-control-sm" id="attachments-directory" name="directory" required
+                               th:value="${@attachmentSettings.directory()}">
+                    </div>
+                    <div>
+                        <label class="form-label mb-1" for="attachments-limit">Maximum per file (MiB)</label>
+                        <input class="form-control form-control-sm" id="attachments-limit" name="limitMiB" type="number"
+                               min="1" th:max="${T(com.turkerozturk.dtt.attachments.AttachmentSettings).MAX_MIB}"
+                               th:value="${@attachmentSettings.limitMiB()}" required>
+                    </div>
+                    <button type="submit" class="btn btn-sm btn-outline-primary">Save</button>
+                </div>
+                <p class="form-text mb-0">Existing attachments stay in the directory where they were uploaded.</p>
+            </fieldset>
+        </form>
+
         <form class="my-3" th:action="@{/settings/entry-colors}" method="post">
             <fieldset>
                 <legend class="fs-6 fw-semibold">Entry status colors</legend>

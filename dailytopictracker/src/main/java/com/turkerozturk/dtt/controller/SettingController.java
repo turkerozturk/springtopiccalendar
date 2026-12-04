@@ -27,6 +27,7 @@ import com.turkerozturk.dtt.dto.Gender;
 import com.turkerozturk.dtt.entity.Setting;
 import com.turkerozturk.dtt.commands.CommandCaptureService;
 import com.turkerozturk.dtt.helper.CountdownSettings;
+import com.turkerozturk.dtt.attachments.AttachmentSettings;
 import com.turkerozturk.dtt.helper.EntityIcons;
 import com.turkerozturk.dtt.helper.TrackerAppearance;
 import com.turkerozturk.dtt.service.SettingService;
@@ -49,6 +50,7 @@ public class SettingController {
     private final SettingHelper settingHelper;
     private final TrackerAppearance trackerAppearance;
     private final CountdownSettings countdownSettings;
+    private final AttachmentSettings attachmentSettings;
 
     @GetMapping
     public String page(Model model) {
@@ -108,6 +110,12 @@ public class SettingController {
     public String setCountdownAlarm(@RequestParam(defaultValue = "false") boolean enabled,
                                     @RequestParam int seconds, @RequestParam int gapSeconds) {
         countdownSettings.saveAlarm(enabled, seconds, gapSeconds);
+        return "redirect:/settings";
+    }
+
+    @PostMapping("/attachments")
+    public String setAttachmentSettings(@RequestParam String directory, @RequestParam int limitMiB) {
+        attachmentSettings.save(directory, limitMiB);
         return "redirect:/settings";
     }
 
