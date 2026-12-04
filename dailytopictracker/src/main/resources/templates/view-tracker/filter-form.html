@@ -631,7 +631,7 @@ background: radial-gradient(circle, var(--dtt-neutral-tint, var(--dtt-neutral)) 
     </style>
     <link rel="stylesheet" th:href="@{/css/entity-icons.css}">
     <link rel="stylesheet" th:href="@{/css/tracker-controls.css}">
-    <link rel="stylesheet" th:href="@{/css/tracker-cells.css}">
+    <link rel="stylesheet" th:href="@{/css/tracker-cells.css(v=2)}">
     <link rel="stylesheet" th:href="@{/css/tracker-row-stats.css}">
     <link th:if="${selectedList != null}" rel="stylesheet" th:href="@{/css/custom-topic-lists.css}">
 </head>
@@ -1257,6 +1257,8 @@ background: radial-gradient(circle, var(--dtt-neutral-tint, var(--dtt-neutral)) 
 
             <!--/* ilk sütun Topic adı (sütun sırasını değiştirme veya scriptin bozulmaması için orayı güncelle) */-->
             <td class="left-frozen-topic" id="topic-name" style="width: 100px;"
+                th:classappend="${focusedTopicId != null and topic.id == focusedTopicId ? 'tracker-topic-located' : null}"
+                th:tabindex="${focusedTopicId != null and topic.id == focusedTopicId ? '-1' : null}"
                 th:hx-get="@{/topics/info/{id}(id=${topic.id})}"
                 hx-target="#topicInfoContent"
                 hx-trigger="click"
@@ -2006,8 +2008,8 @@ new source repository URL is https://git.sheetjs.com/sheetjs/sheetjs*/-->
 <script th:if="${trackerMode != null}" defer th:src="@{/js/topic-tag-filter.js}"></script>
 <script th:if="${trackerMode != null}" defer th:src="@{/js/tracker-topic-views.js}"></script>
 <script th:if="${selectedList != null}" defer th:src="@{/js/custom-list-tracker.js}"></script>
-<script defer th:src="@{/js/tracker-view.js}"></script>
-<script th:if="${trackerQuickAdd == true}" defer th:src="@{/js/tracker-quick-add.js}"></script>
+<script defer th:src="@{/js/tracker-view.js(v=2)}"></script>
+<script th:if="${trackerQuickAdd == true}" defer th:src="@{/js/tracker-quick-add.js(v=2)}"></script>
 <p id="tracker-move-status" class="tracker-move-status" role="status" hidden></p>
 <dialog id="tracker-move-alert" class="tracker-move-alert" aria-labelledby="tracker-move-alert-title"
         aria-describedby="tracker-move-alert-message">

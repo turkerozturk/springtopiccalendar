@@ -213,4 +213,13 @@
     applyHeadings();
     applySort();
     controls.hidden = false;
+
+    const locatedTopic = table.querySelector(".tracker-topic-located");
+    if (locatedTopic) {
+        // Scroll after the initial sort and the legacy table layout handlers have run.
+        document.addEventListener("DOMContentLoaded", () => requestAnimationFrame(() => {
+            locatedTopic.focus({ preventScroll: true });
+            locatedTopic.scrollIntoView({ behavior: "instant", block: "center", inline: "nearest" });
+        }), { once: true });
+    }
 })();

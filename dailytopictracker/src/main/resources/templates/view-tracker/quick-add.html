@@ -1,6 +1,7 @@
 <dialog xmlns:th="http://www.thymeleaf.org" class="tracker-move-alert tracker-quick-add" id="tracker-quick-add"
         aria-labelledby="tracker-quick-add-title" th:fragment="dialog"
         th:data-url="@{/entry-filter/quick-add}" th:data-list-id="${selectedList?.id}"
+        th:data-tracker-url="@{/entry-filter/form}"
         th:data-return="${trackerReturn}" th:data-today="${today}" th:data-added="${quickAddedTopic}">
     <form id="tracker-quick-add-form">
         <div class="d-flex justify-content-between align-items-center mb-2">
@@ -18,6 +19,9 @@
             </select>
             <a th:href="@{/categories}" class="small" data-quick-add-no-categories hidden>Manage categories</a>
         </div>
-        <button type="submit" class="btn btn-sm btn-primary w-100 mt-2" data-quick-add-submit disabled>Add for today</button>
+        <div class="d-flex flex-wrap justify-content-end gap-2 mt-2">
+            <button type="button" class="btn btn-sm btn-outline-primary" data-quick-add-go disabled>Go to category tracker</button>
+            <button type="submit" class="btn btn-sm btn-primary" data-quick-add-submit disabled>Add for today</button>
+        </div>
     </form>
 </dialog>

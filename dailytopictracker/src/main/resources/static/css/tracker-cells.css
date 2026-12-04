@@ -203,3 +203,9 @@
     outline: 2px solid var(--bs-primary);
     outline-offset: -2px;
 }
+
+#pivot-table td.tracker-topic-located {
+    background: #fff1c2;
+    color: #493000;
+    box-shadow: inset 0 0 0 2px #916200;
+}

@@ -11,6 +11,7 @@
     const matches = form.querySelector("[data-quick-add-matches]");
     const status = form.querySelector("[data-quick-add-status]");
     const submit = form.querySelector("[data-quick-add-submit]");
+    const go = form.querySelector("[data-quick-add-go]");
     const endpoint = dialog.dataset.url;
     let requested;
     let searchTimer;
@@ -19,7 +20,8 @@
     let categoriesLoaded = false;
     let busy = false;
 
-    function updateSubmit() {
+    function updateActions() {
+        go.disabled = busy || !selected;
         submit.disabled = busy || !(selected || (canCreate && categories.value));
         submit.textContent = canCreate && !selected ? "Create topic & add for today" : "Add for today";
     }
@@ -43,7 +45,7 @@
         selected = null;
         newTopic.hidden = true;
         matches.replaceChildren();
-        updateSubmit();
+        updateActions();
     }
 
     async function lookup(query) {
@@ -73,10 +75,10 @@
                 await loadCategories(signal);
                 if (signal.aborted) return;
                 canCreate = true;
-                newTopic.hidden = false;
+                newTopic.hidden = Boolean(selected);
                 status.textContent = rows.length ? "Select an existing topic or create this name." : "No existing topic matches this name.";
             }
-            updateSubmit();
+            updateActions();
         } catch {
             if (!signal.aborted) status.textContent = "Could not load topics or categories. Change the search to retry.";
         }
@@ -90,7 +92,7 @@
             button.setAttribute("aria-pressed", String(button === item));
         }
         newTopic.hidden = true;
-        updateSubmit();
+        updateActions();
     }
 
     function show() {
@@ -127,7 +129,13 @@
         status.textContent = query ? "Searching…" : "";
         if (query) searchTimer = setTimeout(() => lookup(query), 175);
     });
-    categories.addEventListener("change", updateSubmit);
+    categories.addEventListener("change", updateActions);
+    go.addEventListener("click", () => {
+        if (go.disabled) return;
+        const destination = new URL(dialog.dataset.trackerUrl, location.href);
+        destination.searchParams.set("focusTopicId", selected);
+        location.assign(destination);
+    });
 
     form.addEventListener("submit", async event => {
         event.preventDefault();
@@ -135,7 +143,7 @@
         busy = true;
         name.disabled = true;
         categories.disabled = true;
-        updateSubmit();
+        updateActions();
         status.textContent = "Adding…";
 
         try {
@@ -166,7 +174,7 @@
             busy = false;
             name.disabled = false;
             categories.disabled = false;
-            updateSubmit();
+            updateActions();
         }
     });
 
