@@ -5,3 +5,7 @@
 /release/
 /topicimages/
 /custom-icons/
+
+# Local speech engines, models and countdown media
+technology/
+timer-music/

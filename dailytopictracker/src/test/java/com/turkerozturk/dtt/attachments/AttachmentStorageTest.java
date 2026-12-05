@@ -33,7 +33,7 @@ class AttachmentStorageTest {
         jdbc.update("INSERT INTO categories(id,name,category_group_number) VALUES (1,'Category',1)");
         jdbc.update("INSERT INTO topics(id,name,category_id) VALUES (1,'Topic',1)");
         jdbc.update("INSERT INTO entries(id,topic_id,date_millis_ymd,status) VALUES (1,1,1000,0)");
-        assertEquals(1, Flyway.configure().dataSource(dataSource).load().migrate().migrationsExecuted);
+        assertEquals(1, Flyway.configure().dataSource(dataSource).target("43").load().migrate().migrationsExecuted);
 
         Path files = directory.resolve("files");
         var settings = new AttachmentSettings(null, null) {

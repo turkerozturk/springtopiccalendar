@@ -1,0 +1,9 @@
+<div xmlns:th="http://www.thymeleaf.org" th:fragment="dictation(target)" th:if="${@voiceSettings.dictationEnabled()}"
+     class="d-flex flex-wrap gap-2 align-items-center my-1">
+    <button type="button" class="btn btn-sm btn-outline-secondary"
+            th:data-dictation-target="${target}" th:data-dictation-url="@{/voice/dictate}"
+            th:data-worklet-url="@{/js/dictation-worklet.js}"
+            th:data-csrf-header="${_csrf.headerName}" th:data-csrf-token="${_csrf.token}"
+            aria-pressed="false">Dictate</button>
+    <span class="small text-body-secondary" role="status" data-dictation-status></span>
+</div>

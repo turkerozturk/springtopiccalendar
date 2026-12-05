@@ -3,6 +3,7 @@
     <aside id="dtt-countdown" class="border rounded shadow bg-body text-body p-2" aria-label="Entry countdown"
            th:data-scope="${@countdownSettings.browserScope()}"
            th:data-default-seconds="${@countdownSettings.defaultSeconds()}"
+           th:data-timer-message-url="@{/voice/timer/}"
            th:data-alarm-enabled="${@countdownSettings.alarmEnabled()}"
            th:data-alarm-seconds="${@countdownSettings.alarmSeconds()}"
            th:data-alarm-gap-seconds="${@countdownSettings.alarmGapSeconds()}"
@@ -18,7 +19,7 @@
         </div>
         <div th:replace="~{fragments/countdown :: actions}"></div>
     </aside>
-    <script defer th:src="@{/js/countdown.js(v=2)}"></script>
+    <script defer th:src="@{/js/countdown.js(v=3)}"></script>
 </th:block>
 
 <div xmlns:th="http://www.thymeleaf.org" th:fragment="actions" class="mt-2" data-countdown-actions hidden>

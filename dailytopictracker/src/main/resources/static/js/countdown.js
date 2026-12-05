@@ -1,6 +1,6 @@
 (() => {
     const widget = document.getElementById("dtt-countdown");
-    if (!widget) return;
+    if (!widget || window.dttCountdown) return;
 
     const modal = document.getElementById("statusModal");
     const key = "dtt.countdown." + widget.dataset.scope;
@@ -11,6 +11,7 @@
     let audio;
     let ringing;
     let pendingAlarm;
+    let cue;
     let loadedClip;
     let audioFailed = false;
     const alarmEnabled = widget.dataset.alarmEnabled === "true";
@@ -99,7 +100,7 @@
         save.hidden = !result || elapsed(timer) < 1;
         sound.hidden = !alarmEnabled || !timer || timer.phase === "stopped" ||
             (!audioFailed && audio?.state === "running");
-        actions.querySelector("[data-countdown-silence]").hidden = !(ringing || pendingAlarm) || !timer;
+        actions.querySelector("[data-countdown-silence]").hidden = !(ringing || pendingAlarm || cue) || !timer;
         stop.disabled = reset.disabled = save.disabled = saving;
         setText(reset, result ? "Discard" : "Reset");
     }
@@ -119,12 +120,56 @@
 
     function silence() {
         pendingAlarm = null;
+        stopCue();
         audioFailed = false;
         if (ringing) {
             ringing.stop();
             ringing = null;
         }
         render();
+    }
+
+    function stopCue() {
+        if (!cue) return;
+        cue.abort.abort();
+        if (cue.source) cue.source.stop();
+        cue = null;
+    }
+
+    async function playCue(timer, phase) {
+        stopCue();
+        const request = { abort: new AbortController(), phase };
+        cue = request;
+        render();
+        try {
+            const url = widget.dataset.timerMessageUrl + encodeURIComponent(timer.topicId) + "/" + phase;
+            const response = await fetch(url, { signal: request.abort.signal });
+            if (response.status === 204) return false;
+            if (!response.ok || !response.headers.get("Content-Type")?.startsWith("audio/")) {
+                throw new Error("Countdown message audio unavailable");
+            }
+            const clip = await audio.decodeAudioData(await response.arrayBuffer());
+            if (cue !== request || state?.runId !== timer.runId) return false;
+            const source = audio.createBufferSource();
+            request.source = source;
+            source.buffer = clip;
+            source.connect(audio.destination);
+            source.onended = () => {
+                source.disconnect();
+                if (cue === request) cue = null;
+                render();
+            };
+            source.start();
+            return true;
+        } catch {
+            if (phase !== "END" && !request.abort.signal.aborted) {
+                errorMessage = "Could not play a countdown message.";
+            }
+            return false;
+        } finally {
+            if (cue === request && !request.source) cue = null;
+            render();
+        }
     }
 
     function loadClip(key) {
@@ -149,13 +194,15 @@
     }
 
     async function alarm() {
-        if (!alarmEnabled || audio?.state !== "running" || ringing || pendingAlarm) return;
+        if (!alarmEnabled || audio?.state !== "running" || ringing || pendingAlarm || cue?.source && cue.phase === "END") return;
 
         const run = { id: state.runId };
         pendingAlarm = run;
         audioFailed = false;
         render();
         try {
+            if (await playCue(state, "END")) return;
+            if (pendingAlarm !== run || state?.runId !== run.id) return;
             const clip = await loadClip(state.alarmSound);
             if (pendingAlarm !== run || state?.runId !== run.id) return;
 
@@ -207,6 +254,19 @@
         render();
     }
 
+    function halfway() {
+        if (!alarmEnabled || audio?.state !== "running" || state.midpointPlayed ||
+            remaining(state) > state.durationMs / 2) return;
+        const stored = readState();
+        if (storageAvailable && (stored?.runId !== state.runId || stored?.phase !== "running")) return;
+        if (stored?.midpointPlayed) {
+            state = stored;
+            return;
+        }
+        storeState({ ...state, midpointPlayed: true });
+        void playCue(state, "DURING");
+    }
+
     function tick() {
         if (state?.phase === "running" && remaining(state) === 0) {
             // A tab that already observed expiry has stored the result for the other tabs.
@@ -217,24 +277,31 @@
                 return;
             }
             storeState({ ...state, phase: "finished", remainingMs: 0, deadline: null });
+            stopCue();
             void alarm();
         } else if (state) {
+            if (state.phase === "running") halfway();
             render();
         }
     }
 
     function toggle() {
         if (!state && currentEntry) {
-            void enableSound();
+            const audioReady = enableSound();
             const durationMs = (currentEntry.countdownSeconds ?? defaultSeconds) * 1000;
             storeState({ ...currentEntry, runId: runId(), durationMs, remainingMs: durationMs,
                 deadline: Date.now() + durationMs, phase: "running" });
+            const timer = state;
+            void audioReady.then(() => {
+                if (state === timer && audio?.state === "running") void playCue(timer, "START");
+            });
         } else if (state?.phase === "running") {
             const left = remaining(state);
             if (!left) {
                 tick();
                 return;
             }
+            stopCue();
             storeState({ ...state, remainingMs: left, deadline: null, phase: "paused" });
         } else if (state?.phase === "paused") {
             void enableSound();
@@ -282,6 +349,7 @@
         root.querySelector("[data-countdown-stop]").addEventListener("click", () => {
             tick();
             if (state?.phase === "running" || state?.phase === "paused") {
+                stopCue();
                 storeState({ ...state, phase: "stopped", remainingMs: remaining(state), deadline: null });
             }
         });
@@ -304,7 +372,10 @@
         state = readState();
         errorMessage = "";
         if (state?.runId !== previousRun) silence();
-        else render();
+        else {
+            if (["paused", "stopped", "finished"].includes(state?.phase)) stopCue();
+            render();
+        }
     });
     window.addEventListener("pageshow", event => {
         if (event.persisted && storageAvailable) state = readState();

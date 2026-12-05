@@ -200,6 +200,7 @@
             <!-- markdown easymde -->
             <label for="note_content" class="col-sm-2 col-form-label col-form-label-sm">Note:</label>
             <div class="col-sm-9">
+                <div th:replace="~{fragments/voice :: dictation('note_content')}"></div>
                 <textarea th:field="*{note.content}" id="note_content" rows="8" class="form-control"
                           th:attr="tabindex=${nativeEntryDate ? null : 10},autofocus=${nativeEntryDate ? null : 'autofocus'}"></textarea>
             </div>
@@ -491,6 +492,7 @@ document.addEventListener('DOMContentLoaded', () => {
             "guide"
         ]
     });
+    document.getElementById("note_content").dttCodeMirror = easyMDE.codemirror;
 
     // Paste event yakalar fakat devredisi biraktim cunku link yerine, image link eklemek istenirse zorluk olmasin.
     /*

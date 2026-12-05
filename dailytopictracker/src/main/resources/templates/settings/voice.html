@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Voice and countdown messages</title>
+    <link rel="stylesheet" th:href="@{/webjars/bootstrap/css/bootstrap.min.css}">
+    <link rel="stylesheet" th:href="@{/webjars/font-awesome/css/all.min.css}">
+</head>
+<body>
+<main class="container py-3" style="max-width:54rem">
+    <div th:replace="~{fragments/fragnavigation :: fragnavigation}"></div>
+    <header class="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-3">
+        <h1 class="h4">Voice and countdown messages</h1>
+        <a class="btn btn-sm btn-outline-secondary" th:href="@{/settings}">Settings</a>
+    </header>
+    <form class="vstack gap-3 rounded border p-3 my-3" method="post" th:action="@{/settings/voice}">
+        <div>
+            <label class="form-check mb-2">
+                <input class="form-check-input" type="checkbox" name="dictation" value="true"
+                       th:checked="${@voiceSettings.dictationEnabled()}"> Enable Vosk dictation
+            </label>
+            <label for="vosk-model" class="form-label">Vosk model folder</label>
+            <input id="vosk-model" class="form-control" name="voskModel" required maxlength="1000"
+                   th:value="${@voiceSettings.voskModel()}">
+        </div>
+        <div>
+            <label class="form-check mb-2">
+                <input class="form-check-input" type="checkbox" name="speech" value="true"
+                       th:checked="${@voiceSettings.speechEnabled()}"> Enable Piper text to speech
+            </label>
+            <label for="piper-model" class="form-label">Piper voice model (.onnx)</label>
+            <input id="piper-model" class="form-control" name="piperModel" required maxlength="1000"
+                   th:value="${@voiceSettings.piperModel()}">
+            <div class="form-text">Keep the matching .onnx.json file beside the model.</div>
+        </div>
+        <div>
+            <label for="music-root" class="form-label">Countdown music folder</label>
+            <input id="music-root" class="form-control" name="musicRoot" required maxlength="1000"
+                   th:value="${@voiceSettings.musicRoot()}">
+            <div class="form-text">Relative settings paths start from the application's working directory.</div>
+        </div>
+        <button class="btn btn-primary align-self-start" type="submit">Save voice settings</button>
+    </form>
+
+    <section id="timer-messages" aria-labelledby="timer-messages-title">
+        <h2 class="h5" id="timer-messages-title">Countdown messages</h2>
+        <p class="form-text">Add a message here, then assign it from the topic's edit page.
+            For audio, enter a file or folder path within the music folder. A folder plays one random track from that folder.</p>
+        <details class="border rounded p-3 mb-2" open>
+            <summary>Add message</summary>
+        <form th:fragment="messageForm(message)" method="post" class="vstack gap-2 mt-3"
+              th:action="@{/settings/voice/messages}">
+            <input th:if="${message != null}" type="hidden" name="id" th:value="${message.id()}">
+            <label>Name
+                <input class="form-control" name="name" required maxlength="120"
+                       th:value="${message?.name()}">
+            </label>
+            <label>Type
+                <select name="kind" class="form-select">
+                    <option th:each="kind : ${kinds}" th:value="${kind}" th:selected="${kind == message?.kind()}"
+                            th:text="${kind.name() == 'TEXT' ? 'Spoken text' : (kind.name() == 'AUDIO_FILE' ? 'Audio file' : 'Audio folder')}"></option>
+                </select>
+            </label>
+            <label>Text or audio path
+                <textarea name="content" class="form-control" rows="2" required maxlength="500" th:text="${message?.content()}"></textarea>
+            </label>
+            <button class="btn btn-sm btn-primary align-self-start" type="submit">Save message</button>
+        </form>
+        </details>
+        <details class="border rounded p-3 mb-2" th:each="message : ${messages}">
+            <summary class="text-break" th:text="${message.name()}"></summary>
+            <form th:replace="~{settings/voice :: messageForm(${message})}"></form>
+            <form method="post" class="mt-2" th:action="@{/settings/voice/messages/{id}/delete(id=${message.id()})}"
+                  onsubmit="return confirm('Delete this message and remove it from all countdowns?')">
+                <button class="btn btn-sm btn-outline-danger" type="submit">Delete message</button>
+            </form>
+        </details>
+    </section>
+</main>
+</body>
+</html>

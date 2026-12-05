@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Topic countdown messages</title>
+    <link rel="stylesheet" th:href="@{/webjars/bootstrap/css/bootstrap.min.css}">
+    <link rel="stylesheet" th:href="@{/webjars/font-awesome/css/all.min.css}">
+</head>
+<body>
+<main class="container py-3" style="max-width:48rem">
+    <div th:replace="~{fragments/fragnavigation :: fragnavigation}"></div>
+    <h1 class="h4 mt-3 text-break" th:text="|Countdown messages · ${topic.name}|"></h1>
+    <nav class="d-flex gap-2 flex-wrap my-3" aria-label="Countdown message navigation">
+        <a class="btn btn-sm btn-outline-secondary" th:href="@{/topics/edit/{id}(id=${topic.id})}">Back to edit topic</a>
+        <a class="btn btn-sm btn-outline-secondary" th:href="@{/settings/voice#timer-messages}">Manage messages</a>
+    </nav>
+    <form class="vstack gap-3 border rounded p-3" method="post" th:action="@{/topics/{id}/timer-messages(id=${topic.id})}">
+        <label th:each="phase : ${phases}">
+            <span th:text="${phase.name() == 'START' ? 'At start' : (phase.name() == 'DURING' ? 'Halfway through' : 'At completion')}"></span>
+            <select class="form-select" th:name="${#strings.toLowerCase(phase.name())}">
+                <option value="0">— No message —</option>
+                <option th:each="message : ${messages}" th:value="${message.id()}"
+                        th:selected="${assignments.get(phase.name()) == message.id()}" th:text="${message.name()}"></option>
+            </select>
+        </label>
+        <p class="form-text mb-0">A completion message plays once. The usual countdown alarm is used when the message is absent or unavailable.</p>
+        <button class="btn btn-primary align-self-start" type="submit">Save countdown messages</button>
+    </form>
+</main>
+</body>
+</html>

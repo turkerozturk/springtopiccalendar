@@ -38,6 +38,7 @@
                 </div>
                 <p id="command-date-help" class="small text-body-secondary mb-3">Undated commands and relative dates use the reference date.</p>
                 <label class="form-label fw-semibold" id="command-input-label" for="command-input">Commands</label>
+                <div th:replace="~{fragments/voice :: dictation('command-input')}"></div>
                 <textarea id="command-input" class="form-control font-monospace mb-2"
                           rows="14" maxlength="32768" aria-describedby="command-help" spellcheck="false"
                           placeholder="'today' Taksim den Sirkeci ye &quot;3 km Yürüyüş&quot; yaptım."></textarea>

@@ -91,3 +91,25 @@ Developer: Turker Ozturk
 
 ![Screenshot](screenshots/dttweb20250407.jpg)
 
+
+### Optional voice features
+
+Open **Settings → Voice and countdown messages** to enable Vosk dictation or Piper
+text-to-speech. Both start disabled. The default paths use the TODABO
+`technology/stt/vosk/models/tr` and
+`technology/tts/piper/models/tr_TR-dfki-medium.onnx` layout. Copy the model
+directories to the machine running DTT or enter their absolute paths in Settings.
+The Piper `.onnx.json` configuration goes beside its model. Keep these files
+outside Git and include them in your own backups if needed.
+
+Click **Dictate**, speak, then click **Stop dictation** to insert the recognized
+text into the editor. Recording is limited to one minute at a time. Browser
+microphone access requires HTTPS or localhost. The browser sends audio to your
+DTT server, which performs recognition and returns text.
+
+Create text, audio file or audio folder messages in Settings and assign them
+from a saved topic's **Countdown messages** link. Playback runs in the browser
+at start, halfway and completion. A folder plays one random supported audio
+file from that folder. The existing alarm plays at completion if the assigned
+message is unavailable. Countdown audio needs an open DTT tab and browser
+audio permission.

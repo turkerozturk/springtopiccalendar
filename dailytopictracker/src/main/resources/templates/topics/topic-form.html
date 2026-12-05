@@ -84,6 +84,7 @@
                              th:text="${topic.id == null ? 'One extra tag per line. The selected category is added automatically.' : 'One tag per line. Spaces within a tag are allowed.'}"></div>
                     </div>
                     <label for="description" class="form-label">Description (Markdown)</label>
+                    <div th:replace="~{fragments/voice :: dictation('description')}"></div>
                     <textarea id="description" th:field="*{description}" class="form-control" rows="12"></textarea>
                 </section>
             </div>
@@ -150,6 +151,8 @@
                     </div>
                     <div class="form-text mt-n2 mb-3" id="weight-help">Default is 0. Use −1 for low priority.</div>
                     <div class="mb-3">
+                        <a th:if="${topic.id != null}" class="btn btn-sm btn-outline-secondary mb-2"
+                           th:href="@{/topics/{id}/timer-messages(id=${topic.id})}">Countdown messages</a>
                         <label for="topic-countdown" class="form-label">Countdown (minutes)</label>
                         <input type="text" inputmode="decimal" id="topic-countdown" name="countdownMinutes"
                                class="form-control" maxlength="14" aria-describedby="topic-countdown-help"

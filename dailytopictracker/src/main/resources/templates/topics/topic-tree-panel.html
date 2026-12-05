@@ -28,6 +28,7 @@
             </div>
         </div>
         <label for="tree-entry-note" class="form-label">Note (Markdown)</label>
+        <div th:replace="~{fragments/voice :: dictation('tree-entry-note')}"></div>
         <textarea class="form-control mb-2" id="tree-entry-note" name="note.content" rows="4"></textarea>
         <button type="submit" class="btn btn-primary">Save entry</button>
         <p data-tree-entry-message role="status" th:text="${saved ? 'Entry saved.' : ''}"

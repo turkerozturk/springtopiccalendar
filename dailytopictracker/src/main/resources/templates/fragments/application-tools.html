@@ -1,4 +1,5 @@
 <th:block xmlns:th="http://www.thymeleaf.org" th:fragment="tools">
+    <script th:if="${@voiceSettings.dictationEnabled()}" defer th:src="@{/js/dictation.js}"></script>
     <th:block th:replace="~{fragments/countdown :: widget}"></th:block>
     <link rel="stylesheet" th:href="@{/css/topic-finder.css}">
     <dialog th:replace="~{view-tracker/quick-add :: dialog(${trackerQuickAdd == true})}"></dialog>

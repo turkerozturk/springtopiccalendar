@@ -108,6 +108,7 @@
         ]
     });
     const cm = editor.codemirror;
+    document.getElementById('description').dttCodeMirror = cm;
     const input = cm.getInputField();
     input.setAttribute('aria-label', 'Description (Markdown)');
     const shortcuts = cm.getOption('extraKeys');
