@@ -115,7 +115,8 @@ public class TrackerEntryController {
         }
         Entry saved = entryRepository.saveAndFlush(entry);
         topicService.updateTopicStatus(request.topicId());
-        return CellEntry.from(saved, stats(saved.getTopic(), request.rangeStart(), request.rangeEnd()));
+        return CellEntry.from(saved, stats(saved.getTopic(), request.rangeStart(), request.rangeEnd()),
+                hasUpcomingEntry(saved.getTopic(), request.upcomingFrom()));
     }
 
     @PostMapping("/{id}/countdown")
@@ -204,9 +205,12 @@ public class TrackerEntryController {
     }
 
     private DeletedCellEntry rowAfterRemoval(Topic topic, LocalDate start, LocalDate end, LocalDate upcomingFrom) {
-        Boolean stillUpcoming = upcomingFrom == null ? null : entryRepository.existsByTopicIdAndDateMillisYmdGreaterThanEqual(
+        return new DeletedCellEntry(topic.getPredictionDate(), stats(topic, start, end), hasUpcomingEntry(topic, upcomingFrom));
+    }
+
+    private Boolean hasUpcomingEntry(Topic topic, LocalDate upcomingFrom) {
+        return upcomingFrom == null ? null : entryRepository.existsByTopicIdAndDateMillisYmdGreaterThanEqual(
                 topic.getId(), upcomingFrom.atStartOfDay(timeZoneProvider.getZoneId()).toInstant().toEpochMilli());
-        return new DeletedCellEntry(topic.getPredictionDate(), stats(topic, start, end), stillUpcoming);
     }
 
     private TrackerRowStats stats(Topic topic, LocalDate start, LocalDate end) {
@@ -233,16 +237,20 @@ public class TrackerEntryController {
     public record MovedCellEntry(DeletedCellEntry source, CellEntry target) {}
 
     public record CellUpdate(Long entryId, Long topicId, LocalDate localDate, String content, Integer status,
-                             LocalDate rangeStart, LocalDate rangeEnd) {
+                             LocalDate rangeStart, LocalDate rangeEnd, LocalDate upcomingFrom) {
     }
 
     public record CellEntry(Long id, Integer status, String content, boolean hasNote, LocalDate predictionDate,
-                            TrackerRowStats stats, Integer countdownSeconds, String countdownAlarmSound) {
+                            TrackerRowStats stats, Integer countdownSeconds, String countdownAlarmSound, Boolean stillUpcoming) {
         private static CellEntry from(Entry entry, TrackerRowStats stats) {
+            return from(entry, stats, null);
+        }
+
+        private static CellEntry from(Entry entry, TrackerRowStats stats, Boolean stillUpcoming) {
             String content = entry.getNote() == null ? null : entry.getNote().getContent();
             return new CellEntry(entry.getId(), entry.getStatus(), content == null ? "" : content,
                     content != null && !content.isBlank(), entry.getTopic().getPredictionDate(),
-                    stats, entry.getTopic().getCountdownSeconds(), entry.getTopic().getCountdownAlarmSound());
+                    stats, entry.getTopic().getCountdownSeconds(), entry.getTopic().getCountdownAlarmSound(), stillUpcoming);
         }
     }
 

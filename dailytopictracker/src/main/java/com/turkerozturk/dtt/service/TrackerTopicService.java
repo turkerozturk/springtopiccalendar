@@ -36,7 +36,8 @@ public class TrackerTopicService {
     }
 
     @Transactional(readOnly = true)
-    public Page<Topic> browse(Long listId, Long profileId, Long entryFrom, List<String> include, List<String> exclude,
+    public Page<Topic> browse(Long listId, Long profileId, Long entryFrom, Long predictionFrom, Long predictionThrough,
+                              List<String> include, List<String> exclude,
                               int pageIndex, int size) {
         var filter = new StringBuilder(" FROM topics t WHERE 1=1");
         var params = new MapSqlParameterSource();
@@ -54,9 +55,14 @@ public class TrackerTopicService {
         }
         if (entryFrom != null) {
             filter.append("""
-                     AND EXISTS (SELECT 1 FROM entries e WHERE e.topic_id = t.id AND e.date_millis_ymd >= :entryFrom)
+                     AND (EXISTS (SELECT 1 FROM entries e WHERE e.topic_id = t.id AND e.date_millis_ymd >= :entryFrom)
                     """);
             params.addValue("entryFrom", entryFrom);
+            if (predictionThrough != null) {
+                filter.append(" OR t.prediction_date_millis_ymd BETWEEN :predictionFrom AND :predictionThrough");
+                params.addValue("predictionFrom", predictionFrom).addValue("predictionThrough", predictionThrough);
+            }
+            filter.append(")");
         }
         TopicTagService.appendTopicFilter(filter, params, include, exclude);
 

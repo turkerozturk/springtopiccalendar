@@ -29,11 +29,13 @@
 
 <div class="container my-4" style="max-width: 600px;">
 
-    <div class="mb-3">
+    <div class="d-flex flex-wrap gap-2 mb-3">
         <a href="/" class="btn btn-sm">Home</a>
 
 
         <a th:href="@{${categoryListPath != null ? categoryListPath : '/categories'}}" class="btn btn-sm">Categories</a>
+        <a th:if="${categoryDTO.id != null}" th:href="@{/attachments/category/{id}(id=${categoryDTO.id})}"
+           class="btn btn-sm btn-outline-secondary" target="_blank" rel="noopener">Attachments</a>
     </div>
 
     <!-- Başlık (Edit veya Create) -->

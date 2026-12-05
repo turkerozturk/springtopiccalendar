@@ -67,6 +67,16 @@
             <p class="small text-body-secondary w-100 mb-0">Applies to empty past cells. Set to 0% to turn shading off.</p>
         </form>
 
+        <form class="d-flex flex-wrap align-items-end gap-2 my-3" th:action="@{/settings/date-display}" method="post">
+            <div>
+                <label class="form-label mb-1" for="display-date-format">Date display format</label>
+                <select id="display-date-format" class="form-select form-select-sm" name="pattern">
+                    <option th:each="pattern : ${@dateDisplay.patterns()}" th:value="${pattern}"
+                            th:selected="${pattern == @dateDisplay.pattern()}" th:text="${pattern}"></option>
+                </select>
+            </div>
+            <button type="submit" class="btn btn-sm btn-primary">Save date format</button>
+        </form>
         <a class="btn btn-sm btn-outline-secondary my-2" th:href="@{/settings/voice}">Voice and countdown messages</a>
         <form class="d-flex flex-wrap align-items-end gap-2 my-3" th:action="@{/settings/countdown}" method="post">
             <div>

@@ -21,6 +21,8 @@
 package com.turkerozturk.dtt.controller;
 
 import com.turkerozturk.dtt.entity.CategoryGroup;
+import com.turkerozturk.dtt.helper.DateDisplay;
+import com.turkerozturk.dtt.helper.UpcomingTrackerSettings;
 import com.turkerozturk.dtt.service.CategoryService;
 import com.turkerozturk.dtt.service.CategoryProfileService;
 import com.turkerozturk.dtt.service.TopicTagService;
@@ -62,12 +64,7 @@ import java.util.stream.IntStream;
 @Controller
 @RequestMapping("/entry-filter")
 public class EntryFilterController {
-
-    @Value("${pivot.table.date.format:yyyy-MM-dd}")
-    private String dateFormat;
-
-    @Value("${pivot.table.date.format.title:yyyy-MM-dd EEEE}")
-    private String dateFormatTitle;
+    private static final LocalDate LAST_DATE = LocalDate.of(9999, 12, 31);
 
     // topiclist satirlarini dile gore dogru siralamak icin
     @Value("${app.locale:en}")
@@ -83,12 +80,14 @@ public class EntryFilterController {
     private final TopicTagService tags;
     private final TrackerTopicService trackerTopics;
     private final CustomTopicListService customLists;
+    private final UpcomingTrackerSettings upcomingSettings;
+    private final DateDisplay dateDisplay;
 
     public EntryFilterController(AppTimeZoneProvider timeZoneProvider,
                                  TopicService topicService,
                                  FilterService filterService, CategoryService categoryService,
                                  CategoryProfileService profiles, TopicTagService tags, TrackerTopicService trackerTopics,
-                                 CustomTopicListService customLists) {
+                                 CustomTopicListService customLists, UpcomingTrackerSettings upcomingSettings, DateDisplay dateDisplay) {
         this.timeZoneProvider = timeZoneProvider;
         this.topicService = topicService;
         this.filterService = filterService;
@@ -97,6 +96,8 @@ public class EntryFilterController {
         this.tags = tags;
         this.trackerTopics = trackerTopics;
         this.customLists = customLists;
+        this.upcomingSettings = upcomingSettings;
+        this.dateDisplay = dateDisplay;
     }
 
     @Value("${week.start.day:MONDAY}")
@@ -107,6 +108,37 @@ public class EntryFilterController {
 
     @Value("${tracker.date-range.after-days:7}")
     private int nextRangeDays;
+
+    @PostMapping("/upcoming")
+    public String applyUpcoming(@RequestParam(defaultValue = "30") int size,
+                                @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+                                @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate shownRangeStart,
+                                @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate referenceDate,
+                                @RequestParam(defaultValue = "0") int referenceStep,
+                                @RequestParam(defaultValue = "false") boolean includePredictions,
+                                @RequestParam int predictionDays,
+                                @RequestParam MultiValueMap<String, String> query) {
+        if (Math.abs((long) referenceStep) > 1 || predictionDays < 0 || predictionDays > UpcomingTrackerSettings.MAX_DAYS) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid prediction window or reference step");
+        }
+        if (referenceStep != 0) {
+            LocalDate base = referenceDate == null ? LocalDate.now(timeZoneProvider.getZoneId()) : referenceDate;
+            referenceDate = base.plusDays(referenceStep);
+            if (Objects.equals(from, shownRangeStart)) from = null;
+        }
+        if (referenceDate != null && (referenceDate.getYear() < 1 || referenceDate.getYear() > 9999)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid reference date");
+        }
+        upcomingSettings.save(includePredictions, predictionDays);
+        var url = UriComponentsBuilder.fromPath("/entry-filter/upcoming")
+                .queryParam("size", Math.max(1, Math.min(100, size))).queryParam("tags", 1);
+        if (from != null) url.queryParam("from", from);
+        if (referenceDate != null) url.queryParam("referenceDate", referenceDate);
+        for (String key : List.of("includeTag", "excludeTag")) {
+            query.getOrDefault(key, List.of()).forEach(tag -> url.queryParam(key, UriUtils.encode(tag, StandardCharsets.UTF_8)));
+        }
+        return "redirect:" + url.build(true).toUriString();
+    }
 
     @GetMapping("/{view:upcoming|all-topics|list}")
     public String browseTopics(@PathVariable String view, Model model,
@@ -148,7 +180,15 @@ public class EntryFilterController {
         var exclude = query.getOrDefault("excludeTag", List.of()).stream().filter(tag -> !tag.isBlank()).distinct().toList();
         var profile = !listView || useProfile ? profiles.getActiveProfile().orElse(null) : null;
         Long entryFrom = upcoming ? reference.atStartOfDay(zone).toInstant().toEpochMilli() : null;
-        var topics = trackerTopics.browse(listView ? listId : null, profile == null ? null : profile.getId(), entryFrom, include, exclude,
+        int predictionDays = listView || !upcoming ? 0 : upcomingSettings.days();
+        boolean includePredictions = !listView && upcoming && upcomingSettings.enabled();
+        LocalDate predictionStart = includePredictions ? today : null;
+        LocalDate predictionEnd = predictionStart == null ? null : predictionStart.plusDays(predictionDays);
+        if (predictionEnd != null && predictionEnd.isAfter(LAST_DATE)) predictionEnd = LAST_DATE;
+        Long predictionFrom = predictionStart == null ? null : predictionStart.atStartOfDay(zone).toInstant().toEpochMilli();
+        Long predictionThrough = predictionEnd == null ? null : predictionEnd.atStartOfDay(zone).toInstant().toEpochMilli();
+        var topics = trackerTopics.browse(listView ? listId : null, profile == null ? null : profile.getId(), entryFrom,
+                predictionFrom, predictionThrough, include, exclude,
                 Math.max(1, page) - 1, Math.max(1, Math.min(100, size)));
 
         List<Topic> rows = new ArrayList<>(topics.getContent());
@@ -228,6 +268,10 @@ public class EntryFilterController {
                 : url.apply(defaultStart, currentPage));
         model.addAttribute("trackerReferenceDate", referenceControls ? reference : null);
         model.addAttribute("trackerUpcomingFrom", upcoming ? reference : null);
+        model.addAttribute("trackerPredictionStart", predictionStart);
+        model.addAttribute("trackerPredictionEnd", predictionEnd);
+        model.addAttribute("trackerPredictionDays", predictionDays);
+        model.addAttribute("trackerPredictionMaxDays", UpcomingTrackerSettings.MAX_DAYS);
         model.addAttribute("trackerRangeStart", referenceControls ? from : start);
         model.addAttribute("trackerMaxRangeStart", lastStart);
         model.addAttribute("trackerPagePrevious", topics.hasPrevious() ? url.apply(from, currentPage - 1) : null);
@@ -238,8 +282,8 @@ public class EntryFilterController {
         model.addAttribute("excludeTags", exclude);
         model.addAttribute("filterDto", filter);
         model.addAttribute("pivotData", pivot);
-        model.addAttribute("dateFormat", dateFormat);
-        model.addAttribute("dateFormatTitle", dateFormatTitle);
+        model.addAttribute("dateFormat", dateDisplay.pattern() + " EEE");
+        model.addAttribute("dateFormatTitle", dateDisplay.pattern() + " EEEE");
         model.addAttribute("startOfWeek", week);
         model.addAttribute("today", today);
         model.addAttribute("zoneId", zone);
@@ -347,8 +391,8 @@ public class EntryFilterController {
                     filterDto.getEntriesThreshold());
             model.addAttribute("pivotData", pivotData);      // Pivot tablo
         }
-        model.addAttribute("dateFormat", dateFormat);
-        model.addAttribute("dateFormatTitle", dateFormatTitle);
+        model.addAttribute("dateFormat", dateDisplay.pattern() + " EEE");
+        model.addAttribute("dateFormatTitle", dateDisplay.pattern() + " EEEE");
         // Bugünün tarihini modele ekleyelim
 
 
@@ -488,8 +532,8 @@ public class EntryFilterController {
 
             model.addAttribute("pivotData", pivotData);      // Pivot tablo
         }
-        model.addAttribute("dateFormat", dateFormat);
-        model.addAttribute("dateFormatTitle", dateFormatTitle);
+        model.addAttribute("dateFormat", dateDisplay.pattern() + " EEE");
+        model.addAttribute("dateFormatTitle", dateDisplay.pattern() + " EEEE");
         // Bugünün tarihini modele ekleyelim
         ZoneId zoneId = timeZoneProvider.getZoneId();  // Hazır metodunuz
         LocalDate today = LocalDate.now(zoneId);       // Şu anki tarih ve saat dilimini kullan
@@ -561,8 +605,8 @@ public class EntryFilterController {
                     filterDto.getEntriesThreshold());
             model.addAttribute("pivotData", pivotData);      // Pivot tablo
         }
-        model.addAttribute("dateFormat", dateFormat);
-        model.addAttribute("dateFormatTitle", dateFormatTitle);
+        model.addAttribute("dateFormat", dateDisplay.pattern() + " EEE");
+        model.addAttribute("dateFormatTitle", dateDisplay.pattern() + " EEEE");
         // Bugünün tarihini modele ekleyelim
         ZoneId zoneId = timeZoneProvider.getZoneId();  // Hazır metodunuz
         LocalDate today = LocalDate.now(zoneId);       // Şu anki tarih ve saat dilimini kullan
@@ -638,8 +682,8 @@ public class EntryFilterController {
                     filterDto.getEntriesThreshold());
             model.addAttribute("pivotData", pivotData);      // Pivot tablo
         }
-        model.addAttribute("dateFormat", dateFormat);
-        model.addAttribute("dateFormatTitle", dateFormatTitle);
+        model.addAttribute("dateFormat", dateDisplay.pattern() + " EEE");
+        model.addAttribute("dateFormatTitle", dateDisplay.pattern() + " EEEE");
         // Bugünün tarihini modele ekleyelim
         ZoneId zoneId = timeZoneProvider.getZoneId();  // Hazır metodunuz
         LocalDate today = LocalDate.now(zoneId);       // Şu anki tarih ve saat dilimini kullan
@@ -880,8 +924,8 @@ public class EntryFilterController {
                     filterDto.getEntriesThreshold());
             model.addAttribute("pivotData", pivotData);      // Pivot tablo
         }
-        model.addAttribute("dateFormat", dateFormat);
-        model.addAttribute("dateFormatTitle", dateFormatTitle);
+        model.addAttribute("dateFormat", dateDisplay.pattern() + " EEE");
+        model.addAttribute("dateFormatTitle", dateDisplay.pattern() + " EEEE");
         // Bugünün tarihini modele ekleyelim
         ZoneId zoneId = timeZoneProvider.getZoneId();  // Hazır metodunuz
         LocalDate today = LocalDate.now(zoneId);       // Şu anki tarih ve saat dilimini kullan
@@ -961,8 +1005,8 @@ public class EntryFilterController {
         }
 
         // 5) ortak model attrs
-        model.addAttribute("dateFormat", dateFormat);
-        model.addAttribute("dateFormatTitle", dateFormatTitle);
+        model.addAttribute("dateFormat", dateDisplay.pattern() + " EEE");
+        model.addAttribute("dateFormatTitle", dateDisplay.pattern() + " EEEE");
         // Özellikten gelen değeri DayOfWeek'e dönüştür
         DayOfWeek startDay = DayOfWeek.valueOf(startDayOfWeek.toUpperCase());
         LocalDate today = LocalDate.now(timeZoneProvider.getZoneId());

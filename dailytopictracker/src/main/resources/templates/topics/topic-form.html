@@ -38,7 +38,9 @@
         <header class="topic-form-header sticky-top d-flex justify-content-between align-items-center gap-2 flex-wrap
                        rounded border bg-body p-3 mb-3 shadow-sm">
             <h1 class="h4 mb-0" th:text="${topic.id == null ? 'Create topic' : 'Edit topic'}">Edit topic</h1>
-            <div class="d-flex gap-2">
+            <div class="d-flex flex-wrap gap-2">
+                <a th:if="${topic.id != null}" th:href="@{/attachments/topic/{id}(id=${topic.id})}"
+                   class="btn btn-outline-secondary" target="_blank" rel="noopener">Attachments</a>
                 <th:block th:switch="${topicListPath != null ? 'listReturn' : returnPage}">
                     <a th:case="'listReturn'" class="btn btn-outline-secondary" th:href="@{${topicListPath}}">Cancel</a>
                     <a th:case="'pivottable'" class="btn btn-outline-secondary" th:href="@{/entry-filter/return}">Cancel</a>
@@ -112,6 +114,8 @@
                             <input type="date" id="baseDatePicker" class="form-control"
                                    th:value="${topic.baseDateMillisYmd == null ? null :
                                      T(java.time.Instant).ofEpochMilli(topic.baseDateMillisYmd).atZone(T(java.time.ZoneId).systemDefault()).toLocalDate()}">
+                            <output class="small text-body-secondary" for="baseDatePicker" data-date-input="baseDatePicker"
+                                    th:data-date-pattern="${@dateDisplay.pattern()}"></output>
                             <div class="d-flex flex-wrap gap-2 mt-2">
                                 <button type="button" class="btn btn-sm btn-outline-secondary" data-clear-date="base">Clear</button>
                                 <button th:if="${firstDoneEntryDateMillisYmd != null}" type="button"
@@ -125,6 +129,8 @@
                             <input type="date" id="endDatePicker" class="form-control"
                                    th:value="${topic.endDateMillisYmd == null ? null :
                                      T(java.time.Instant).ofEpochMilli(topic.endDateMillisYmd).atZone(T(java.time.ZoneId).systemDefault()).toLocalDate()}">
+                            <output class="small text-body-secondary" for="endDatePicker" data-date-input="endDatePicker"
+                                    th:data-date-pattern="${@dateDisplay.pattern()}"></output>
                             <div class="d-flex flex-wrap gap-2 mt-2">
                                 <button type="button" class="btn btn-sm btn-outline-secondary" data-clear-date="end">Clear</button>
                                 <button type="button" class="btn btn-sm btn-outline-secondary" data-use-date="end"
@@ -210,6 +216,7 @@
     </form>
 </main>
 <script th:src="@{/webjars/easymde/2.18.0/dist/easymde.min.js}"></script>
-<script th:src="@{/js/topic-form.js(v=2)}"></script>
+<script th:src="@{/js/topic-form.js(v=3)}"></script>
+<script defer th:src="@{/js/display-date.js}"></script>
 </body>
 </html>

@@ -27,6 +27,7 @@ import com.turkerozturk.dtt.dto.Gender;
 import com.turkerozturk.dtt.entity.Setting;
 import com.turkerozturk.dtt.commands.CommandCaptureService;
 import com.turkerozturk.dtt.helper.CountdownSettings;
+import com.turkerozturk.dtt.helper.DateDisplay;
 import com.turkerozturk.dtt.attachments.AttachmentSettings;
 import com.turkerozturk.dtt.helper.EntityIcons;
 import com.turkerozturk.dtt.helper.TrackerAppearance;
@@ -50,6 +51,7 @@ public class SettingController {
     private final SettingHelper settingHelper;
     private final TrackerAppearance trackerAppearance;
     private final CountdownSettings countdownSettings;
+    private final DateDisplay dateDisplay;
     private final AttachmentSettings attachmentSettings;
 
     @GetMapping
@@ -69,6 +71,15 @@ public class SettingController {
         model.addAttribute("activityLevels", ActivityLevel.values());
 
         return "settings/index";
+    }
+
+    @PostMapping("/date-display")
+    public String setDateDisplay(@RequestParam String pattern) {
+        if (!dateDisplay.patterns().contains(pattern)) {
+            throw new org.springframework.web.server.ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid date format");
+        }
+        settingService.setValue(DateDisplay.SETTING, pattern);
+        return "redirect:/settings";
     }
 
     @PostMapping("/entity-icons")

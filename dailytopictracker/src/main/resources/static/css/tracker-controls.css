@@ -58,7 +58,8 @@
     gap: .35rem .6rem;
 }
 
-.tracker-topic-filter-form > label {
+.tracker-topic-filter-form > label,
+.tracker-reference-field {
     min-width: 0;
     font-size: .875rem;
 }

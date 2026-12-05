@@ -21,18 +21,39 @@
 
     <link rel="stylesheet" type="text/css" th:href="@{/webjars/font-awesome/css/all.min.css}">
 
-    <link rel="stylesheet" type="text/css" th:href="@{/webjars/bootstrap-datepicker/dist/css/bootstrap-datepicker.css}">
 
     <link rel="stylesheet" type="text/css" href="/webjars/easymde/2.18.0/dist/easymde.min.css">
 
 
     <script defer th:src="@{/js/entry-link-picker.js}"></script>
+    <script defer th:src="@{/js/display-date.js}"></script>
     <th:block th:replace="~{fragments/entry-colors :: entryColors}"></th:block>
     <style>
-        form {
-            background-color: WhiteSmoke;
-            border-radius: 15px;
+        .entry-form-page { max-width: 65rem; }
+        .entry-form-card { min-width: 0; }
+        .entry-form-card legend { float: none; }
+        .entry-fields {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+            gap: .75rem;
+            align-items: start;
         }
+        .entry-status-group label { white-space: nowrap; }
+        .entry-form-card .editor-toolbar:not(.fullscreen) {
+            display: flex;
+            flex-wrap: nowrap;
+            align-items: center;
+            overflow-x: auto;
+            white-space: nowrap;
+            padding-inline: .35rem;
+        }
+        .entry-form-card .editor-toolbar > * { flex-shrink: 0; }
+        .entry-form-card .editor-toolbar button { width: 1.8rem; }
+        @media (max-width: 400px) {
+            .entry-form-card .editor-toolbar:not(.fullscreen) button { width: 1.375rem; min-width: 1.375rem; }
+            .entry-form-card .editor-toolbar:not(.fullscreen) .separator { margin-inline: .15rem; }
+        }
+        .entry-form-card .editor-preview img { max-width: 100%; }
     </style>
 
 </head>
@@ -41,7 +62,7 @@
 <body>
 <th:block th:replace="~{fragments/application-tools :: tools}"></th:block>
 
-<div class="container mx-auto mt-4" style="max-width: 400px;">
+<div class="container entry-form-page mx-auto my-3">
 
     <!-- HATA MESAJI GÖSTERME ALANI -->
     <div th:if="${errorMessage != null}" class="text-danger mb-3">
@@ -55,10 +76,10 @@
 
     <form th:action="@{/entries/save}" th:object="${entry}" method="post"
           th:with="nativeEntryDate=${topicEntryForm == true or entryReturnPath != null}"
-          th:classappend="${nativeEntryDate ? 'px-3 py-2' : ''}">
+          class="entry-form-card border rounded p-2 p-sm-3 bg-body-tertiary">
         <fieldset>
 
-            <legend th:text="${#strings.isEmpty(entry.id) ? 'Add New Entry' : 'Update Entry (id: ' + entry.id + ')'}"></legend>
+            <legend class="h5 mb-3" th:text="${entry.id == null ? 'Add entry' : 'Edit entry · ' + entry.id}"></legend>
 
 
         <!-- Kaynak URL'deki parametreyle gelen categoryId'yi burada saklıyoruz -->
@@ -94,119 +115,83 @@
             <strong th:text="${entry.topic.name}">Topic</strong>
         </div>
 
-        <th:block th:unless="${topicEntryForm}">
-        <!-- (1) KATEGORİ FİLTRE SEÇİMİ -->
-        <div class="mb-3 row">
-            <label for="categoryFilter" class="col-sm-5 col-form-label col-form-label-sm">Select a Category:</label>
-            <div class="col-sm-7">
-                <select id="categoryFilter" class="form-select form-select-sm" name="categoryId" onchange="loadTopicsByCategory(this.value)" th:attr="tabindex=${nativeEntryDate ? null : 1}">
-                    <option th:each="cat : ${categories}"
-                            th:value="${cat.id}"
-                            th:text="${cat.name}"
-                            th:selected="${cat.id} == ${categoryId}"></option>
-                </select>
+        <div class="entry-fields mb-3">
+            <th:block th:unless="${topicEntryForm}">
+            <!-- (1) KATEGORİ FİLTRE SEÇİMİ -->
+            <div class="entry-field">
+                <label for="categoryFilter" class="form-label mb-1">Select a Category:</label>
+                <div>
+                    <select id="categoryFilter" class="form-select form-select-sm" name="categoryId" onchange="loadTopicsByCategory(this.value)" th:attr="tabindex=${nativeEntryDate ? null : 1}">
+                        <option th:each="cat : ${categories}"
+                                th:value="${cat.id}"
+                                th:text="${cat.name}"
+                                th:selected="${cat.id} == ${categoryId}"></option>
+                    </select>
+                </div>
+            </div>
+
+            <!-- (2) ARAMA METNİ İLE FİLTRE -->
+            <div class="entry-field">
+                <label for="topicSearch" class="form-label mb-1">Filter Topic:</label>
+                <div>
+                    <input type="text" id="topicSearch" class="form-control form-control-sm" oninput="filterTopics()" th:attr="tabindex=${nativeEntryDate ? null : 2}"/>
+                </div>
+            </div>
+
+            <!-- (3) TOPIC SEÇİM ALANI -->
+            <div class="entry-field">
+                <label for="topicSelect" class="form-label mb-1">Topic:</label>
+                <div>
+                    <select th:field="*{topic.id}" id="topicSelect" class="form-select form-select-sm"
+                            th:required="${entryReturnPath != null}" th:attr="tabindex=${nativeEntryDate ? null : 3}">
+                        <option th:each="t : ${topics}"
+                                th:value="${t.id}"
+                                th:text="${t.name}"
+                                th:attr="data-category=${t.category != null ? t.category.name : ''}">
+                        </option>
+                    </select>
+                </div>
+            </div>
+
+            </th:block>
+
+            <div>
+                <label for="entry-date" class="form-label mb-1">Date</label>
+                <input type="date" id="entry-date" class="form-control form-control-sm" required
+                       th:name="${nativeEntryDate ? 'topicEntryDate' : 'legacyEntryDate'}"
+                       th:value="${nativeEntryDate ? topicEntryDate : entry.date}"
+                       th:attr="tabindex=${nativeEntryDate ? null : 4}" aria-describedby="entry-date-display">
+                <output id="entry-date-display" class="small text-body-secondary" for="entry-date"
+                        data-date-input="entry-date" th:data-date-pattern="${@dateDisplay.pattern()}"
+                        th:text="${@dateDisplay.format(nativeEntryDate ? topicEntryDate : entry.date)}"></output>
             </div>
         </div>
 
-        <!-- (2) ARAMA METNİ İLE FİLTRE -->
-        <div class="mb-3 row">
-            <label for="topicSearch" class="col-sm-5 col-form-label col-form-label-sm">Filter Topic:</label>
-            <div class="col-sm-7">
-                <input type="text" id="topicSearch" class="form-control form-control-sm" oninput="filterTopics()" th:attr="tabindex=${nativeEntryDate ? null : 2}"/>
-            </div>
-        </div>
-
-        <!-- (3) TOPIC SEÇİM ALANI -->
-        <div class="mb-3 row">
-            <label for="topicSelect" class="col-sm-4 col-form-label col-form-label-sm">Topic:</label>
-            <div class="col-sm-8">
-                <select th:field="*{topic.id}" id="topicSelect" class="form-select form-select-sm"
-                        th:required="${entryReturnPath != null}" th:attr="tabindex=${nativeEntryDate ? null : 3}">
-                    <option th:each="t : ${topics}"
-                            th:value="${t.id}"
-                            th:text="${t.name}"
-                            th:attr="data-category=${t.category != null ? t.category.name : ''}">
-                    </option>
-                </select>
-            </div>
-        </div>
-
-        </th:block>
-
-        <div th:if="${nativeEntryDate}" class="mb-3">
-            <label for="topicEntryDate" class="form-label">Date</label>
-            <input type="date" id="topicEntryDate" name="topicEntryDate" class="form-control"
-                   th:value="${topicEntryDate}" required>
-        </div>
-
-        <!-- Alternatif: Date Picker (tıklayarak seçim) -->
-        <div th:unless="${nativeEntryDate}" class="row mb-3" id="entryDateContainer">
-            <div class="input-group entryDateStyle date">
-                <label for="entryDatePicker" class="col-sm-4 col-form-label col-form-label-sm">Select Date:</label>
-                <input type="text" id="entryDatePicker" name="legacyEntryDate"
-                       class="form-control form-control-sm"
-                       onchange="convertDateToEpoch()"
-                       th:value="${entry.date}"
-                       th:attr="tabindex=${nativeEntryDate ? null : 4}"
-                />
-                <span class="input-group-append">
-                                         <button class="btn btn-outline-secondary" type="button" th:attr="tabindex=${nativeEntryDate ? null : 5}">
-                                             <!-- https://www.w3schools.com/icons/fontawesome5_icons_datetime.asp -->
-                                             <i class="far fa-calendar" aria-hidden="true"></i>
-                                         </button>
-                                </span>
-            </div>
-        </div>
-
-
-
-        <!-- status -->
-        <div class="mb-3 row">
-            <span class="col-sm-3 col-form-label col-form-label-sm">Status:</span>
-
-            <div class="d-flex flex-wrap gap-3" th:classappend="${nativeEntryDate ? 'col-sm-9' : 'col-sm-6'}">
-
-                <label>
-                    <input type="radio" th:field="*{status}" value="2" th:attr="tabindex=${nativeEntryDate ? null : 6}" aria-label="Warning">
-                    <i th:unless="${nativeEntryDate}" class="fas fa-circle-exclamation" title="Warning" style="cursor: pointer; color: var(--dtt-warning, tomato); font-size: 1.5em;"></i>
-                    <span th:if="${nativeEntryDate}" class="badge entry-status-fill" data-entry-status="2">Warning</span>
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+            <div class="entry-status-group d-inline-flex flex-nowrap align-items-center gap-2" role="group" aria-label="Status">
+                <label class="d-inline-flex align-items-center gap-1">
+                    <input type="radio" th:field="*{status}" value="2" th:attr="tabindex=${nativeEntryDate ? null : 6}">
+                    <span class="badge entry-status-fill" data-entry-status="2">Warning</span>
                 </label>
-
-                <label>
-                    <input type="radio" th:field="*{status}" value="0" th:attr="tabindex=${nativeEntryDate ? null : 7}" aria-label="Not marked">
-                    <i th:unless="${nativeEntryDate}" class="fas fa-circle-dot" title="Not Marked" style="cursor: pointer; color: var(--dtt-neutral); font-size: 1.5em;"></i>
-                    <span th:if="${nativeEntryDate}" class="badge entry-status-fill" data-entry-status="0">Not marked</span>
+                <label class="d-inline-flex align-items-center gap-1">
+                    <input type="radio" th:field="*{status}" value="0" th:attr="tabindex=${nativeEntryDate ? null : 7}">
+                    <span class="badge entry-status-fill" data-entry-status="0">Not marked</span>
                 </label>
-
-                <label>
-                    <input type="radio" th:field="*{status}" value="1" th:attr="tabindex=${nativeEntryDate ? null : 8}" aria-label="Done">
-                    <i th:unless="${nativeEntryDate}" class="fas fa-check-circle" title="Done" style="cursor: pointer; color: var(--dtt-done, palegreen); font-size: 1.5em;"></i>
-                    <span th:if="${nativeEntryDate}" class="badge entry-status-fill" data-entry-status="1">Done</span>
+                <label class="d-inline-flex align-items-center gap-1">
+                    <input type="radio" th:field="*{status}" value="1" th:attr="tabindex=${nativeEntryDate ? null : 8}">
+                    <span class="badge entry-status-fill" data-entry-status="1">Done</span>
                 </label>
-
-
             </div>
-
-            <button th:unless="${nativeEntryDate}" type="submit" class="btn btn-sm btn-secondary col-sm-2" th:attr="tabindex=${nativeEntryDate ? null : 9}">Save</button>
-
+            <button type="submit" class="btn btn-sm btn-primary" th:attr="tabindex=${nativeEntryDate ? null : 9}">Save entry</button>
         </div>
 
-
-
-        <!-- NOTE CONTENT -->
-
-
-        <div class="mb-3 row">
-            <!-- markdown easymde -->
-            <label for="note_content" class="col-sm-2 col-form-label col-form-label-sm">Note:</label>
-            <div class="col-sm-9">
-                <div th:replace="~{fragments/voice :: dictation('note_content')}"></div>
-                <textarea th:field="*{note.content}" id="note_content" rows="8" class="form-control"
-                          th:attr="tabindex=${nativeEntryDate ? null : 10},autofocus=${nativeEntryDate ? null : 'autofocus'}"></textarea>
-            </div>
+        <div class="mb-2">
+            <label for="note_content" class="form-label mb-1">Note</label>
+            <div th:replace="~{fragments/voice :: dictation('note_content')}"></div>
+            <textarea th:field="*{note.content}" id="note_content" rows="6" class="form-control"
+                      th:attr="tabindex=${nativeEntryDate ? null : 10}"></textarea>
         </div>
         <div th:replace="~{entries/entry-link-picker :: picker}"></div>
-        <button th:if="${nativeEntryDate}" type="submit" class="btn btn-primary mb-3">Save entry</button>
         </fieldset>
     </form>
 
@@ -276,7 +261,7 @@ WebJars path'leri şu yapıyı izler:
         th:src="@{/webjars/bootstrap/5.3.7/js/bootstrap.min.js}"></script>
 </body>
 
-<script type="text/javascript" th:src="@{/webjars/bootstrap-datepicker/dist/js/bootstrap-datepicker.js}"></script>
+
 
 <noscript>
     Please enable JavaScript.
@@ -294,40 +279,6 @@ WebJars path'leri şu yapıyı izler:
 
 
 <script>
-    /**
-     * Date Picker’da tarih seçilince,
-     * seçili tarihi (yyyy-MM-dd) milisaniyeye çevirip
-     * dateMillisYmd input’una yazan basit fonksiyon.
-     */
-    function convertDateToEpoch() {
-        const selectedDate = document.getElementById('entryDatePicker').value; // yyyy-MM-dd
-        if (selectedDate) {
-            const [year, month, day] = selectedDate.split('-');
-            const dateObj = new Date(year, month - 1, day);
-            const epochMillis = dateObj.getTime();
-            document.getElementById('dateMillisYmd').value = epochMillis;
-        }
-    }
-
-    /** https://uxsolutions.github.io/bootstrap-datepicker/
-    * "0,6" means: 0 is Sunday, 6 is Saturday. Comma separated, not range.
-    * calendarWeeks 20 gostermesi gerekirken 21 gosterdi Pazar gunu, disable ettim.  https://www.epochconverter.com/weeknumbers
-    */
-
-        $(function() {
-          $('#entryDateContainer .entryDateStyle.date').datepicker({
-              format: "yyyy-mm-dd",
-              todayBtn: "linked",
-              daysOfWeekHighlighted: "0,6",
-              calendarWeeks: false,
-              autoclose: true,
-              todayHighlight: true
-          });
-      });
-
-
-
-
     /**
      * Kategori seçimi veya arama metni değiştiğinde
      * selectbox içindeki 'option'ları filtrele
@@ -452,6 +403,7 @@ document.addEventListener('DOMContentLoaded', () => {
         spellChecker: false,
         forceSync: true, // <-- onemli: EasyMDE icerigini textarea ile senkronize eder
         indentWithTabs: false,
+        minHeight: "9rem",
         toolbar: [
             "bold", "italic", "heading",
             "|",
@@ -493,6 +445,7 @@ document.addEventListener('DOMContentLoaded', () => {
         ]
     });
     document.getElementById("note_content").dttCodeMirror = easyMDE.codemirror;
+    easyMDE.codemirror.getInputField().setAttribute("aria-label", "Note (Markdown)");
 
     // Paste event yakalar fakat devredisi biraktim cunku link yerine, image link eklemek istenirse zorluk olmasin.
     /*

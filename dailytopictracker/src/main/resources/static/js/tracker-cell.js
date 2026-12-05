@@ -371,12 +371,13 @@
         event.preventDefault();
         if (!active || save.disabled) return;
         const opened = active;
-        const payload = { ...cellData(), ...rangeData() };
+        const payload = { ...cellData(), ...rangeData(), upcomingFrom: container.dataset.trackerUpcomingFrom };
         if (editor.value !== active.originalNote) payload.content = editor.value;
         if (active.selectedStatus !== active.originalStatus) payload.status = active.selectedStatus;
         mutate(async () => {
             const entry = await request(dialog.dataset.cellUrl, "POST", payload);
             paintEdited(opened, entry, entry);
+            opened.trigger.dispatchEvent(new CustomEvent("tracker-scope-changed", { bubbles: true, detail: entry }));
         }, "Could not save the entry. Your changes are still here.");
     });
 

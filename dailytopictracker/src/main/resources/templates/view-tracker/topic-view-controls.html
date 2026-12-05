@@ -18,12 +18,12 @@
     <details th:if="${trackerReferenceDate != null}" id="tracker-controls-details" class="tracker-controls-details">
         <summary>
             <strong>Controls &amp; menu</strong>
-            <span class="small text-body-secondary" th:text="|Reference ${trackerReferenceDate}|"></span>
+            <span class="small text-body-secondary" th:text="|Reference ${@dateDisplay.format(trackerReferenceDate)}|"></span>
         </summary>
         <div class="tracker-controls-body">
             <div th:replace="~{fragments/fragnavigation :: fragnavigation}"></div>
             <p class="small mb-2">
-                <span th:text="|Showing ${filterDto.startDate} – ${filterDto.endDate}|"></span>
+                <span th:text="|Showing ${@dateDisplay.format(filterDto.startDate)} – ${@dateDisplay.format(filterDto.endDate)}|"></span>
                 <span th:if="${trackerProfile != null}" th:text="| · Profile ${trackerProfile.name}|"></span>
             </p>
             <div th:replace="~{view-tracker/topic-view-controls :: fields}"></div>
@@ -52,15 +52,31 @@
            class="btn btn-sm btn-secondary" title="Next Date Range">date▶️</a>
     </nav>
 
-    <form id="tracker-topic-filters" th:action="@{${trackerPath}}" method="get"
+    <form id="tracker-topic-filters" th:action="@{${trackerPath}}" th:method="${trackerMode == 'upcoming' ? 'post' : 'get'}"
           class="tracker-topic-filter-form mb-2">
         <input type="hidden" name="tags" value="1">
         <input th:if="${selectedList != null}" type="hidden" name="listId" th:value="${selectedList.id}">
-        <label th:if="${trackerReferenceDate != null}">
-            Reference date
-            <input class="form-control form-control-sm" type="date" name="referenceDate" min="0001-01-01"
-                   max="9999-12-31" th:value="${trackerReferenceDate}" aria-describedby="tracker-reference-hint">
-        </label>
+        <div th:if="${trackerReferenceDate != null}" class="tracker-reference-field">
+            <label for="tracker-reference-date">Reference date</label>
+            <div class="d-flex align-items-center gap-1 flex-wrap">
+                <th:block th:if="${trackerMode == 'upcoming'}">
+                    <input type="hidden" name="shownRangeStart" th:value="${trackerRangeStart}">
+                    <button class="btn btn-sm btn-outline-secondary" type="submit" name="referenceStep"
+                            value="-1" aria-label="Previous reference day" title="Previous reference day"
+                            th:disabled="${trackerReferenceDate.toString() == '0001-01-01'}">
+                        <i class="fa-solid fa-chevron-left" aria-hidden="true"></i>
+                    </button>
+                    <button class="btn btn-sm btn-outline-secondary" type="submit" name="referenceStep"
+                            value="1" aria-label="Next reference day" title="Next reference day"
+                            th:disabled="${trackerReferenceDate.toString() == '9999-12-31'}">
+                        <i class="fa-solid fa-chevron-right" aria-hidden="true"></i>
+                    </button>
+                </th:block>
+                <input class="form-control form-control-sm" id="tracker-reference-date" type="date" name="referenceDate"
+                       min="0001-01-01" max="9999-12-31" th:value="${trackerReferenceDate}"
+                       aria-describedby="tracker-reference-hint">
+            </div>
+        </div>
         <label>
             Start date
             <input class="form-control form-control-sm" type="date" name="from" min="0001-01-01"
@@ -102,6 +118,18 @@
             <button type="button" class="btn btn-sm btn-link" id="tracker-clear-tags" hidden>Clear tags</button>
         </details>
         <button class="btn btn-sm btn-primary" type="submit">Apply</button>
+        <div th:if="${trackerMode == 'upcoming'}" class="d-flex flex-wrap align-items-center gap-2 w-100">
+            <label class="d-flex gap-1 align-items-center">
+                <input class="form-check-input mt-0" type="checkbox" name="includePredictions" value="true"
+                       th:checked="${trackerPredictionEnd != null}"> Include predicted topics
+            </label>
+            <label for="tracker-prediction-days">Days after today</label>
+            <input class="form-control form-control-sm tracker-topic-size" id="tracker-prediction-days"
+                   name="predictionDays" type="number" min="0" th:max="${trackerPredictionMaxDays}" required
+                   th:value="${trackerPredictionDays}">
+            <span class="small text-body-secondary" th:if="${trackerPredictionEnd != null}"
+                  th:text="|Through ${@dateDisplay.format(trackerPredictionEnd)}|"></span>
+        </div>
         <div th:if="${selectedList != null}" class="d-flex flex-wrap gap-3 w-100">
             <label><input type="checkbox" name="upcomingOnly" value="true" th:checked="${listUpcomingOnly}"> Upcoming only</label>
             <label><input type="checkbox" name="useProfile" value="true" th:checked="${listUseProfile}"> Use active profile</label>
@@ -109,7 +137,7 @@
     </form>
     <p th:if="${trackerReferenceDate != null}" class="tracker-date-help small text-body-secondary mb-2">
         <span id="tracker-reference-hint" th:text="${selectedList == null ?
-            'Topics need an entry on or after the reference date.' :
+            'Entries start at the reference date. Predictions start today.' :
             'Upcoming only matches topics with an entry on or after the reference date.'}"></span>
         <span id="tracker-start-hint">Leave Start date empty to show the reference week.</span>
     </p>

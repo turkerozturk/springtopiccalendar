@@ -64,6 +64,7 @@
         document.querySelector(`[data-clear-date="${type}"]`).addEventListener('click', () => {
             picker.value = '';
             stored.value = '';
+            picker.dispatchEvent(new Event('input'));
         });
         document.querySelector(`[data-use-date="${type}"]`)?.addEventListener('click', event => {
             const timestamp = event.currentTarget.dataset.dateMillis;
@@ -73,6 +74,7 @@
             const day = String(date.getDate()).padStart(2, '0');
             picker.value = `${year}-${month}-${day}`;
             stored.value = timestamp;
+            picker.dispatchEvent(new Event('input'));
         });
     }
 

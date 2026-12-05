@@ -20,7 +20,11 @@
     const upcomingFrom = table.dataset.trackerUpcomingFrom;
     if (upcomingFrom) {
         table.addEventListener("tracker-scope-changed", event => {
-            if (event.detail.stillUpcoming === false) window.location.reload();
+            const { stillUpcoming, predictionDate } = event.detail;
+            const { trackerPredictionStart: predictionStart, trackerPredictionEnd: predictionEnd } = table.dataset;
+            const includedPrediction = predictionEnd && predictionDate &&
+                predictionDate >= predictionStart && predictionDate <= predictionEnd;
+            if (stillUpcoming === false && !includedPrediction) window.location.reload();
         });
     }
 
@@ -42,6 +46,11 @@
 
         const reference = filters.elements.referenceDate;
         const start = filters.elements.from;
+        for (const button of filters.querySelectorAll('button[name="referenceStep"]')) {
+            reference.addEventListener("input", () => {
+                button.disabled = reference.value === (button.value === "-1" ? reference.min : reference.max);
+            });
+        }
         filters.addEventListener("formdata", ({ formData }) => {
             if (!reference.value || (!current.searchParams.has("referenceDate") && reference.value === reference.defaultValue)) {
                 formData.delete("referenceDate");
