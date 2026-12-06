@@ -125,3 +125,14 @@ the timer continues and uses the default alarm at completion if needed.
 Confirm a countdown result to add its elapsed seconds to the entry's duration.
 The entry editor can override or clear the total. Existing notes, including
 previously saved values in a note's first line, are kept as written.
+
+Start a stopwatch from an existing entry. Each topic can have one running
+stopwatch, and different topics can run in parallel. Stopwatches add elapsed
+seconds to the entry about once a minute and credit the remaining time when
+stopped. A running countdown and running stopwatches are mutually exclusive.
+A paused countdown can be resumed once the stopwatches have stopped.
+
+If sign-in expires during an edit or timer action, sign in from the recovery
+link in a separate tab and retry in the original tab. Countdown results remain
+in that browser until saved or discarded. Running stopwatches are kept in the
+database.

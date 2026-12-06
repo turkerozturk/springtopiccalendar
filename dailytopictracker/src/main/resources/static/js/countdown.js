@@ -24,6 +24,8 @@
     const alarmGap = Number(widget.dataset.alarmGapSeconds);
     const defaultClip = "default.wav";
     let saving = false;
+    let reserving = false;
+    let releasePending;
     let errorMessage = "";
 
     function readState() {
@@ -89,7 +91,7 @@
         const left = displayTime(timer ? remaining(timer) : seconds * 1000);
         const verb = { running: "Pause", paused: "Resume", stopped: "", finished: "" }[timer?.phase] ?? "Start";
         toggle.hidden = !timer && !entry;
-        toggle.disabled = otherEntry || Boolean(result) || saving;
+        toggle.disabled = otherEntry || Boolean(result) || saving || reserving;
         setText(toggle, [verb, left].filter(Boolean).join(" "));
 
         const status = actions.querySelector("[data-countdown-status]");
@@ -110,7 +112,7 @@
         sound.hidden = !alarmEnabled || !timer || timer.phase === "stopped" || soundActive;
         setText(sound, timer?.phase === "finished" ? "Play completion audio" : "Enable sound");
         actions.querySelector("[data-countdown-silence]").hidden = !(ringing || pendingAlarm || cue || runningSequence) || !timer;
-        stop.disabled = reset.disabled = save.disabled = saving;
+        stop.disabled = reset.disabled = save.disabled = saving || reserving;
         setText(reset, result ? "Discard" : "Reset");
     }
 
@@ -451,13 +453,26 @@
         syncAudio(previousRun);
     }
 
-    function toggle() {
-        if (!state && currentEntry) {
-            const durationMs = (currentEntry.countdownSeconds ?? defaultSeconds) * 1000;
-            storeState({ ...currentEntry, runId: runId(), durationMs, remainingMs: durationMs,
-                deadline: Date.now() + durationMs, phase: "running", cueStage: "START", cueOffset: 0 });
-            void enableSound();
-        } else if (state?.phase === "running") {
+    async function release(timer) {
+        if (!timer?.runId) return true;
+        if (releasePending) return releasePending;
+        releasePending = (async () => {
+            try {
+                const response = await window.dttSession.write(widget.dataset.timersUrl + "/countdown/" + (timer.reservationId ?? timer.runId), {
+                    method: "DELETE"
+                });
+                return response.ok;
+            } catch (error) {
+                if (error instanceof window.dttSession.SessionExpired) window.dttSession.notice(error);
+                return false;
+            }
+        })();
+        try { return await releasePending; } finally { releasePending = null; }
+    }
+
+    async function toggle() {
+        if (reserving) return;
+        if (state?.phase === "running") {
             const left = remaining(state);
             if (!left) {
                 tick();
@@ -466,9 +481,43 @@
             const offset = cueOffset(state);
             stopSequence();
             storeState({ ...state, remainingMs: left, deadline: null, phase: "paused", cueOffset: offset, cueStartedAt: null });
-        } else if (state?.phase === "paused") {
-            storeState({ ...state, deadline: Date.now() + state.remainingMs, phase: "running" });
+            void release(state);
+            return;
+        }
+        const previous = state;
+        const entry = currentEntry;
+        if (previous ? previous.phase !== "paused" : !entry) return;
+        const durationMs = previous?.remainingMs ?? (entry.countdownSeconds ?? defaultSeconds) * 1000;
+        const id = previous?.runId ?? runId();
+        const reservationId = runId();
+        reserving = true;
+        render();
+        try {
+            if (previous && !await release(previous)) {
+                errorMessage = "Could not release the paused countdown. Try again.";
+                return;
+            }
+            const response = await window.dttSession.write(widget.dataset.timersUrl + "/countdown", {
+                method: "POST", headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ runId: reservationId, seconds: Math.ceil(durationMs / 1000) })
+            });
+            if (response.status === 409) {
+                errorMessage = "Stop all active stopwatches or the other countdown first.";
+                document.querySelector("#tracker-cell-message")?.dispatchEvent(new CustomEvent("timer-conflict",
+                    { detail: errorMessage }));
+                return;
+            }
+            if (!response.ok) throw new Error();
+            const { deadline } = await response.json();
+            storeState({ ...(previous ?? { ...entry, runId: id, durationMs, remainingMs: durationMs,
+                cueStage: "START", cueOffset: 0 }), reservationId, phase: "running", deadline: deadline - (Math.ceil(durationMs / 1000) * 1000 - durationMs) });
             void enableSound();
+        } catch (error) {
+            if (error instanceof window.dttSession.SessionExpired) window.dttSession.notice(error);
+            errorMessage = "Could not start the countdown. Try again.";
+        } finally {
+            reserving = false;
+            render();
         }
     }
 
@@ -483,9 +532,9 @@
         errorMessage = "";
         render();
         try {
-            const response = await fetch(widget.dataset.cellUrl + "/" + timer.id + "/countdown", {
+            const response = await window.dttSession.write(widget.dataset.cellUrl + "/" + timer.id + "/countdown", {
                 method: "POST",
-                headers: { "Content-Type": "application/json", [widget.dataset.csrfHeader]: widget.dataset.csrfToken },
+                headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ runId: timer.runId, topicId: timer.topicId, localDate: timer.localDate, seconds })
             });
             if (!response.ok) {
@@ -497,8 +546,9 @@
             const result = await response.json();
             document.dispatchEvent(new CustomEvent("countdown-saved", { detail: result }));
             if (state?.runId === timer.runId) storeState(null);
-        } catch {
-            errorMessage = "Could not confirm the save. Try again.";
+        } catch (error) {
+            if (error instanceof window.dttSession.SessionExpired) window.dttSession.notice(error);
+            errorMessage = "Time is still available. Try saving it again.";
         } finally {
             saving = false;
             document.dispatchEvent(new Event("countdown-save-finished"));
@@ -514,9 +564,14 @@
             if (state?.phase === "running" || state?.phase === "paused") {
                 stopSequence();
                 storeState({ ...state, phase: "stopped", remainingMs: remaining(state), deadline: null });
+                void release(state);
             }
         });
-        root.querySelector("[data-countdown-reset]").addEventListener("click", () => storeState(null));
+        root.querySelector("[data-countdown-reset]").addEventListener("click", async () => {
+            const timer = state;
+            if (timer?.phase === "running" && !await release(timer)) return;
+            if (state?.runId === timer?.runId) storeState(null);
+        });
         root.querySelector("[data-countdown-save]").addEventListener("click", saveTime);
         root.querySelector("[data-countdown-sound]").addEventListener("click", () => void enableSound(true));
         root.querySelector("[data-countdown-silence]").addEventListener("click", () => {
@@ -528,6 +583,12 @@
     }
 
     window.dttCountdown = {
+        async beforeStopwatch() {
+            tick();
+            if (reserving || state?.phase === "running") return false;
+            if (state?.phase === "paused" || state?.phase === "stopped") return release(state);
+            return true;
+        },
         setEntry(entry) {
             currentEntry = entry;
             render();

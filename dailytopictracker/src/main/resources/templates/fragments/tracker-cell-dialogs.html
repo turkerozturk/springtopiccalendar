@@ -13,7 +13,7 @@
                     <i class="fa-solid fa-pencil" style="color:#808080;"></i>
                 </button>
                 <!--/* entry notunu noteModal icinde gosterme butonu */-->
-                <button class="btn note-read-btn" style="width:50px;height:50px;" disabled>
+                <button class="btn note-read-btn" aria-label="Entry details" title="Entry details" style="width:50px;height:50px;" disabled>
                     <i class="fa-brands fa-readme" style="color: blue;"></i>
                 </button>
                 <!--/* status degistirme dugmeleri */-->
@@ -49,6 +49,7 @@
                             data-countdown-toggle hidden>Start timer</button>
                 </div>
                 <div th:replace="~{fragments/voice :: dictation('tracker-cell-note')}"></div>
+                <button type="button" class="btn btn-sm btn-outline-primary mt-2" data-cell-stopwatch hidden>Start stopwatch</button>
                 <p class="small text-body-secondary text-start mb-0 mt-2" id="tracker-entry-duration" hidden></p>
                 <div th:replace="~{fragments/countdown :: actions}"></div>
                 <p class="small text-start mb-0 mt-2" id="tracker-cell-message" role="status" hidden></p>
@@ -71,7 +72,7 @@
 
 <!--/* note modal, entry note icerigini gostermek icin. */-->
 <div class="modal fade" id="noteModal" tabindex="-1" aria-labelledby="noteModalLabel" aria-hidden="true">
-    <div class="modal-dialog">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-lg modal-fullscreen-sm-down">
         <div class="modal-content">
             <div class="modal-header">
                 <h5 class="modal-title" id="noteModalLabel">Note Detail</h5>
@@ -80,7 +81,7 @@
 
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
-            <div class="modal-body" style="white-space: pre-line;height: 600px;overflow-y:scroll;">
+            <div class="modal-body" >
                 <!--/* HTMX ile buraya tam içerik gelecek, pre-line sayesinde satirlar yanyana degil altalta gorunuyor */-->
             </div>
         </div>

@@ -1,0 +1,9 @@
+#dtt-stopwatches {
+    position: fixed;
+    bottom: .5rem;
+    left: .5rem;
+    z-index: 1040;
+    max-width: min(90vw, 24rem);
+}
+#dtt-stopwatches ul { max-height: 37vh; overflow: auto; }
+body.modal-open #dtt-stopwatches { display: none; }

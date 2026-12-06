@@ -1,0 +1,3 @@
+.entry-note-markdown { overflow-wrap: anywhere; overflow-x: auto; }
+.entry-note-markdown img { max-width: 100%; height: auto; }
+.entry-note-markdown > :last-child { margin-bottom: 0; }

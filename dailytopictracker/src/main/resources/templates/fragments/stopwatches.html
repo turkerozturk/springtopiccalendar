@@ -1,0 +1,10 @@
+<th:block xmlns:th="http://www.thymeleaf.org" th:fragment="panel">
+    <link rel="stylesheet" th:href="@{/css/stopwatches.css}">
+    <details id="dtt-stopwatches" class="border rounded shadow bg-body p-2"
+             th:data-url="@{/entry-timers}" hidden>
+        <summary class="fw-semibold">Stopwatches <span data-stopwatch-count></span></summary>
+        <ul class="list-unstyled mt-2 mb-0" data-stopwatch-list></ul>
+        <p class="small mb-0" data-stopwatch-message role="status"></p>
+    </details>
+    <script defer th:src="@{/js/stopwatches.js}"></script>
+</th:block>

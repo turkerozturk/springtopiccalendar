@@ -43,7 +43,7 @@
     <h1 th:if="${categoryDTO.id == null}" class="mb-4">Create Category</h1>
 
     <!-- Form -->
-    <form th:object="${categoryDTO}"
+    <form data-session-protected th:object="${categoryDTO}"
           th:action="${categoryDTO.id != null} ? @{/categories/update/{id}(id=${categoryDTO.id})} : @{/categories}"
           method="post">
 

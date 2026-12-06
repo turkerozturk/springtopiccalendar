@@ -23,6 +23,7 @@ package com.turkerozturk.dtt.entity;
 import com.turkerozturk.dtt.component.AppTimeZoneProvider;
 import jakarta.persistence.*;
 import lombok.Data;
+import org.hibernate.annotations.DynamicUpdate;
 
 import java.time.Instant;
 import java.time.LocalDate;
@@ -30,6 +31,7 @@ import java.time.format.DateTimeFormatter;
 
 @Data
 @Entity
+@DynamicUpdate
 @Table(
         name = "entries",
         uniqueConstraints = {

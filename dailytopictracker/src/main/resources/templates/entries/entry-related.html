@@ -1,5 +1,28 @@
 <th:block xmlns:th="http://www.thymeleaf.org" th:fragment="noteDetails">
-    <div class="entry-note-markdown" th:utext="${noteHtml}"></div>
+    <link rel="stylesheet" th:href="@{/css/entry-note-details.css}">
+    <header class="mb-3">
+        <p class="small text-body-secondary mb-1" th:text="${detailEntry.topic.category.name}"></p>
+        <h2 class="h5 text-break mb-2" th:text="${detailEntry.topic.name}"></h2>
+        <div class="d-flex flex-wrap gap-2 align-items-center">
+            <time th:if="${detailEntry.date != null}" th:datetime="${detailEntry.date}"
+                  th:text="${@dateDisplay.format(detailEntry.date)}"></time>
+            <span class="badge border text-body" th:classappend="${detailEntry.status == 1 ? 'bg-success-subtle' : (detailEntry.status == 2 ? 'bg-danger-subtle' : 'bg-secondary-subtle')}"
+                  th:text="${detailEntry.status == 1 ? 'Done' : (detailEntry.status == 2 ? 'Warning' : 'Not marked')}"></span>
+            <span class="font-monospace" th:if="${detailEntry.durationSeconds != null}"
+                  th:text="${@durationDisplay.format(detailEntry.durationSeconds)}" aria-label="Saved duration"></span>
+        </div>
+    </header>
+    <nav class="d-flex flex-wrap gap-2 mb-3" aria-label="Entry navigation">
+        <a class="btn btn-sm btn-outline-primary"
+           th:href="@{/entry-filter/form(focusTopicId=${entryTopicId})}">Category tracker</a>
+        <a class="btn btn-sm btn-outline-secondary" th:href="@{/entries(topicId=${entryTopicId})}">Topic entries</a>
+        <a class="btn btn-sm btn-outline-secondary" th:href="@{/entries/edit/{id}(id=${detailEntry.id},returnPage='entries',topicId=${entryTopicId})}">Edit entry</a>
+    </nav>
+    <section class="border rounded p-3 bg-body-tertiary" aria-label="Note">
+        <h3 class="h6">Note</h3>
+        <p th:if="${noteHtml.isBlank()}" class="text-body-secondary mb-0">No note for this entry.</p>
+        <div class="entry-note-markdown text-break" th:utext="${noteHtml}"></div>
+    </section>
     <div th:replace="~{entries/entry-related :: related(${relatedEvents}, ${entryTopicId}, false)}"></div>
 </th:block>
 

@@ -10,10 +10,6 @@ noteModal.addEventListener('show.bs.modal', async event => {
     const request = new AbortController();
     noteRequest = request;
 
-    document.getElementById('entry-note-title').textContent = link.dataset.topicName;
-    document.getElementById('entry-note-date').textContent = link.dataset.entryDate || 'No date';
-    document.getElementById('entry-note-edit').href = link.closest('.entry-row').querySelector('.entry-edit').href;
-    document.getElementById('entry-note-tracker').href = link.dataset.trackerUrl;
     noteContent.textContent = 'Loading note…';
     copyButton.disabled = true;
     copyStatus.textContent = '';

@@ -1367,6 +1367,7 @@ public class EntryController {
                             LocalDate topicEntryDate,
                             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
                             LocalDate legacyEntryDate,
+                            @RequestParam(required = false) Long durationOriginal,
                             @RequestParam(required = false) List<Long> linkEntryIds,
                             @RequestParam(required = false) List<Long> unlinkEventIds,
                             @ModelAttribute("historyFilter") TopicHistoryFilter historyFilter,
@@ -1501,7 +1502,8 @@ public class EntryController {
             dbEntry.setTopic(formEntry.getTopic());
             dbEntry.setDateMillisYmd(formEntry.getDateMillisYmd());
             dbEntry.setStatus(formEntry.getStatus());
-            if (request.getParameter("durationSeconds") != null) {
+            if (request.getParameter("durationSeconds") != null && (request.getParameter("durationOriginal") == null
+                    || !Objects.equals(durationOriginal, formEntry.getDurationSeconds()))) {
                 dbEntry.setDurationSeconds(formEntry.getDurationSeconds());
             }
 
@@ -1751,6 +1753,7 @@ public class EntryController {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
         model.addAttribute("noteHtml", entry.getNote() == null ? "" : markdownService.render(entry.getNote().getContent()));
         model.addAttribute("relatedEvents", entryEvents.relatedToEntry(id));
+        model.addAttribute("detailEntry", entry);
         model.addAttribute("entryTopicId", entry.getTopic().getId());
         return "entries/entry-related :: noteDetails";
     }

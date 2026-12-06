@@ -287,7 +287,7 @@ https://github.com/turkerozturk/springtopiccalendar
             <!--/* ENTRY NOTE */-->
             <td>
 
-                <th:block th:if="${item.entry != null && item.entry.note != null}">
+                <th:block th:if="${item.entry != null}">
                     <!--/* bu htmx in javascripti report-all-statuses.html sayfasinda. bu kodlar entries-list.html'de de var. */-->
                     <span   style="cursor: pointer;"
                             class="note-snippet"
@@ -295,7 +295,7 @@ https://github.com/turkerozturk/springtopiccalendar
                             hx-trigger="click"
                             hx-target="#noteModal .modal-body"
                             hx-swap="innerHTML">
-                      <span th:text="${item.entry.note != null ? #strings.abbreviate(item.entry.note.content, 37) : ''}">
+                      <span th:text="${item.entry.note != null and !#strings.isEmpty(item.entry.note.content) ? #strings.abbreviate(item.entry.note.content, 37) : 'Details'}">
                         Entry Note as Snippet
                       </span>
                     </span>

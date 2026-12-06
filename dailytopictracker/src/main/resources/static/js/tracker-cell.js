@@ -57,7 +57,7 @@
 
     function showDuration(seconds) {
         duration.hidden = seconds == null;
-        duration.textContent = seconds == null ? "" : "Saved duration: " + seconds + " s";
+        duration.textContent = seconds == null ? "" : "Saved duration: " + (window.dttDuration?.(seconds) ?? seconds);
     }
 
     function showMessage(text, isError = false) {
@@ -98,6 +98,18 @@
     }
 
     function request(url, method = "GET", data) {
+        if (method !== "GET" && window.dttSession) {
+            return window.dttSession.write(url, {
+                method, headers: { "Content-Type": "application/json" },
+                body: data === undefined ? undefined : JSON.stringify(data)
+            }).then(response => {
+                if (!response.ok) throw Object.assign(new Error("Entry update failed"), { status: response.status });
+                return response.json();
+            }).catch(error => {
+                if (error instanceof window.dttSession.SessionExpired) window.dttSession.notice(error);
+                throw error;
+            });
+        }
         return $.ajax({
             url,
             method,
@@ -296,6 +308,7 @@
             fillEditor(entry.content);
             showDuration(entry.durationSeconds);
             opened.originalNote = editor.value;
+            window.dttStopwatches?.setEntry({ entryId: entry.id });
             window.dttCountdown?.setEntry({ id: entry.id, topicId, localDate: dateLocal, title: title.textContent,
                 countdownSeconds: entry.countdownSeconds, alarmSound: entry.countdownAlarmSound });
             opened.focusAtEnd = Boolean(editor.value);
@@ -323,9 +336,18 @@
         const opened = active;
         active = null;
         window.dttCountdown?.setEntry(null);
+        window.dttStopwatches?.setEntry(null);
         if (opened?.trigger.classList.contains("day-tracker-topic")) opened.trigger.focus({ preventScroll: true });
         if (opened?.marker) opened.trigger.querySelector(".tracker-day-entry")?.focus({ preventScroll: true });
     });
+
+    document.addEventListener("stopwatch-feedback", event => {
+        if (active) showMessage(event.detail);
+    });
+    document.addEventListener("stopwatch-saved", event => {
+        if (String(active?.entryId) === String(event.detail.entryId)) showDuration(event.detail.durationSeconds);
+    });
+    message.addEventListener("timer-conflict", event => showMessage(event.detail, true));
 
     document.addEventListener("countdown-before-save", event => {
         if (String(active?.entryId) !== String(event.detail.id)) return;

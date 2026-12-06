@@ -1,9 +1,12 @@
 <th:block xmlns:th="http://www.thymeleaf.org" th:fragment="tools">
+    <span hidden data-session-writes th:data-token="@{/session/write-token}" th:data-login="@{/login}"></span>
+    <script defer th:src="@{/js/session-writes.js(v=2)}"></script>
+    <th:block th:replace="~{fragments/stopwatches :: panel}"></th:block>
     <script th:if="${@voiceSettings.dictationEnabled()}" defer th:src="@{/js/dictation.js}"></script>
     <th:block th:replace="~{fragments/countdown :: widget}"></th:block>
     <link rel="stylesheet" th:href="@{/css/topic-finder.css}">
     <dialog th:replace="~{view-tracker/quick-add :: dialog(${trackerQuickAdd == true})}"></dialog>
-    <script defer th:src="@{/js/tracker-quick-add.js(v=4)}"></script>
+    <script defer th:src="@{/js/tracker-quick-add.js(v=5)}"></script>
 </th:block>
 
 <button xmlns:th="http://www.thymeleaf.org" th:fragment="finderButton(classes)" type="button"

@@ -19,6 +19,11 @@
     let canCreate = false;
     let categoriesLoaded = false;
     let busy = false;
+    let savedChoice;
+    const draftKey = "dtt.quick-add-draft:" + location.pathname + location.search;
+    function draft() {
+        try { return JSON.parse(sessionStorage.getItem(draftKey)); } catch { return null; }
+    }
 
     function updateActions() {
         go.disabled = busy || !selectedOption;
@@ -61,6 +66,8 @@
             const rows = await response.json();
             if (signal.aborted) return;
 
+            const recovered = savedChoice?.name.trim() === query ? savedChoice : null;
+            savedChoice = null;
             const exact = rows.filter(row => row.exact);
             for (const row of rows) {
                 const item = document.createElement("button");
@@ -85,9 +92,14 @@
             } else {
                 await loadCategories(signal);
                 if (signal.aborted) return;
+                if (recovered?.category) categories.value = recovered.category;
                 canCreate = true;
                 newTopic.hidden = Boolean(selectedOption);
                 status.textContent = rows.length ? "Select an existing topic or create this name." : "No existing topic matches this name.";
+            }
+            if (recovered?.topic) {
+                const option = [...matches.children].find(item => item.dataset.topicId === recovered.topic);
+                if (option) selectTopic(option);
             }
             updateActions();
         } catch {
@@ -112,6 +124,11 @@
     function show() {
         if (dialog.open || document.querySelector("dialog[open], .modal.show, .offcanvas.show")) return;
         dialog.showModal();
+        savedChoice = allowAdd ? draft() : null;
+        if (savedChoice) {
+            name.value = savedChoice.name;
+            name.dispatchEvent(new Event("input"));
+        }
         name.focus();
     }
 
@@ -186,11 +203,9 @@
         status.textContent = "Adding…";
 
         try {
-            const csrfName = document.querySelector('meta[name="_csrf_header"]').content;
-            const csrfToken = document.querySelector('meta[name="_csrf"]').content;
-            const response = await fetch(endpoint, {
+            const response = await window.dttSession.write(endpoint, {
                 method: "POST",
-                headers: { "Content-Type": "application/json", [csrfName]: csrfToken },
+                headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({
                     topicId: selectedOption ? Number(selectedOption.dataset.topicId) : null,
                     name: name.value.trim(), categoryId: Number(categories.value) || null,
@@ -203,12 +218,21 @@
             }
             if (!response.ok) throw new Error();
             const result = await response.json();
+            try { sessionStorage.removeItem(draftKey); } catch {}
             const next = new URL(dialog.dataset.return, location.href);
             next.searchParams.set("addedTopic", result.topicId);
             if (!result.entryCreated) next.searchParams.set("existingToday", "1");
             location.assign(next);
             return;
-        } catch {
+        } catch (error) {
+            if (error instanceof window.dttSession.SessionExpired) {
+                try {
+                    sessionStorage.setItem(draftKey, JSON.stringify({
+                        name: name.value, category: categories.value, topic: selectedOption?.dataset.topicId
+                    }));
+                } catch {}
+                window.dttSession.notice(error);
+            }
             status.textContent = "Could not confirm the add. Try again.";
         } finally {
             busy = false;
