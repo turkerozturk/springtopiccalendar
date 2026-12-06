@@ -26,9 +26,15 @@
                         th:selected="${assignments.get(phase.name()) == message.id()}" th:text="${message.name()}"></option>
             </select>
         </label>
-        <p class="form-text mb-0">The during message starts as soon as the opening message ends, or immediately if there is no opening sound.
-            Music repeats until time is up. Spoken text plays once.</p>
-        <p class="form-text mb-0">A completion message plays once. The usual countdown alarm is used when the message is absent or unavailable.</p>
+        <label>
+            During playback
+            <select class="form-select" name="duringLoop">
+                <option value="false" th:selected="${!duringLoop}">Play once</option>
+                <option value="true" th:selected="${duringLoop}">Loop until time is up</option>
+            </select>
+        </label>
+        <p class="form-text mb-0">The during message starts after the opening sound. At time's up, it stops and the
+            completion message plays once. The countdown alarm follows the completion message.</p>
         <button class="btn btn-primary align-self-start" type="submit">Save countdown messages</button>
     </form>
 </main>

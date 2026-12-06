@@ -113,15 +113,18 @@ public class VoiceController {
         model.addAttribute("messages", messages.catalog());
         model.addAttribute("phases", TimerMessages.Phase.values());
         model.addAttribute("assignments", messages.assignments(id));
+        model.addAttribute("duringLoop", messages.find(id, TimerMessages.Phase.DURING)
+                .map(TimerMessages.Assignment::loop).orElse(false));
         return "topics/timer-messages";
     }
 
     @PostMapping("/topics/{id}/timer-messages")
     public String assign(@PathVariable long id, @RequestParam long start, @RequestParam long during,
-                         @RequestParam long end, RedirectAttributes redirect) {
+                         @RequestParam long end, @RequestParam(defaultValue = "false") boolean duringLoop,
+                         RedirectAttributes redirect) {
         if (!topics.existsById(id)) throw new ResponseStatusException(HttpStatus.NOT_FOUND);
         try {
-            messages.assign(id, Map.of(TimerMessages.Phase.START, start, TimerMessages.Phase.DURING, during, TimerMessages.Phase.END, end));
+            messages.assign(id, Map.of(TimerMessages.Phase.START, start, TimerMessages.Phase.DURING, during, TimerMessages.Phase.END, end), duringLoop);
             redirect.addFlashAttribute("assignmentStatus", "Countdown messages saved.");
         } catch (ResponseStatusException invalid) {
             redirect.addFlashAttribute("assignmentError", "A selected message is no longer available. Review the selections and save again.");
@@ -147,10 +150,11 @@ public class VoiceController {
 
     @GetMapping("/voice/timer/{topicId}/{phase}")
     public ResponseEntity<?> timerAudio(@PathVariable long topicId, @PathVariable TimerMessages.Phase phase) {
-        var message = messages.find(topicId, phase).orElse(null);
-        if (message == null || (message.kind() == TimerMessages.Kind.TEXT && !settings.speechEnabled())) {
+        var assignment = messages.find(topicId, phase).orElse(null);
+        if (assignment == null || (assignment.message().kind() == TimerMessages.Kind.TEXT && !settings.speechEnabled())) {
             return ResponseEntity.noContent().cacheControl(CacheControl.noStore()).build();
         }
+        var message = assignment.message();
         try {
             if (message.kind() == TimerMessages.Kind.TEXT) {
                 var wav = speechCache.ready(message);
@@ -158,11 +162,12 @@ public class VoiceController {
                     return ResponseEntity.accepted().cacheControl(CacheControl.noStore()).build();
                 }
                 return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                        .header("X-Countdown-Loop", Boolean.toString(assignment.loop()))
                         .contentType(MediaType.parseMediaType("audio/wav")).body(new FileSystemResource(wav.get()));
             }
             Path path = messages.sound(message.kind(), message.content());
             return ResponseEntity.ok().cacheControl(CacheControl.noStore())
-                    .header("X-Countdown-Loop", Boolean.toString(phase == TimerMessages.Phase.DURING))
+                    .header("X-Countdown-Loop", Boolean.toString(assignment.loop()))
                     .contentType(MediaType.parseMediaType(TimerMessages.mediaType(path))).body(new FileSystemResource(path));
         } catch (Exception | LinkageError unavailable) {
             LOG.warn("Countdown audio unavailable for topic {} at {}", topicId, phase, unavailable);

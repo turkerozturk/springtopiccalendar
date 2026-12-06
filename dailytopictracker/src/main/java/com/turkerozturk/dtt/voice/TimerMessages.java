@@ -21,6 +21,7 @@ public class TimerMessages {
     public enum Phase { START, DURING, END }
     public enum Kind { TEXT, AUDIO_FILE, AUDIO_FOLDER }
     public record Message(long id, String name, Kind kind, String content) {}
+    public record Assignment(Message message, boolean loop) {}
 
     public static final int MAX_AUDIO_PATH_LENGTH = 1000;
     private static final Map<String, String> AUDIO_TYPES = Map.of(
@@ -85,26 +86,27 @@ public class TimerMessages {
     }
 
     @Transactional
-    public void assign(long topicId, Map<Phase, Long> selections) {
+    public void assign(long topicId, Map<Phase, Long> selections, boolean duringLoop) {
         db.update("DELETE FROM topic_timer_messages WHERE topic_id = ?", topicId);
         selections.forEach((phase, id) -> {
             if (id == 0) return;
             int inserted = db.update("""
-                    INSERT INTO topic_timer_messages (topic_id, phase, message_id)
-                    SELECT t.id, ?, m.id FROM topics t CROSS JOIN messages m WHERE t.id = ? AND m.id = ?
-                    """, phase.name(), topicId, id);
+                    INSERT INTO topic_timer_messages (topic_id, phase, message_id, loop_playback)
+                    SELECT t.id, ?, m.id, ? FROM topics t CROSS JOIN messages m WHERE t.id = ? AND m.id = ?
+                    """, phase.name(), phase == Phase.DURING && duringLoop ? 1 : 0, topicId, id);
             if (inserted != 1) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Topic or message no longer exists");
         });
     }
 
-    public Optional<Message> find(long topicId, Phase phase) {
+    public Optional<Assignment> find(long topicId, Phase phase) {
         return db.query("""
-                SELECT m.id, m.name, m.kind, m.content
+                SELECT m.id, m.name, m.kind, m.content, tm.loop_playback
                 FROM topic_timer_messages tm JOIN messages m ON m.id = tm.message_id
                 JOIN topics t ON t.id = tm.topic_id
                 WHERE t.id = ? AND tm.phase = ?
-                """, (rs, row) -> new Message(rs.getLong("id"), rs.getString("name"),
-                        Kind.valueOf(rs.getString("kind")), rs.getString("content")), topicId, phase.name())
+                """, (rs, row) -> new Assignment(new Message(rs.getLong("id"), rs.getString("name"),
+                        Kind.valueOf(rs.getString("kind")), rs.getString("content")),
+                        phase == Phase.DURING && rs.getBoolean("loop_playback")), topicId, phase.name())
                 .stream().findFirst();
     }
 

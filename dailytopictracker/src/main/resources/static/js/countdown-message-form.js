@@ -1,0 +1,22 @@
+document.querySelectorAll("[data-countdown-message-form]").forEach((form, index) => {
+    const { kind, content } = form.elements;
+    const counter = form.querySelector("[data-message-limit]");
+    counter.id = "countdown-message-limit-" + index;
+    content.setAttribute("aria-describedby", counter.id);
+    const number = new Intl.NumberFormat(document.documentElement.lang);
+
+    function update() {
+        const limit = Number(kind.value === "TEXT" ? form.dataset.textLimit : form.dataset.pathLimit);
+        const remaining = limit - content.value.length;
+        content.maxLength = limit;
+        content.setCustomValidity(remaining < 0 ? "Shorten this value before saving." : "");
+        counter.textContent = remaining < 0
+            ? number.format(-remaining) + " characters over the limit"
+            : number.format(remaining) + " of " + number.format(limit) + " characters remaining";
+        counter.classList.toggle("text-danger", remaining < 0);
+    }
+
+    content.addEventListener("input", update);
+    kind.addEventListener("change", update);
+    update();
+});

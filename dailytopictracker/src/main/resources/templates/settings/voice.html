@@ -6,6 +6,7 @@
     <title>Voice and countdown messages</title>
     <link rel="stylesheet" th:href="@{/webjars/bootstrap/css/bootstrap.min.css}">
     <link rel="stylesheet" th:href="@{/webjars/font-awesome/css/all.min.css}">
+    <script defer th:src="@{/js/countdown-message-form.js}"></script>
 </head>
 <body>
 <main class="container py-3" style="max-width:54rem">
@@ -59,7 +60,8 @@
             <summary>Add message</summary>
             <form th:fragment="messageForm(message)" method="post" class="vstack gap-2 mt-3"
                   th:with="values=${message != null ? message : (messageDraft?.id() == 0 ? messageDraft : null)}"
-                  th:action="@{/settings/voice/messages}">
+                  th:action="@{/settings/voice/messages}" data-countdown-message-form
+                  th:data-text-limit="${@voiceSettings.messageLength()}" th:data-path-limit="${maxAudioPathLength}">
                 <input th:if="${message != null}" type="hidden" name="id" th:value="${message.id()}">
                 <label>Name
                     <input class="form-control" name="name" required maxlength="120"
@@ -75,7 +77,7 @@
                     <textarea name="content" class="form-control" rows="3" required
                               th:maxlength="${T(java.lang.Math).max(@voiceSettings.messageLength(), maxAudioPathLength)}"
                               th:text="${values?.content()}"></textarea>
-                    <span class="form-text" th:text="|${@voiceSettings.messageLength()} characters for spoken text. Up to ${maxAudioPathLength} for an audio path.|"></span>
+                    <span class="form-text" data-message-limit th:text="|${@voiceSettings.messageLength()} characters for spoken text. Up to ${maxAudioPathLength} for an audio path.|"></span>
                 </label>
                 <button class="btn btn-sm btn-primary align-self-start" type="submit">Save message</button>
             </form>
