@@ -1,4 +1,48 @@
 (() => {
+    const form = document.getElementById("topic-edit-form");
+    const draftKey = "dtt.topic-edit-draft:" + location.pathname + location.search;
+    const draftFields = [...form.elements].filter(field =>
+        (field.name && ["INPUT", "TEXTAREA", "SELECT"].includes(field.tagName)
+            && (field.type !== "hidden" || ["baseDateMillisYmd", "endDateMillisYmd", "iconKey"].includes(field.name)))
+        || field.type === "date");
+    const initialIconKey = form.querySelector("[data-icon-value]")?.value;
+    const fieldKey = field => field.name || field.id;
+
+    let restored = false;
+    try {
+        const draft = JSON.parse(sessionStorage.getItem(draftKey));
+        sessionStorage.removeItem(draftKey);
+        if (draft) {
+            for (const field of draftFields) {
+                const value = draft[fieldKey(field)];
+                if (typeof value === "boolean" && field.type === "checkbox") field.checked = value;
+                if (typeof value === "string" && field.type !== "checkbox") field.value = value;
+            }
+            restored = true;
+        }
+    } catch {
+        // The return link still works when session storage is unavailable.
+    }
+    for (const link of form.querySelectorAll("[data-topic-edit-detour]")) {
+        link.addEventListener("click", event => {
+            if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+            try {
+                const values = draftFields.map(field => [fieldKey(field),
+                    field.type === "checkbox" ? field.checked : field.dttCodeMirror?.getValue() ?? field.value]);
+                sessionStorage.setItem(draftKey, JSON.stringify(Object.fromEntries(values)));
+            } catch {
+                // Continue to the tool even if the browser cannot keep a draft.
+            }
+        });
+    }
+    window.addEventListener("pageshow", event => {
+        if (!event.persisted) return;
+        try { sessionStorage.removeItem(draftKey); } catch { /* Browser already restored the form. */ }
+    });
+    if (restored) {
+        form.querySelector("[data-topic-draft-restored]").hidden = false;
+    }
+
     const fold = text => text.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replace(/ı/g, 'i');
 
     function matches(text, query) {
@@ -28,10 +72,12 @@
     const image = document.getElementById('imageFileName');
     if (image) {
         filterOptions(document.getElementById('imageFilter'), image);
-        image.addEventListener('change', () => {
+        const updatePreview = () => {
             const preview = document.getElementById('imagePreview');
             preview.src = image.selectedOptions[0]?.dataset.previewUrl || preview.dataset.defaultUrl;
-        });
+        };
+        image.addEventListener('change', updatePreview);
+        if (restored) updatePreview();
     }
 
     const soundSelect = document.getElementById('topic-alarm-sound');
@@ -75,6 +121,13 @@
             picker.value = `${year}-${month}-${day}`;
             stored.value = timestamp;
             picker.dispatchEvent(new Event('input'));
+        });
+    }
+
+    if (restored) {
+        document.addEventListener("DOMContentLoaded", () => {
+            const icon = form.querySelector("[data-icon-value]");
+            if (icon && icon.value !== initialIconKey) icon.dispatchEvent(new Event("change"));
         });
     }
 

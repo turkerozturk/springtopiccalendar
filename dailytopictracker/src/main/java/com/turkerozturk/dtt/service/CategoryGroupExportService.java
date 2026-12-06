@@ -248,11 +248,12 @@ public class CategoryGroupExportService {
 
     private void insertEntry(Connection conn, Entry entry, Long topicId) throws SQLException {
         try (PreparedStatement ps = conn.prepareStatement(
-                "INSERT INTO entries (id, topic_id, date_millis_ymd, status) VALUES (?, ?, ?, ?)")) {
+                "INSERT INTO entries (id, topic_id, date_millis_ymd, status, duration_seconds) VALUES (?, ?, ?, ?, ?)")) {
             ps.setLong(1, entry.getId());
             ps.setLong(2, topicId);
             ps.setLong(3, entry.getDateMillisYmd());
             ps.setInt(4, entry.getStatus());
+            ps.setObject(5, entry.getDurationSeconds(), java.sql.Types.BIGINT);
             ps.executeUpdate();
         }
     }

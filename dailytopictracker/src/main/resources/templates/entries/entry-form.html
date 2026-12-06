@@ -185,6 +185,13 @@
             <button type="submit" class="btn btn-sm btn-primary" th:attr="tabindex=${nativeEntryDate ? null : 9}">Save entry</button>
         </div>
 
+        <div class="mb-3">
+            <label for="durationSeconds" class="form-label mb-1">Duration (seconds)</label>
+            <input type="number" th:field="*{durationSeconds}" class="form-control form-control-sm w-auto"
+                   min="0" step="1" inputmode="numeric" aria-describedby="entry-duration-help">
+            <div id="entry-duration-help" class="form-text">Total time for this entry. Confirmed countdowns add to this value.</div>
+        </div>
+
         <div class="mb-2">
             <label for="note_content" class="form-label mb-1">Note</label>
             <div th:replace="~{fragments/voice :: dictation('note_content')}"></div>

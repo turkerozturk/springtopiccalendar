@@ -23,11 +23,12 @@
         .topic-image-preview { width: 5rem; height: 5rem; object-fit: contain; }
     </style>
     <link rel="stylesheet" th:href="@{/css/entity-icons.css}">
+    <link rel="stylesheet" th:href="@{/css/edit-forms.css}">
 </head>
-<body>
+<body class="dtt-edit-page">
 <th:block th:replace="~{fragments/application-tools :: tools}"></th:block>
 <main class="container topic-form-page py-3">
-    <form th:object="${topic}" th:action="${topic.id != null} ? @{/topics/update/{id}(id=${topic.id})} : @{/topics}"
+    <form id="topic-edit-form" th:object="${topic}" th:action="${topic.id != null} ? @{/topics/update/{id}(id=${topic.id})} : @{/topics}"
           method="post">
         <input th:if="${topic.id != null}" type="hidden" th:field="*{id}">
         <input type="hidden" name="returnPage" th:value="${returnPage}">
@@ -39,8 +40,8 @@
                        rounded border bg-body p-3 mb-3 shadow-sm">
             <h1 class="h4 mb-0" th:text="${topic.id == null ? 'Create topic' : 'Edit topic'}">Edit topic</h1>
             <div class="d-flex flex-wrap gap-2">
-                <a th:if="${topic.id != null}" th:href="@{/attachments/topic/{id}(id=${topic.id})}"
-                   class="btn btn-outline-secondary" target="_blank" rel="noopener">Attachments</a>
+                <a th:if="${topic.id != null}" th:href="@{/attachments/topic/{id}(id=${topic.id},editReturn=${topicEditBack})}"
+                   class="btn btn-outline-secondary" data-topic-edit-detour>Attachments</a>
                 <th:block th:switch="${topicListPath != null ? 'listReturn' : returnPage}">
                     <a th:case="'listReturn'" class="btn btn-outline-secondary" th:href="@{${topicListPath}}">Cancel</a>
                     <a th:case="'pivottable'" class="btn btn-outline-secondary" th:href="@{/entry-filter/return}">Cancel</a>
@@ -59,6 +60,7 @@
             </div>
         </header>
 
+        <p class="alert alert-info py-2" data-topic-draft-restored role="status" hidden>Your unsaved topic changes were restored.</p>
         <div class="row g-3">
             <div class="col-lg-7 col-xl-8">
                 <section class="topic-form-card rounded border bg-body p-3" aria-label="Topic and description">
@@ -158,7 +160,7 @@
                     <div class="form-text mt-n2 mb-3" id="weight-help">Default is 0. Use −1 for low priority.</div>
                     <div class="mb-3">
                         <a th:if="${topic.id != null}" class="btn btn-sm btn-outline-secondary mb-2"
-                           th:href="@{/topics/{id}/timer-messages(id=${topic.id})}">Countdown messages</a>
+                           th:href="@{/topics/{id}/timer-messages(id=${topic.id},editReturn=${topicEditBack})}" data-topic-edit-detour>Countdown messages</a>
                         <label for="topic-countdown" class="form-label">Countdown (minutes)</label>
                         <input type="text" inputmode="decimal" id="topic-countdown" name="countdownMinutes"
                                class="form-control" maxlength="14" aria-describedby="topic-countdown-help"
@@ -216,7 +218,7 @@
     </form>
 </main>
 <script th:src="@{/webjars/easymde/2.18.0/dist/easymde.min.js}"></script>
-<script th:src="@{/js/topic-form.js(v=3)}"></script>
+<script th:src="@{/js/topic-form.js(v=4)}"></script>
 <script defer th:src="@{/js/display-date.js}"></script>
 </body>
 </html>

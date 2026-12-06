@@ -126,24 +126,22 @@ public class TrackerEntryController {
                 || request.seconds() < 1 || request.seconds() > CountdownSettings.MAX_SECONDS) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid countdown result");
         }
-        // Claim the browser's run in the same transaction as the note, so retries cannot add it twice.
+        // Claim the run and increment in one transaction. A retried request must not add time twice.
         boolean newSave = entryRepository.claimCountdownSave(request.runId().toString(), id) != 0;
         Entry entry = findCellEntry(id, request.topicId(), request.localDate());
-        String minutes = CountdownSettings.formatMinutes(request.seconds());
         if (newSave) {
-            String previous = entry.getNote() == null ? "" : Objects.toString(entry.getNote().getContent(), "");
-            if (entry.getNote() == null) {
-                Note note = new Note();
-                note.setEntry(entry);
-                entry.setNote(note);
+            long previous = entry.getDurationSeconds() == null ? 0 : entry.getDurationSeconds();
+            try {
+                entry.setDurationSeconds(Math.addExact(previous, request.seconds()));
+            } catch (ArithmeticException overflow) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT, "Entry duration would exceed its maximum");
             }
-            entry.getNote().setContent(previous.isEmpty() ? minutes : minutes + "\n" + previous);
             entryRepository.saveAndFlush(entry);
         }
-        return new CountdownResult(CellEntry.from(entry, null), minutes);
+        return new CountdownResult(entry.getId(), entry.getDurationSeconds());
     }
 
-    public record CountdownResult(CellEntry entry, String minutes) {}
+    public record CountdownResult(Long entryId, Long durationSeconds) {}
     public record CountdownSave(UUID runId, Long topicId, LocalDate localDate, int seconds) {}
 
     @PostMapping("/move")
@@ -241,7 +239,7 @@ public class TrackerEntryController {
     }
 
     public record CellEntry(Long id, Integer status, String content, boolean hasNote, LocalDate predictionDate,
-                            TrackerRowStats stats, Integer countdownSeconds, String countdownAlarmSound, Boolean stillUpcoming) {
+                            TrackerRowStats stats, Integer countdownSeconds, String countdownAlarmSound, Boolean stillUpcoming, Long durationSeconds) {
         private static CellEntry from(Entry entry, TrackerRowStats stats) {
             return from(entry, stats, null);
         }
@@ -250,7 +248,7 @@ public class TrackerEntryController {
             String content = entry.getNote() == null ? null : entry.getNote().getContent();
             return new CellEntry(entry.getId(), entry.getStatus(), content == null ? "" : content,
                     content != null && !content.isBlank(), entry.getTopic().getPredictionDate(),
-                    stats, entry.getTopic().getCountdownSeconds(), entry.getTopic().getCountdownAlarmSound(), stillUpcoming);
+                    stats, entry.getTopic().getCountdownSeconds(), entry.getTopic().getCountdownAlarmSound(), stillUpcoming, entry.getDurationSeconds());
         }
     }
 

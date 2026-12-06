@@ -1,6 +1,7 @@
 package com.turkerozturk.dtt.voice;
 
 import com.turkerozturk.dtt.repository.TopicRepository;
+import com.turkerozturk.dtt.controller.web.PageReturnPath;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.Map;
@@ -108,10 +109,11 @@ public class VoiceController {
     }
 
     @GetMapping("/topics/{id}/timer-messages")
-    public String topicMessages(@PathVariable long id, Model model) {
+    public String topicMessages(@PathVariable long id, @RequestParam(required = false) String editReturn, Model model) {
         model.addAttribute("topic", topics.findById(id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND)));
         model.addAttribute("messages", messages.catalog());
         model.addAttribute("phases", TimerMessages.Phase.values());
+        model.addAttribute("editReturn", PageReturnPath.topicEditBack(editReturn, id));
         model.addAttribute("assignments", messages.assignments(id));
         model.addAttribute("duringLoop", messages.find(id, TimerMessages.Phase.DURING)
                 .map(TimerMessages.Assignment::loop).orElse(false));
@@ -121,7 +123,9 @@ public class VoiceController {
     @PostMapping("/topics/{id}/timer-messages")
     public String assign(@PathVariable long id, @RequestParam long start, @RequestParam long during,
                          @RequestParam long end, @RequestParam(defaultValue = "false") boolean duringLoop,
-                         RedirectAttributes redirect) {
+                         @RequestParam(required = false) String editReturn, RedirectAttributes redirect) {
+        String back = PageReturnPath.topicEditBack(editReturn, id);
+        if (back != null) redirect.addAttribute("editReturn", back);
         if (!topics.existsById(id)) throw new ResponseStatusException(HttpStatus.NOT_FOUND);
         try {
             messages.assign(id, Map.of(TimerMessages.Phase.START, start, TimerMessages.Phase.DURING, during, TimerMessages.Phase.END, end), duringLoop);

@@ -1375,6 +1375,9 @@ public class EntryController {
                             Model model,
                             HttpServletRequest request) {
 
+        if (formEntry.getDurationSeconds() != null && formEntry.getDurationSeconds() < 0) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Duration cannot be negative");
+        }
         String returnPage = request.getParameter("returnPage");
         boolean fromTree = "topicTree".equals(returnPage) && formEntry.getId() == null;
         boolean inlineTree = fromTree && "true".equals(request.getHeader("X-Topic-Tree"));
@@ -1498,6 +1501,9 @@ public class EntryController {
             dbEntry.setTopic(formEntry.getTopic());
             dbEntry.setDateMillisYmd(formEntry.getDateMillisYmd());
             dbEntry.setStatus(formEntry.getStatus());
+            if (request.getParameter("durationSeconds") != null) {
+                dbEntry.setDurationSeconds(formEntry.getDurationSeconds());
+            }
 
             // c) Note güncelle
             if (dbEntry.getNote() == null) {

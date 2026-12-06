@@ -21,46 +21,40 @@
 package com.turkerozturk.dtt.controller;
 
 import com.turkerozturk.dtt.component.MarkdownService;
-import com.turkerozturk.dtt.entity.Topic;
+import com.turkerozturk.dtt.controller.web.PageReturnPath;
+import com.turkerozturk.dtt.repository.EntryRepository;
+import com.turkerozturk.dtt.service.TopicTagService;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
 import com.turkerozturk.dtt.service.TopicService;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
-
-import java.util.Optional;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.server.ResponseStatusException;
 
 @Controller
 @RequestMapping("/topics")
+@RequiredArgsConstructor
 public class TopicInfoController {
 
     private final TopicService topicService;
     private final MarkdownService markdownService;
 
-    public TopicInfoController(TopicService topicService, MarkdownService markdownService) {
-        this.topicService = topicService;
-        this.markdownService = markdownService;
-    }
+    private final EntryRepository entries;
+    private final TopicTagService tags;
 
     @GetMapping("/info/{id}")
-    public String getTopicInfo(@PathVariable Long id, Model model) {
-        Optional<Topic> topicOptional = topicService.findById(id);
-        if(topicOptional.isPresent()) {
-            Topic topic = topicOptional.get();
-            model.addAttribute("topic", topic);
-            model.addAttribute("markdownDescription", convertToMarkdownHtml(topic.getDescription()));
-            int entryCount = topic.getActivities().size();
-            model.addAttribute("entryCount", entryCount);
-
-        }
+    public String getTopicInfo(@PathVariable Long id, @RequestParam(required = false) String trackerReturn, Model model) {
+        var topic = topicService.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Topic not found"));
+        model.addAttribute("topic", topic);
+        model.addAttribute("markdownDescription", markdownService.render(topic.getDescription() == null ? "" : topic.getDescription()));
+        model.addAttribute("entryCount", entries.countByTopicId(id));
+        model.addAttribute("topicTags", tags.tagsForTopic(id));
+        model.addAttribute("trackerReturn", trackerReturn == null || trackerReturn.isBlank() ? null : PageReturnPath.trackerTopics(trackerReturn));
         return "fragments/topicInfoContent :: content";
     }
-
-    private String convertToMarkdownHtml(String text) {
-        if (text == null) return "";
-        return markdownService.render(text);
-    }
 }
-

@@ -100,7 +100,9 @@ form.addEventListener("submit", async event => {
         }
         const name = form.dataset.name.replace(/\.[^.]+$/, "").slice(0, 230) + "-annotated.png";
         const attachment = await uploadAttachment(form, new File([blob], name, { type: "image/png" }));
-        location.assign(form.dataset.attachmentPrefix + attachment.id);
+        const preview = new URL(form.dataset.attachmentPrefix + attachment.id, location.href);
+        if (form.dataset.editReturn) preview.searchParams.set("editReturn", form.dataset.editReturn);
+        location.assign(preview);
     } catch {
         status.textContent = "Could not save the annotated copy. Try again.";
     } finally {

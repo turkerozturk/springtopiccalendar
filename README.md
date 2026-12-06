@@ -119,3 +119,7 @@ Saved spoken countdown messages are rendered in the background. The application
 reuses generated WAV files in the local `timer-speech-cache/` directory while
 the text and Piper model stay the same. When a clip is still being prepared,
 the timer continues and uses the default alarm at completion if needed.
+
+Confirm a countdown result to add its elapsed seconds to the entry's duration.
+The entry editor can override or clear the total. Existing notes, including
+previously saved values in a note's first line, are kept as written.

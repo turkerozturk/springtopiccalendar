@@ -6,18 +6,20 @@
     <title>Topic countdown messages</title>
     <link rel="stylesheet" th:href="@{/webjars/bootstrap/css/bootstrap.min.css}">
     <link rel="stylesheet" th:href="@{/webjars/font-awesome/css/all.min.css}">
+    <link rel="stylesheet" th:href="@{/css/edit-forms.css}">
 </head>
-<body>
+<body class="dtt-edit-page">
 <main class="container py-3" style="max-width:48rem">
     <div th:replace="~{fragments/fragnavigation :: fragnavigation}"></div>
     <h1 class="h4 mt-3 text-break" th:text="|Countdown messages · ${topic.name}|"></h1>
     <nav class="d-flex gap-2 flex-wrap my-3" aria-label="Countdown message navigation">
-        <a class="btn btn-sm btn-outline-secondary" th:href="@{/topics/edit/{id}(id=${topic.id})}">Back to edit topic</a>
-        <a class="btn btn-sm btn-outline-secondary" th:href="@{/settings/voice#timer-messages}">Manage messages</a>
+        <a class="btn btn-sm btn-outline-secondary" th:href="@{${editReturn != null ? editReturn : '/topics/edit/' + topic.id}}">Back to edit topic</a>
+        <a class="btn btn-sm btn-outline-secondary" th:href="@{/settings/voice#timer-messages}" target="_blank" rel="noopener">Manage messages</a>
     </nav>
     <p th:if="${assignmentStatus != null}" class="alert alert-success" role="status" th:text="${assignmentStatus}"></p>
     <p th:if="${assignmentError != null}" class="alert alert-danger" role="alert" th:text="${assignmentError}"></p>
-    <form class="vstack gap-3 border rounded p-3" method="post" th:action="@{/topics/{id}/timer-messages(id=${topic.id})}">
+    <form class="vstack gap-3 border rounded p-3 dtt-edit-panel" method="post" th:action="@{/topics/{id}/timer-messages(id=${topic.id})}">
+        <input th:if="${editReturn != null}" type="hidden" name="editReturn" th:value="${editReturn}">
         <label th:each="phase : ${phases}">
             <span th:text="${phase.name() == 'START' ? 'At start' : (phase.name() == 'DURING' ? 'During countdown' : 'At completion')}"></span>
             <select class="form-select" th:name="${#strings.toLowerCase(phase.name())}">

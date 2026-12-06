@@ -19,7 +19,7 @@
         </div>
         <div th:replace="~{fragments/countdown :: actions}"></div>
     </aside>
-    <script defer th:src="@{/js/countdown.js(v=5)}"></script>
+    <script defer th:src="@{/js/countdown.js(v=6)}"></script>
 </th:block>
 
 <div xmlns:th="http://www.thymeleaf.org" th:fragment="actions" class="mt-2" data-countdown-actions hidden>
@@ -29,6 +29,6 @@
         <button class="btn btn-sm btn-outline-secondary" type="button" data-countdown-silence hidden>Silence audio</button>
         <button class="btn btn-sm btn-outline-secondary" type="button" data-countdown-stop hidden>Stop</button>
         <button class="btn btn-sm btn-outline-secondary" type="button" data-countdown-reset>Reset</button>
-        <button class="btn btn-sm btn-primary" type="button" data-countdown-save hidden>Save time to entry</button>
+        <button class="btn btn-sm btn-primary" type="button" data-countdown-save hidden>Add time to entry</button>
     </div>
 </div>

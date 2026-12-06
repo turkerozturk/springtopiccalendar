@@ -81,6 +81,7 @@ document.querySelectorAll("[data-entity-icon-picker]").forEach(picker => {
     set.addEventListener("change", () => { page = 0; load(); });
     previous.addEventListener("click", () => { page--; load(); });
     next.addEventListener("click", () => { page++; load(); });
+    value.addEventListener("change", () => select(value.value, value.value || "No icon"));
     picker.querySelector("[data-icon-clear]").addEventListener("click", () => select("", "No icon"));
     picker.addEventListener("toggle", () => load());
     updateAttribution();

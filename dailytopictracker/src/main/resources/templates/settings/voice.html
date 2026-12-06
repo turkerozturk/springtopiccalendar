@@ -7,8 +7,9 @@
     <link rel="stylesheet" th:href="@{/webjars/bootstrap/css/bootstrap.min.css}">
     <link rel="stylesheet" th:href="@{/webjars/font-awesome/css/all.min.css}">
     <script defer th:src="@{/js/countdown-message-form.js}"></script>
+    <link rel="stylesheet" th:href="@{/css/edit-forms.css}">
 </head>
-<body>
+<body class="dtt-edit-page">
 <main class="container py-3" style="max-width:54rem">
     <div th:replace="~{fragments/fragnavigation :: fragnavigation}"></div>
     <header class="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-3">
@@ -17,7 +18,7 @@
     </header>
     <p th:if="${voiceError != null}" class="alert alert-danger mt-3" role="alert" th:text="${voiceError}"></p>
     <p th:if="${voiceStatus != null}" class="alert alert-success mt-3" role="status" th:text="${voiceStatus}"></p>
-    <form class="vstack gap-3 rounded border p-3 my-3" method="post" th:action="@{/settings/voice}">
+    <form class="vstack gap-3 rounded border p-3 my-3 dtt-edit-panel" method="post" th:action="@{/settings/voice}">
         <div>
             <label class="form-check mb-2">
                 <input class="form-check-input" type="checkbox" name="dictation" value="true"
@@ -56,7 +57,7 @@
         <p class="form-text">Add a message here, then assign it from the topic's edit page.
             For audio, enter a path relative to the countdown music folder, such as <code>focus/track.mp3</code>, or an absolute path inside it.
             Supported formats are WAV, MP3, Ogg, Opus, M4A and FLAC. A folder plays one random track from that folder.</p>
-        <details class="border rounded p-3 mb-2" open>
+        <details class="border rounded p-3 mb-2 dtt-edit-panel" open>
             <summary>Add message</summary>
             <form th:fragment="messageForm(message)" method="post" class="vstack gap-2 mt-3"
                   th:with="values=${message != null ? message : (messageDraft?.id() == 0 ? messageDraft : null)}"
@@ -82,7 +83,7 @@
                 <button class="btn btn-sm btn-primary align-self-start" type="submit">Save message</button>
             </form>
         </details>
-        <details class="border rounded p-3 mb-2" th:each="message : ${messages}"
+        <details class="border rounded p-3 mb-2 dtt-edit-panel" th:each="message : ${messages}"
                  th:open="${messageDraft?.id() == message.id()}">
             <summary class="text-break">
                 <span th:text="${message.name()}"></span>

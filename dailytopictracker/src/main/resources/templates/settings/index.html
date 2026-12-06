@@ -17,13 +17,14 @@
         .setting-value { max-height: 10rem; overflow: auto; }
         .setting-content { min-width: 0; }
     </style>
+    <link rel="stylesheet" th:href="@{/css/edit-forms.css}">
 </head>
-<body>
+<body class="dtt-edit-page">
 <div class="container settings-page mt-2">
     <div th:replace="~{fragments/fragnavigation :: fragnavigation}"></div>
 </div>
 <main class="container settings-page my-3">
-    <header class="border rounded bg-body p-3 mb-3">
+    <header class="border rounded p-3 mb-3 dtt-edit-panel">
         <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
             <h1 class="h3 mb-0">Settings</h1>
             <button type="button" class="btn btn-primary" id="add-setting">Add setting</button>

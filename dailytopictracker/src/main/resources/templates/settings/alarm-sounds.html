@@ -6,8 +6,9 @@
     <title>Alarm sounds</title>
     <link rel="stylesheet" th:href="@{/webjars/bootstrap/css/bootstrap.min.css}">
     <link rel="stylesheet" th:href="@{/webjars/font-awesome/css/all.min.css}">
+    <link rel="stylesheet" th:href="@{/css/edit-forms.css}">
 </head>
-<body>
+<body class="dtt-edit-page">
 <main class="container py-3" style="max-width: 54rem">
     <div th:replace="~{fragments/fragnavigation :: fragnavigation}"></div>
     <header class="d-flex justify-content-between align-items-center mb-3">
@@ -17,7 +18,7 @@
     <p class="alert alert-success" role="status" th:if="${uploadedSound != null}"
        th:text="|Uploaded ${uploadedSound}. You can select it when editing a topic.|"></p>
     <p class="alert alert-danger" role="alert" th:if="${uploadError != null}" th:text="${uploadError}"></p>
-    <form class="border rounded p-3 mb-3" method="post" enctype="multipart/form-data" th:action="@{/alarm-sounds}">
+    <form class="border rounded p-3 mb-3 dtt-edit-panel" method="post" enctype="multipart/form-data" th:action="@{/alarm-sounds}">
         <label for="alarm-upload" class="form-label">Upload a sound</label>
         <div class="d-flex flex-wrap gap-2">
             <input id="alarm-upload" class="form-control w-auto mw-100" type="file" name="audio"

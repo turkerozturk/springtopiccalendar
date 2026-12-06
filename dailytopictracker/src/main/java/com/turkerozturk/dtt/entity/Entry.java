@@ -53,6 +53,9 @@ public class Entry {
     // status (0=not marked, 1=done, 2=warning)
     private Integer status;
 
+    @Column(name = "duration_seconds")
+    private Long durationSeconds;
+
     @OneToOne(mappedBy = "entry", cascade = CascadeType.ALL, orphanRemoval = true)
     @PrimaryKeyJoinColumn
     private Note note;

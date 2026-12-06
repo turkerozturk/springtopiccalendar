@@ -1,0 +1,20 @@
+.dtt-edit-page {
+    --dtt-edit-panel: color-mix(in srgb, var(--bs-body-bg) 95%, var(--bs-primary));
+    --dtt-edit-border: color-mix(in srgb, var(--bs-border-color) 76%, var(--bs-secondary));
+    --dtt-edit-button: color-mix(in srgb, var(--bs-body-bg) 92%, var(--bs-primary));
+}
+
+.dtt-edit-panel,
+.dtt-edit-page .topic-form-card,
+.dtt-edit-page .topic-form-header {
+    background-color: var(--dtt-edit-panel) !important;
+}
+
+.dtt-edit-page :is(.form-control, .form-select, .editor-toolbar, .EasyMDEContainer .CodeMirror) {
+    background-color: var(--bs-body-bg);
+    border-color: var(--dtt-edit-border);
+}
+
+.dtt-edit-page :is(.btn-outline-primary, .btn-outline-secondary):not(:hover, :active, .active) {
+    background-color: var(--dtt-edit-button);
+}

@@ -1263,14 +1263,14 @@ background: radial-gradient(circle, var(--dtt-neutral-tint, var(--dtt-neutral)) 
             <!--/* ilk sütun Topic adı (sütun sırasını değiştirme veya scriptin bozulmaması için orayı güncelle) */-->
             <td class="left-frozen-topic" id="topic-name" style="width: 100px;"
                 th:classappend="${focusedTopicId != null and topic.id == focusedTopicId ? 'tracker-topic-located' : null}"
-                th:tabindex="${focusedTopicId != null and topic.id == focusedTopicId ? '-1' : null}"
-                th:hx-get="@{/topics/info/{id}(id=${topic.id})}"
-                hx-target="#topicInfoContent"
-                hx-trigger="click"
-                data-bs-toggle="modal"
-                data-bs-target="#topicInfoModal">
-                <span th:if="${topicIcon != null}" class="dtt-entity-icon" aria-hidden="true"><th:block
-                        th:replace="~{fragments/entity-icons :: glyph(${topicIcon})}"></th:block></span><span th:text="${topic.name}">Topic Name</span>
+                th:tabindex="${focusedTopicId != null and topic.id == focusedTopicId ? '-1' : null}">
+                <button type="button" class="topic-info-trigger"
+                        th:hx-get="@{/topics/info/{id}(id=${topic.id},trackerReturn=${trackerReturn})}"
+                        hx-target="#topicInfoContent" hx-sync="#topicInfoContent:replace"
+                        data-bs-toggle="modal" data-bs-target="#topicInfoModal">
+                    <span th:if="${topicIcon != null}" class="dtt-entity-icon" aria-hidden="true"><th:block
+                            th:replace="~{fragments/entity-icons :: glyph(${topicIcon})}"></th:block></span><span th:text="${topic.name}">Topic Name</span>
+                </button>
             </td>
 
             <!--/* kondisyonal sütun: category sütunu sadece tek bir kategori seçilmediğinde görünsün */-->
@@ -1984,7 +1984,7 @@ new source repository URL is https://git.sheetjs.com/sheetjs/sheetjs*/-->
         <button type="submit" class="btn btn-primary btn-sm" autofocus>OK</button>
     </form>
 </dialog>
-<script defer th:src="@{/js/tracker-cell.js(v=5)}"></script>
+<script defer th:src="@{/js/tracker-cell.js(v=6)}"></script>
 <script defer th:src="@{/js/tracker-move.js}"></script>
 </body>
 </html>

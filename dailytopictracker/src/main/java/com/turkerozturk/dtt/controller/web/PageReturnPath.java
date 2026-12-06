@@ -6,7 +6,7 @@ import org.springframework.web.server.ResponseStatusException;
 import java.net.URI;
 import java.util.Arrays;
 
-final class PageReturnPath {
+public final class PageReturnPath {
     private PageReturnPath() {}
 
     static String entryBrowse(String value, Long entryId) {
@@ -14,7 +14,7 @@ final class PageReturnPath {
         return entryId == null ? path : path + "#result-entry-" + entryId;
     }
 
-    static String trackerTopics(String value) {
+    public static String trackerTopics(String value) {
         return localPath(value, "/entry-filter/upcoming", "/entry-filter/all-topics", "/entry-filter/list");
     }
 
@@ -27,6 +27,10 @@ final class PageReturnPath {
         if ("topicDetail".equals(returnPage)) return localPath(value, "/topics/" + topicId);
         String listPath = topicList(value);
         return listPath == null ? null : topicAnchor(listPath, topicId);
+    }
+
+    public static String topicEditBack(String value, long topicId) {
+        return value == null || value.isBlank() ? null : localPath(value, "/topics/edit/" + topicId);
     }
 
     static String categoryList(String value) {

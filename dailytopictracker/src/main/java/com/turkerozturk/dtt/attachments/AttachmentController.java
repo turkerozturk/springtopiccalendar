@@ -1,6 +1,8 @@
 package com.turkerozturk.dtt.attachments;
 
 import com.turkerozturk.dtt.component.AppTimeZoneProvider;
+import com.turkerozturk.dtt.controller.web.PageReturnPath;
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import org.springframework.core.io.FileSystemResource;
@@ -33,12 +35,14 @@ public class AttachmentController {
 
     @GetMapping("/{kind}/{ownerId}")
     public String list(@PathVariable String kind, @PathVariable long ownerId,
-                       @RequestParam(defaultValue = "9223372036854775807") long before, Model model) {
+                       @RequestParam(defaultValue = "9223372036854775807") long before,
+                       @RequestParam(required = false) String editReturn, Model model) {
         var owner = AttachmentOwner.parse(kind);
         String title = storage.ownerTitle(owner, ownerId);
         var files = storage.list(owner, ownerId, before);
         int count = storage.pageSize();
         model.addAttribute("owner", owner);
+        model.addAttribute("editReturn", topicEditBack(owner, ownerId, editReturn));
         model.addAttribute("ownerId", ownerId);
         model.addAttribute("ownerTitle", title);
         model.addAttribute("files", files.stream().limit(count).toList());
@@ -67,9 +71,11 @@ public class AttachmentController {
     }
 
     @GetMapping("/file/{id}")
-    public String preview(@PathVariable long id, @RequestParam(defaultValue = "auto") String mode, Model model) {
+    public String preview(@PathVariable long id, @RequestParam(defaultValue = "auto") String mode,
+                          @RequestParam(required = false) String editReturn, Model model) {
         var file = storage.find(id);
         model.addAttribute("file", file);
+        model.addAttribute("editReturn", topicEditBack(file.owner(), file.ownerId(), editReturn));
         model.addAttribute("uploaded", format(file.uploadedAt()));
         if (file.fileModifiedAt() != null) model.addAttribute("modified", format(file.fileModifiedAt()));
         try {
@@ -111,10 +117,17 @@ public class AttachmentController {
     }
 
     @PostMapping("/file/{id}/delete")
-    public String delete(@PathVariable long id) {
+    public String delete(@PathVariable long id, @RequestParam(required = false) String editReturn,
+                         RedirectAttributes redirect) {
         var file = storage.find(id);
+        String back = topicEditBack(file.owner(), file.ownerId(), editReturn);
+        if (back != null) redirect.addAttribute("editReturn", back);
         storage.remove(id);
         return "redirect:/attachments/" + file.owner().key() + "/" + file.ownerId();
+    }
+
+    private static String topicEditBack(AttachmentOwner owner, long ownerId, String value) {
+        return owner == AttachmentOwner.TOPIC ? PageReturnPath.topicEditBack(value, ownerId) : null;
     }
 
     private ResponseEntity<Resource> fileResponse(AttachmentStorage.Attachment file, MediaType type, ContentDisposition disposition) {

@@ -1,60 +1,43 @@
-<!DOCTYPE html>
-<html lang="en" xmlns:th="http://www.w3.org/1999/xhtml">
-<head>
-    <meta charset="UTF-8">
-    <title>Title</title>
-</head>
-<body>
-
-<div th:fragment="content">
-  <div class="d-flex align-items-center mb-2">
-
-    <img th:if="${topic.imageFileName != null}"
-         th:src="@{${topic.imageFileName}}"
-         style="max-width:80px; max-height:80px; object-fit:cover;"
-         class="me-2 rounded"/>
-
-    <div>
-      <div><strong>Weight:</strong> <span th:text="${topic.weight}">0</span></div>
-      <div th:if="${topic.someTimeLater != null}">
-        <strong>Prediction:</strong> <span th:text="${topic.someTimeLater}"></span>
-      </div>
-      <div th:if="${entryCount != null}">
-        <strong>Entries Count:</strong> <span th:text="${entryCount}"></span>
-      </div>
-      <div><strong>Category:</strong> <span th:text="${topic.category.name}">-</span></div>
-      <div><strong>Category Group:</strong> <span th:text="${topic.category.categoryGroup.name}">-</span></div>
-
+<section xmlns:th="http://www.thymeleaf.org" th:fragment="content" aria-labelledby="topic-overview-title"
+         th:with="editReturnPage=${trackerReturn != null ? 'trackerTopics' : 'pivottable'}, entryReturnPage=${trackerReturn != null ? 'trackerTopics' : 'topics'}">
+    <div class="d-flex align-items-start gap-3">
+        <img th:if="${topic.imageFileName != null and !topic.imageFileName.isBlank()}"
+             th:src="@{${topic.imageFileName}}" class="topic-overview-image rounded" alt="">
+        <div class="topic-overview-heading">
+            <p class="small text-body-secondary mb-1">
+                <span th:text="${topic.category.categoryGroup.name}"></span>
+                <span aria-hidden="true"> / </span>
+                <a th:href="@{/categories/info/{id}(id=${topic.category.id})}" th:text="${topic.category.name}"></a>
+            </p>
+            <h2 class="h4 mb-2 text-break" id="topic-overview-title">
+                <span th:replace="~{fragments/entity-icons :: icon(${topic.iconKey})}"></span>
+                <span th:text="${topic.name}"></span>
+            </h2>
+            <ul th:if="${!topicTags.isEmpty()}" class="list-unstyled d-flex flex-wrap gap-1 mb-0" aria-label="Tags">
+                <li th:each="tag : ${topicTags}" class="badge text-bg-light border text-wrap text-break" th:text="${tag}"></li>
+            </ul>
+        </div>
     </div>
-  </div>
 
-  <div class="mt-3">
-    <strong>Description:</strong>
-    <div th:utext="${markdownDescription}"></div>
-  </div>
+    <nav aria-label="Topic actions" class="topic-overview-actions mt-3">
+        <a class="btn btn-primary"
+           th:href="@{/topics/edit/{id}(id=${topic.id},returnPage=${editReturnPage},listReturn=${trackerReturn})}">Edit topic</a>
+        <a class="btn btn-outline-primary"
+           th:href="@{/entries/new(topicId=${topic.id},returnPage=${entryReturnPage},categoryId=${topic.category.id},browseReturn=${trackerReturn})}">Add entry</a>
+        <a class="btn btn-outline-secondary" th:href="@{/topics/{id}(id=${topic.id})}">Topic details</a>
+        <a class="btn btn-outline-secondary" th:href="@{/entries(topicId=${topic.id})}">Entries</a>
+    </nav>
 
-  <script th:inline="javascript">
-    /*<![CDATA[*/
-    document.getElementById("topicInfoName").innerText = /*[[${topic.name}]]*/ "";
-    (function () {
-        const trackerReturn = document.getElementById("pivot-table")?.dataset.trackerReturn;
-        const editUrl = new URL(/*[[@{/topics/edit/{id}(id=${topic.id}, returnPage='pivottable')}]]*/ "#", location.href);
-        const entryUrl = new URL(/*[[@{/entries/new(topicId=${topic.id}, returnPage='topics', categoryId=${topic.category.id})}]]*/ "#", location.href);
-        if (trackerReturn) {
-            editUrl.searchParams.set("returnPage", "trackerTopics");
-            editUrl.searchParams.set("listReturn", trackerReturn);
-            entryUrl.searchParams.set("returnPage", "trackerTopics");
-            entryUrl.searchParams.set("browseReturn", trackerReturn);
-        }
-        document.getElementById("topicInfoEditLink").href = editUrl.href;
-        document.getElementById("topicInfoAddEntryLink").href = entryUrl.href;
-    })();
-    document.getElementById("topicInfoEntriesListLink").href =
-        /*[[@{/entries(topicId=${topic.id})}]]*/ "#";
-    /*]]>*/
-  </script>
-</div>
-
-
-</body>
-</html>
+    <dl class="topic-overview-facts my-3">
+        <div><dt>Entries</dt><dd th:text="${entryCount}"></dd></div>
+        <div><dt>Last done</dt><dd th:text="${topic.lastPastEntryDate == null ? '—' : @dateDisplay.format(topic.lastPastEntryDate)}"></dd></div>
+        <div><dt>Predicted date</dt><dd th:text="${topic.predictionDate == null ? '—' : @dateDisplay.format(topic.predictionDate)}"></dd></div>
+        <div><dt>Countdown</dt><dd th:text="|${@countdownSettings.displayMinutes(topic.countdownSeconds == null ? @countdownSettings.defaultSeconds() : topic.countdownSeconds)} min|"></dd></div>
+        <div th:if="${topic.someTimeLater != null and topic.someTimeLater != 0}"><dt>Prediction interval</dt><dd th:text="|${topic.someTimeLater} days|"></dd></div>
+        <div th:if="${topic.weight != 0 or topic.pinned}"><dt>Priority</dt><dd th:text="${topic.pinned ? 'Pinned · ' + topic.weight : topic.weight}"></dd></div>
+    </dl>
+    <div th:if="${!markdownDescription.isBlank()}">
+        <h3 class="h6">Description</h3>
+        <div class="topic-overview-description" th:utext="${markdownDescription}"></div>
+    </div>
+</section>

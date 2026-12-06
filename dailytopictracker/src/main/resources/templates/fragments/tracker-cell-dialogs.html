@@ -49,6 +49,7 @@
                             data-countdown-toggle hidden>Start timer</button>
                 </div>
                 <div th:replace="~{fragments/voice :: dictation('tracker-cell-note')}"></div>
+                <p class="small text-body-secondary text-start mb-0 mt-2" id="tracker-entry-duration" hidden></p>
                 <div th:replace="~{fragments/countdown :: actions}"></div>
                 <p class="small text-start mb-0 mt-2" id="tracker-cell-message" role="status" hidden></p>
             </form>

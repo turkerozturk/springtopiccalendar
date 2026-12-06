@@ -309,7 +309,7 @@ public class TopicWebController {
                                @RequestParam(required = false) String listReturn,
                                @RequestParam(name = "returnPage", required = false) String returnPage,
                                @RequestParam(name = "dateMillisYmd", required = false) Long dateMillisYmd,
-                               Model model) {
+                               Model model, HttpServletRequest request) {
         Topic topic = topicService
                 .getTopicById(id)
                 .orElseThrow(() -> new RuntimeException("Topic not found!"));
@@ -363,6 +363,9 @@ public class TopicWebController {
             model.addAttribute("listReturn", listReturn);
             model.addAttribute("topicListPath", location);
         }
+        String editPath = "/topics/edit/" + id;
+        if (request.getQueryString() != null) editPath += "?" + request.getQueryString();
+        model.addAttribute("topicEditBack", PageReturnPath.topicEditBack(editPath, id));
         return "topics/topic-form"; // Aynı formu kullanacağız
     }
 

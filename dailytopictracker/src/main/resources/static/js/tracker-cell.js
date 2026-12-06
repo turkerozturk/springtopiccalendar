@@ -7,6 +7,7 @@
     const title = document.getElementById("statusModalTitle");
     const markerDate = document.getElementById("tracker-cell-marker-date");
     const form = document.getElementById("tracker-cell-note-form");
+    const duration = document.getElementById("tracker-entry-duration");
     const editor = document.getElementById("tracker-cell-note");
     const save = document.getElementById("tracker-cell-note-save");
     const newline = document.getElementById("tracker-cell-note-newline");
@@ -52,6 +53,11 @@
         const lines = editor.value.split("\n").length;
         editor.rows = Math.min(lines, 5);
         editor.wrap = lines === 1 ? "off" : "soft";
+    }
+
+    function showDuration(seconds) {
+        duration.hidden = seconds == null;
+        duration.textContent = seconds == null ? "" : "Saved duration: " + seconds + " s";
     }
 
     function showMessage(text, isError = false) {
@@ -269,6 +275,7 @@
             link.href = trigger.dataset[link.dataset.dayLink];
         });
         fillEditor("");
+        showDuration(null);
         showMessage(opened.noteReady ? "" : "Loading note…");
         syncControls();
         modal.show();
@@ -287,6 +294,7 @@
             opened.noteReady = true;
             opened.originalStatus = opened.selectedStatus = entry.status ?? 0;
             fillEditor(entry.content);
+            showDuration(entry.durationSeconds);
             opened.originalNote = editor.value;
             window.dttCountdown?.setEntry({ id: entry.id, topicId, localDate: dateLocal, title: title.textContent,
                 countdownSeconds: entry.countdownSeconds, alarmSound: entry.countdownAlarmSound });
@@ -329,14 +337,11 @@
         }
     });
 
-    document.addEventListener("countdown-saved", ({ detail: { entry, minutes } }) => {
-        if (String(active?.entryId) === String(entry.id) && active.noteReady) {
-            const draft = editor.value;
-            fillEditor(draft === active.originalNote ? entry.content : minutes + (draft ? "\n" + draft : ""));
-            active.originalNote = entry.content;
+    document.addEventListener("countdown-saved", ({ detail: { entryId, durationSeconds } }) => {
+        if (String(active?.entryId) === String(entryId)) {
+            showDuration(durationSeconds);
+            showMessage("Time added to this entry.");
         }
-        const cell = container.querySelector(`[data-entry-id="${entry.id}"]`);
-        if (cell) paintCell(cell, entry, entry.predictionDate, null, false);
     });
 
     document.addEventListener("countdown-save-finished", () => {

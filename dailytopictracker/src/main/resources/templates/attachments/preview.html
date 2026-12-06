@@ -11,22 +11,22 @@
 <main class="container my-3" style="max-width: 60rem">
     <div th:replace="~{fragments/fragnavigation :: fragnavigation}"></div>
     <a class="btn btn-sm btn-outline-secondary mb-3"
-       th:href="@{/attachments/{kind}/{id}(kind=${file.owner.key()},id=${file.ownerId})}">All attachments</a>
+       th:href="@{/attachments/{kind}/{id}(kind=${file.owner.key()},id=${file.ownerId},editReturn=${editReturn})}">All attachments</a>
     <h1 class="h4 text-break" th:text="${file.filename}">Attachment</h1>
     <nav class="d-flex flex-wrap gap-2 mb-3" aria-label="Attachment preview modes">
         <a class="btn btn-sm btn-primary" th:href="@{/attachments/file/{id}/download(id=${file.id})}">Download</a>
-        <a class="btn btn-sm btn-outline-secondary" th:href="@{/attachments/file/{id}(id=${file.id})}">Preview</a>
-        <a class="btn btn-sm btn-outline-secondary" th:href="@{/attachments/file/{id}(id=${file.id},mode='text')}">Text</a>
-        <a class="btn btn-sm btn-outline-secondary" th:href="@{/attachments/file/{id}(id=${file.id},mode='hex')}">Hex</a>
+        <a class="btn btn-sm btn-outline-secondary" th:href="@{/attachments/file/{id}(id=${file.id},editReturn=${editReturn})}">Preview</a>
+        <a class="btn btn-sm btn-outline-secondary" th:href="@{/attachments/file/{id}(id=${file.id},mode='text',editReturn=${editReturn})}">Text</a>
+        <a class="btn btn-sm btn-outline-secondary" th:href="@{/attachments/file/{id}(id=${file.id},mode='hex',editReturn=${editReturn})}">Hex</a>
         <a th:if="${file.image() and !annotate}" class="btn btn-sm btn-outline-secondary"
-           th:href="@{/attachments/file/{id}(id=${file.id},mode='annotate')}">Annotate image</a>
+           th:href="@{/attachments/file/{id}(id=${file.id},mode='annotate',editReturn=${editReturn})}">Annotate image</a>
     </nav>
     <section class="border rounded bg-body p-3 mb-3" aria-label="Attachment preview">
         <img th:if="${inlineMedia and file.image() and !annotate}" th:src="@{/attachments/file/{id}/content(id=${file.id})}"
              th:alt="${file.filename}" class="d-block img-fluid mx-auto">
         <form th:if="${annotate}" id="attachment-annotation"
               th:data-image="@{/attachments/file/{id}/content(id=${file.id})}" th:data-name="${file.filename}"
-              th:data-attachment-prefix="@{/attachments/file/}"
+              th:data-attachment-prefix="@{/attachments/file/}" th:data-edit-return="${editReturn}"
               th:data-upload="@{/attachments/{kind}/{id}/file(kind=${file.owner.key()},id=${file.ownerId})}"
               th:data-csrf-header="${_csrf.headerName}" th:data-csrf-token="${_csrf.token}" th:data-limit="${limitMiB}">
             <div class="d-flex flex-wrap align-items-end gap-2 mb-2">
@@ -66,10 +66,11 @@
     </dl>
     <form method="post" th:action="@{/attachments/file/{id}/delete(id=${file.id})}"
           onsubmit="return confirm('Delete this attachment?')">
+        <input th:if="${editReturn != null}" type="hidden" name="editReturn" th:value="${editReturn}">
         <button class="btn btn-sm btn-outline-danger" type="submit">Delete attachment</button>
     </form>
 </main>
 <script defer th:src="@{/webjars/bootstrap/js/bootstrap.bundle.min.js}"></script>
-<script th:if="${annotate}" type="module" th:src="@{/js/attachment-annotation.js}"></script>
+<script th:if="${annotate}" type="module" th:src="@{/js/attachment-annotation.js(v=2)}"></script>
 </body>
 </html>

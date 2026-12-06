@@ -464,7 +464,7 @@
             });
             if (!response.ok) {
                 errorMessage = response.status === 404 || response.status === 409
-                    ? "This entry was moved or removed. The note was not changed." : "Could not save the time. Try again.";
+                    ? "Could not add time. The entry may have moved or been removed." : "Could not save the time. Try again.";
                 return;
             }
 
