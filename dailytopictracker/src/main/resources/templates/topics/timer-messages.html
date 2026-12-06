@@ -15,15 +15,19 @@
         <a class="btn btn-sm btn-outline-secondary" th:href="@{/topics/edit/{id}(id=${topic.id})}">Back to edit topic</a>
         <a class="btn btn-sm btn-outline-secondary" th:href="@{/settings/voice#timer-messages}">Manage messages</a>
     </nav>
+    <p th:if="${assignmentStatus != null}" class="alert alert-success" role="status" th:text="${assignmentStatus}"></p>
+    <p th:if="${assignmentError != null}" class="alert alert-danger" role="alert" th:text="${assignmentError}"></p>
     <form class="vstack gap-3 border rounded p-3" method="post" th:action="@{/topics/{id}/timer-messages(id=${topic.id})}">
         <label th:each="phase : ${phases}">
-            <span th:text="${phase.name() == 'START' ? 'At start' : (phase.name() == 'DURING' ? 'Halfway through' : 'At completion')}"></span>
+            <span th:text="${phase.name() == 'START' ? 'At start' : (phase.name() == 'DURING' ? 'During countdown' : 'At completion')}"></span>
             <select class="form-select" th:name="${#strings.toLowerCase(phase.name())}">
                 <option value="0">— No message —</option>
                 <option th:each="message : ${messages}" th:value="${message.id()}"
                         th:selected="${assignments.get(phase.name()) == message.id()}" th:text="${message.name()}"></option>
             </select>
         </label>
+        <p class="form-text mb-0">The during message starts as soon as the opening message ends, or immediately if there is no opening sound.
+            Music repeats until time is up. Spoken text plays once.</p>
         <p class="form-text mb-0">A completion message plays once. The usual countdown alarm is used when the message is absent or unavailable.</p>
         <button class="btn btn-primary align-self-start" type="submit">Save countdown messages</button>
     </form>

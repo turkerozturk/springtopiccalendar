@@ -33,7 +33,9 @@ class TimerMessagesTest {
         jdbc.update("INSERT INTO topics(id,name,category_id) VALUES (1,'Topic',1)");
         Flyway.configure().dataSource(dataSource).load().migrate();
 
-        var service = new TimerMessages(jdbc, null);
+        var service = new TimerMessages(jdbc, new VoiceSettings(null, null) {
+            @Override public int messageLength() { return 500; }
+        });
         var transaction = new TransactionTemplate(new DataSourceTransactionManager(dataSource));
         service.save(0, "Finish", TEXT, "İşi tamamladın.");
         long id = service.catalog().get(0).id();

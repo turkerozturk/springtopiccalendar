@@ -14,6 +14,8 @@
         <h1 class="h4">Voice and countdown messages</h1>
         <a class="btn btn-sm btn-outline-secondary" th:href="@{/settings}">Settings</a>
     </header>
+    <p th:if="${voiceError != null}" class="alert alert-danger mt-3" role="alert" th:text="${voiceError}"></p>
+    <p th:if="${voiceStatus != null}" class="alert alert-success mt-3" role="status" th:text="${voiceStatus}"></p>
     <form class="vstack gap-3 rounded border p-3 my-3" method="post" th:action="@{/settings/voice}">
         <div>
             <label class="form-check mb-2">
@@ -27,12 +29,15 @@
         <div>
             <label class="form-check mb-2">
                 <input class="form-check-input" type="checkbox" name="speech" value="true"
-                       th:checked="${@voiceSettings.speechEnabled()}"> Enable Piper text to speech
+                       th:checked="${speechEnabled}"> Enable Piper text to speech
             </label>
             <label for="piper-model" class="form-label">Piper voice model (.onnx)</label>
             <input id="piper-model" class="form-control" name="piperModel" required maxlength="1000"
                    th:value="${@voiceSettings.piperModel()}">
-            <div class="form-text">Keep the matching .onnx.json file beside the model.</div>
+            <div class="form-text">Keep the matching .onnx.json file beside the model. Saved messages are prepared in the background.</div>
+            <label for="message-length" class="form-label mt-2">Spoken message character limit</label>
+            <input id="message-length" class="form-control w-auto" type="number" name="messageLength"
+                   required min="1" th:max="${maxMessageLength}" th:value="${@voiceSettings.messageLength()}">
         </div>
         <div>
             <label for="music-root" class="form-label">Countdown music folder</label>
@@ -45,32 +50,45 @@
 
     <section id="timer-messages" aria-labelledby="timer-messages-title">
         <h2 class="h5" id="timer-messages-title">Countdown messages</h2>
+        <p th:if="${messageError != null}" class="alert alert-danger" role="alert" th:text="${messageError}"></p>
+        <p th:if="${messageStatus != null}" class="alert alert-success" role="status" th:text="${messageStatus}"></p>
         <p class="form-text">Add a message here, then assign it from the topic's edit page.
-            For audio, enter a file or folder path within the music folder. A folder plays one random track from that folder.</p>
+            For audio, enter a path relative to the countdown music folder, such as <code>focus/track.mp3</code>, or an absolute path inside it.
+            Supported formats are WAV, MP3, Ogg, Opus, M4A and FLAC. A folder plays one random track from that folder.</p>
         <details class="border rounded p-3 mb-2" open>
             <summary>Add message</summary>
-        <form th:fragment="messageForm(message)" method="post" class="vstack gap-2 mt-3"
-              th:action="@{/settings/voice/messages}">
-            <input th:if="${message != null}" type="hidden" name="id" th:value="${message.id()}">
-            <label>Name
-                <input class="form-control" name="name" required maxlength="120"
-                       th:value="${message?.name()}">
-            </label>
-            <label>Type
-                <select name="kind" class="form-select">
-                    <option th:each="kind : ${kinds}" th:value="${kind}" th:selected="${kind == message?.kind()}"
-                            th:text="${kind.name() == 'TEXT' ? 'Spoken text' : (kind.name() == 'AUDIO_FILE' ? 'Audio file' : 'Audio folder')}"></option>
-                </select>
-            </label>
-            <label>Text or audio path
-                <textarea name="content" class="form-control" rows="2" required maxlength="500" th:text="${message?.content()}"></textarea>
-            </label>
-            <button class="btn btn-sm btn-primary align-self-start" type="submit">Save message</button>
-        </form>
+            <form th:fragment="messageForm(message)" method="post" class="vstack gap-2 mt-3"
+                  th:with="values=${message != null ? message : (messageDraft?.id() == 0 ? messageDraft : null)}"
+                  th:action="@{/settings/voice/messages}">
+                <input th:if="${message != null}" type="hidden" name="id" th:value="${message.id()}">
+                <label>Name
+                    <input class="form-control" name="name" required maxlength="120"
+                           th:value="${values?.name()}">
+                </label>
+                <label>Type
+                    <select name="kind" class="form-select">
+                        <option th:each="kind : ${kinds}" th:value="${kind}" th:selected="${kind == values?.kind()}"
+                                th:text="${kind.name() == 'TEXT' ? 'Spoken text' : (kind.name() == 'AUDIO_FILE' ? 'Audio file' : 'Audio folder')}"></option>
+                    </select>
+                </label>
+                <label>Text or audio path
+                    <textarea name="content" class="form-control" rows="3" required
+                              th:maxlength="${T(java.lang.Math).max(@voiceSettings.messageLength(), maxAudioPathLength)}"
+                              th:text="${values?.content()}"></textarea>
+                    <span class="form-text" th:text="|${@voiceSettings.messageLength()} characters for spoken text. Up to ${maxAudioPathLength} for an audio path.|"></span>
+                </label>
+                <button class="btn btn-sm btn-primary align-self-start" type="submit">Save message</button>
+            </form>
         </details>
-        <details class="border rounded p-3 mb-2" th:each="message : ${messages}">
-            <summary class="text-break" th:text="${message.name()}"></summary>
-            <form th:replace="~{settings/voice :: messageForm(${message})}"></form>
+        <details class="border rounded p-3 mb-2" th:each="message : ${messages}"
+                 th:open="${messageDraft?.id() == message.id()}">
+            <summary class="text-break">
+                <span th:text="${message.name()}"></span>
+                <span th:if="${message.kind().name() == 'TEXT' and speechEnabled}"
+                      class="ms-1 small text-body-secondary"
+                      th:text="${readyMessages.contains(message.id()) ? 'Audio ready' : 'Audio not ready'}"></span>
+            </summary>
+            <form th:replace="~{settings/voice :: messageForm(${messageDraft?.id() == message.id() ? messageDraft : message})}"></form>
             <form method="post" class="mt-2" th:action="@{/settings/voice/messages/{id}/delete(id=${message.id()})}"
                   onsubmit="return confirm('Delete this message and remove it from all countdowns?')">
                 <button class="btn btn-sm btn-outline-danger" type="submit">Delete message</button>

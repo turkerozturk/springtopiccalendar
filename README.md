@@ -109,7 +109,12 @@ DTT server, which performs recognition and returns text.
 
 Create text, audio file or audio folder messages in Settings and assign them
 from a saved topic's **Countdown messages** link. Playback runs in the browser
-at start, halfway and completion. A folder plays one random supported audio
+at start, during and at completion. During audio starts as soon as the opening message finishes. Music loops for the remaining time, while spoken messages play once. A folder plays one random supported audio
 file from that folder. The existing alarm plays at completion if the assigned
 message is unavailable. Countdown audio needs an open DTT tab and browser
 audio permission.
+
+Saved spoken countdown messages are rendered in the background. The application
+reuses generated WAV files in the local `timer-speech-cache/` directory while
+the text and Piper model stay the same. When a clip is still being prepared,
+the timer continues and uses the default alarm at completion if needed.

@@ -6,9 +6,7 @@ import jakarta.annotation.PreDestroy;
 import org.springframework.stereotype.Service;
 
 import java.io.ByteArrayOutputStream;
-import java.io.IOException;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.nio.file.Path;
 
 /** TODABO's Piper JNI synthesis and PCM-to-WAV encoding, loaded on demand. */
@@ -16,14 +14,14 @@ import java.nio.file.Path;
 public class PiperTtsService {
     private PiperJNI piper;
     private PiperVoice voice;
-    private Path loadedPath;
+    private PiperVoiceModel loadedModel;
 
-    public synchronized byte[] synthesize(Path path, String text) throws Exception {
-        if (!path.equals(loadedPath)) {
-            Path config = path.resolveSibling(path.getFileName() + ".json");
-            if (!Files.isRegularFile(path) || !Files.isRegularFile(config)) {
-                throw new IOException("Missing Piper voice or configuration");
-            }
+    public byte[] synthesize(Path path, String text) throws Exception {
+        return synthesize(PiperVoiceModel.read(path), text);
+    }
+
+    synchronized byte[] synthesize(PiperVoiceModel model, String text) throws Exception {
+        if (!model.equals(loadedModel)) {
             if (piper == null) {
                 PiperJNI candidate = new PiperJNI();
                 try {
@@ -34,10 +32,10 @@ public class PiperTtsService {
                 }
                 piper = candidate;
             }
-            PiperVoice replacement = piper.loadVoice(path, config);
+            PiperVoice replacement = piper.loadVoice(model.path(), model.config());
             if (voice != null) voice.close();
             voice = replacement;
-            loadedPath = path;
+            loadedModel = model;
         }
         return pcm16ToWav(piper.textToAudio(voice, text), voice.getSampleRate());
     }

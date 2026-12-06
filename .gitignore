@@ -9,3 +9,5 @@
 # Local speech engines, models and countdown media
 technology/
 timer-music/
+
+timer-speech-cache/

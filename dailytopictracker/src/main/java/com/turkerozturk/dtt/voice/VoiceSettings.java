@@ -9,6 +9,8 @@ import org.springframework.transaction.annotation.Transactional;
 @Component
 @RequiredArgsConstructor
 public class VoiceSettings {
+    public static final int MAX_MESSAGE_LENGTH = 10_000;
+    private static final int DEFAULT_MESSAGE_LENGTH = 500;
     private final SettingHelper settings;
     private final SettingService writer;
 
@@ -32,12 +34,18 @@ public class VoiceSettings {
         return settings.get("voice.timer.musicRoot", "timer-music");
     }
 
+    public int messageLength() {
+        int length = settings.getInt("voice.timer.messageLength", DEFAULT_MESSAGE_LENGTH);
+        return length >= 1 && length <= MAX_MESSAGE_LENGTH ? length : DEFAULT_MESSAGE_LENGTH;
+    }
+
     @Transactional
-    public void save(boolean dictation, boolean speech, String vosk, String piper, String music) {
+    public void save(boolean dictation, boolean speech, String vosk, String piper, String music, int messageLength) {
         writer.setValue("voice.stt.enabled", Boolean.toString(dictation));
         writer.setValue("voice.tts.enabled", Boolean.toString(speech));
         writer.setValue("voice.vosk.model", vosk.strip());
         writer.setValue("voice.piper.model", piper.strip());
         writer.setValue("voice.timer.musicRoot", music.strip());
+        writer.setValue("voice.timer.messageLength", Integer.toString(messageLength));
     }
 }

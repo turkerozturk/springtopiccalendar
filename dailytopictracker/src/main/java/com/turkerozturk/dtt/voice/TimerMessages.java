@@ -22,6 +22,7 @@ public class TimerMessages {
     public enum Kind { TEXT, AUDIO_FILE, AUDIO_FOLDER }
     public record Message(long id, String name, Kind kind, String content) {}
 
+    public static final int MAX_AUDIO_PATH_LENGTH = 1000;
     private static final Map<String, String> AUDIO_TYPES = Map.of(
             "wav", "audio/wav", "mp3", "audio/mpeg", "ogg", "audio/ogg",
             "opus", "audio/ogg", "m4a", "audio/mp4", "flac", "audio/flac");
@@ -37,14 +38,28 @@ public class TimerMessages {
     public void save(long id, String name, Kind kind, String content) {
         String label = name.strip();
         String value = content.strip();
-        if (label.isEmpty() || label.length() > 120 || value.isEmpty() || value.length() > 500) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Enter a message name and up to 500 characters");
+        if (label.isEmpty() || label.length() > 120) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Enter a message name of 1–120 characters.");
         }
-        if (kind != Kind.TEXT) {
+        if (kind == Kind.TEXT) {
+            int limit = settings.messageLength();
+            if (value.isEmpty() || value.length() > limit) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Enter 1–" + limit + " characters of spoken text.");
+            }
+        } else {
+            // Windows Explorer's Copy as path encloses the path in quotes.
+            if (value.length() >= 2 && value.startsWith("\"") && value.endsWith("\"")) {
+                value = value.substring(1, value.length() - 1);
+            }
+            if (value.isBlank() || value.length() > MAX_AUDIO_PATH_LENGTH) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Enter an audio path of 1–1,000 characters.");
+            }
             try {
                 sound(kind, value);
             } catch (IOException | IllegalArgumentException failure) {
-                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Choose a supported audio file or folder inside the configured music folder");
+                String expected = kind == Kind.AUDIO_FILE ? "a supported audio file" : "a folder containing a supported audio file";
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                        "Choose " + expected + " inside the countdown music folder configured above.");
             }
         }
         if (id == 0) {

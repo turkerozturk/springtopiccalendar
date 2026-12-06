@@ -16,6 +16,7 @@ import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 @Controller
 @RequiredArgsConstructor
@@ -25,14 +26,19 @@ public class VoiceController {
 
     private final VoiceSettings settings;
     private final VoskDictation vosk;
-    private final PiperTtsService piper;
+    private final TimerSpeechCache speechCache;
     private final TimerMessages messages;
     private final TopicRepository topics;
 
     @GetMapping("/settings/voice")
     public String settings(Model model) {
-        model.addAttribute("messages", messages.catalog());
+        var catalog = messages.catalog();
+        model.addAttribute("messages", catalog);
+        model.addAttribute("readyMessages", speechCache.readyMessages(catalog));
+        model.addAttribute("speechEnabled", settings.speechEnabled());
         model.addAttribute("kinds", TimerMessages.Kind.values());
+        model.addAttribute("maxMessageLength", VoiceSettings.MAX_MESSAGE_LENGTH);
+        model.addAttribute("maxAudioPathLength", TimerMessages.MAX_AUDIO_PATH_LENGTH);
         return "settings/voice";
     }
 
@@ -40,29 +46,64 @@ public class VoiceController {
     public String saveSettings(@RequestParam(defaultValue = "false") boolean dictation,
                                @RequestParam(defaultValue = "false") boolean speech,
                                @RequestParam String voskModel, @RequestParam String piperModel,
-                               @RequestParam String musicRoot) {
+                               @RequestParam String musicRoot,
+                               @RequestParam(defaultValue = "500") int messageLength,
+                               RedirectAttributes redirect) {
+        if (messageLength < 1 || messageLength > VoiceSettings.MAX_MESSAGE_LENGTH) {
+            redirect.addFlashAttribute("voiceError", "Choose a spoken message limit between 1 and " + VoiceSettings.MAX_MESSAGE_LENGTH + ".");
+            return "redirect:/settings/voice";
+        }
         for (String path : new String[]{voskModel, piperModel, musicRoot}) {
-            if (path.isBlank() || path.length() > 1000) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Enter a path for each setting");
+            if (path.isBlank() || path.length() > 1000) {
+                redirect.addFlashAttribute("voiceError", "Enter a path for each voice setting.");
+                return "redirect:/settings/voice";
+            }
             try {
                 Path.of(path.strip());
             } catch (IllegalArgumentException invalidPath) {
-                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid filesystem path");
+                redirect.addFlashAttribute("voiceError", "One of the voice settings contains an invalid filesystem path.");
+                return "redirect:/settings/voice";
             }
         }
-        settings.save(dictation, speech, voskModel, piperModel, musicRoot);
+        settings.save(dictation, speech, voskModel, piperModel, musicRoot, messageLength);
+        speechCache.refresh();
+        redirect.addFlashAttribute("voiceStatus", "Voice settings saved.");
         return "redirect:/settings/voice";
     }
 
     @PostMapping("/settings/voice/messages")
-    public String saveMessage(@RequestParam(defaultValue = "0") long id, @RequestParam String name,
-                              @RequestParam TimerMessages.Kind kind, @RequestParam String content) {
-        messages.save(id, name, kind, content);
+    public String saveMessage(@RequestParam(defaultValue = "0") long id,
+                              @RequestParam(defaultValue = "") String name,
+                              @RequestParam(defaultValue = "TEXT") String kind,
+                              @RequestParam(defaultValue = "") String content,
+                              RedirectAttributes redirect) {
+        var type = TimerMessages.Kind.TEXT;
+        try {
+            try {
+                type = TimerMessages.Kind.valueOf(kind);
+            } catch (IllegalArgumentException invalidType) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Choose spoken text, audio file, or audio folder.");
+            }
+            messages.save(id, name, type, content);
+            speechCache.refresh();
+            redirect.addFlashAttribute("messageStatus", "Message saved.");
+        } catch (ResponseStatusException invalid) {
+            long draftId = invalid.getStatusCode() == HttpStatus.NOT_FOUND ? 0 : id;
+            redirect.addFlashAttribute("messageDraft", new TimerMessages.Message(draftId,
+                    name.substring(0, Math.min(120, name.length())), type,
+                    content.substring(0, Math.min(VoiceSettings.MAX_MESSAGE_LENGTH, content.length()))));
+            redirect.addFlashAttribute("messageError", draftId != id
+                    ? "This message was removed. You can save the draft as a new message."
+                    : invalid.getReason());
+        }
         return "redirect:/settings/voice#timer-messages";
     }
 
     @PostMapping("/settings/voice/messages/{id}/delete")
-    public String deleteMessage(@PathVariable long id) {
+    public String deleteMessage(@PathVariable long id, RedirectAttributes redirect) {
         messages.delete(id);
+        speechCache.refresh();
+        redirect.addFlashAttribute("messageStatus", "Message deleted.");
         return "redirect:/settings/voice#timer-messages";
     }
 
@@ -77,9 +118,14 @@ public class VoiceController {
 
     @PostMapping("/topics/{id}/timer-messages")
     public String assign(@PathVariable long id, @RequestParam long start, @RequestParam long during,
-                         @RequestParam long end) {
+                         @RequestParam long end, RedirectAttributes redirect) {
         if (!topics.existsById(id)) throw new ResponseStatusException(HttpStatus.NOT_FOUND);
-        messages.assign(id, Map.of(TimerMessages.Phase.START, start, TimerMessages.Phase.DURING, during, TimerMessages.Phase.END, end));
+        try {
+            messages.assign(id, Map.of(TimerMessages.Phase.START, start, TimerMessages.Phase.DURING, during, TimerMessages.Phase.END, end));
+            redirect.addFlashAttribute("assignmentStatus", "Countdown messages saved.");
+        } catch (ResponseStatusException invalid) {
+            redirect.addFlashAttribute("assignmentError", "A selected message is no longer available. Review the selections and save again.");
+        }
         return "redirect:/topics/" + id + "/timer-messages";
     }
 
@@ -107,12 +153,16 @@ public class VoiceController {
         }
         try {
             if (message.kind() == TimerMessages.Kind.TEXT) {
-                byte[] wav = piper.synthesize(Path.of(settings.piperModel()).toAbsolutePath().normalize(), message.content());
+                var wav = speechCache.ready(message);
+                if (wav.isEmpty()) {
+                    return ResponseEntity.accepted().cacheControl(CacheControl.noStore()).build();
+                }
                 return ResponseEntity.ok().cacheControl(CacheControl.noStore())
-                        .contentType(MediaType.parseMediaType("audio/wav")).body(wav);
+                        .contentType(MediaType.parseMediaType("audio/wav")).body(new FileSystemResource(wav.get()));
             }
             Path path = messages.sound(message.kind(), message.content());
             return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                    .header("X-Countdown-Loop", Boolean.toString(phase == TimerMessages.Phase.DURING))
                     .contentType(MediaType.parseMediaType(TimerMessages.mediaType(path))).body(new FileSystemResource(path));
         } catch (Exception | LinkageError unavailable) {
             LOG.warn("Countdown audio unavailable for topic {} at {}", topicId, phase, unavailable);
