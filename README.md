@@ -110,8 +110,10 @@ DTT server, which performs recognition and returns text.
 Create text, audio file or audio folder messages in Settings and assign them
 from a saved topic's **Countdown messages** link. Playback runs in the browser
 at start, during and at completion. During audio starts after the opening
-message and can play once or loop until the timer expires. A folder supplies
-one random supported audio file. When time is up, the completion message plays
+message and can play once, loop a single sound, or pick a different random
+track after each song when a folder is assigned. Folder messages can include
+subfolders. Use **Settings → Voice and countdown messages** to set separate
+playback volumes for Piper and music. When time is up, the completion message plays
 once, followed by the countdown alarm. Countdown audio needs an open DTT tab
 and browser audio permission.
 

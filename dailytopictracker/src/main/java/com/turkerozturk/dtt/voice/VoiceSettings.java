@@ -39,6 +39,25 @@ public class VoiceSettings {
         return length >= 1 && length <= MAX_MESSAGE_LENGTH ? length : DEFAULT_MESSAGE_LENGTH;
     }
 
+    public int speechVolume() {
+        return volume("voice.tts.volume");
+    }
+
+    public int musicVolume() {
+        return volume("voice.timer.musicVolume");
+    }
+
+    private int volume(String key) {
+        int value = settings.getInt(key, 100);
+        return value >= 0 && value <= 100 ? value : 100;
+    }
+
+    @Transactional
+    public void saveVolume(int speech, int music) {
+        writer.setValue("voice.tts.volume", Integer.toString(speech));
+        writer.setValue("voice.timer.musicVolume", Integer.toString(music));
+    }
+
     @Transactional
     public void save(boolean dictation, boolean speech, String vosk, String piper, String music, int messageLength) {
         writer.setValue("voice.stt.enabled", Boolean.toString(dictation));

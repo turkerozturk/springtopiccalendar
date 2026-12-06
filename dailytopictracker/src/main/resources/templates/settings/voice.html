@@ -6,7 +6,7 @@
     <title>Voice and countdown messages</title>
     <link rel="stylesheet" th:href="@{/webjars/bootstrap/css/bootstrap.min.css}">
     <link rel="stylesheet" th:href="@{/webjars/font-awesome/css/all.min.css}">
-    <script defer th:src="@{/js/countdown-message-form.js}"></script>
+    <script defer th:src="@{/js/countdown-message-form.js(v=2)}"></script>
     <link rel="stylesheet" th:href="@{/css/edit-forms.css}">
 </head>
 <body class="dtt-edit-page">
@@ -50,13 +50,33 @@
         <button class="btn btn-primary align-self-start" type="submit">Save voice settings</button>
     </form>
 
+    <form id="playback-volume" class="rounded border p-3 my-3 dtt-edit-panel"
+          method="post" th:action="@{/settings/voice/volume}">
+        <h2 class="h5 mb-3">Countdown playback volume</h2>
+        <p th:if="${volumeError != null}" class="alert alert-danger" role="alert" th:text="${volumeError}"></p>
+        <p th:if="${volumeStatus != null}" class="alert alert-success" role="status" th:text="${volumeStatus}"></p>
+        <div class="row g-3 align-items-end">
+            <div class="col-sm">
+                <label class="form-label" for="speech-volume">Piper TTS volume (%)</label>
+                <input id="speech-volume" class="form-control" type="number" name="speechVolume"
+                       min="0" max="100" required th:value="${@voiceSettings.speechVolume()}">
+            </div>
+            <div class="col-sm">
+                <label class="form-label" for="music-volume">Music volume (%)</label>
+                <input id="music-volume" class="form-control" type="number" name="musicVolume"
+                       min="0" max="100" required th:value="${@voiceSettings.musicVolume()}">
+            </div>
+            <div class="col-sm-auto"><button class="btn btn-primary" type="submit">Save volume</button></div>
+        </div>
+    </form>
+
     <section id="timer-messages" aria-labelledby="timer-messages-title">
         <h2 class="h5" id="timer-messages-title">Countdown messages</h2>
         <p th:if="${messageError != null}" class="alert alert-danger" role="alert" th:text="${messageError}"></p>
         <p th:if="${messageStatus != null}" class="alert alert-success" role="status" th:text="${messageStatus}"></p>
         <p class="form-text">Add a message here, then assign it from the topic's edit page.
             For audio, enter a path relative to the countdown music folder, such as <code>focus/track.mp3</code>, or an absolute path inside it.
-            Supported formats are WAV, MP3, Ogg, Opus, M4A and FLAC. A folder plays one random track from that folder.</p>
+            Supported formats are WAV, MP3, Ogg, Opus, M4A and FLAC. A folder's track selection can include subfolders.</p>
         <details class="border rounded p-3 mb-2 dtt-edit-panel" open>
             <summary>Add message</summary>
             <form th:fragment="messageForm(message)" method="post" class="vstack gap-2 mt-3"
@@ -79,6 +99,11 @@
                               th:maxlength="${T(java.lang.Math).max(@voiceSettings.messageLength(), maxAudioPathLength)}"
                               th:text="${values?.content()}"></textarea>
                     <span class="form-text" data-message-limit th:text="|${@voiceSettings.messageLength()} characters for spoken text. Up to ${maxAudioPathLength} for an audio path.|"></span>
+                </label>
+                <label class="form-check" data-folder-options>
+                    <input type="checkbox" name="includeSubfolders" value="true" class="form-check-input"
+                           th:checked="${values?.includeSubfolders() == true}">
+                    Include subfolders
                 </label>
                 <button class="btn btn-sm btn-primary align-self-start" type="submit">Save message</button>
             </form>

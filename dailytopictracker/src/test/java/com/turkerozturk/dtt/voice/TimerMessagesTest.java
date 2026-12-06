@@ -16,6 +16,7 @@ import java.util.Map;
 
 import static com.turkerozturk.dtt.voice.TimerMessages.Kind.*;
 import static com.turkerozturk.dtt.voice.TimerMessages.Phase.*;
+import static com.turkerozturk.dtt.voice.TimerMessages.Playback.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 class TimerMessagesTest {
@@ -23,7 +24,7 @@ class TimerMessagesTest {
     Path directory;
 
     @Test
-    void preservesExistingTopicsAndRollsBackInvalidAssignments() {
+    void preservesExistingTopicsAndRollsBackInvalidAssignments() throws IOException {
         var dataSource = new SQLiteDataSource();
         dataSource.setUrl("jdbc:sqlite:" + directory.resolve("messages.db"));
         Flyway.configure().dataSource(dataSource).target("43").load().migrate();
@@ -36,28 +37,37 @@ class TimerMessagesTest {
         jdbc.update("INSERT INTO topic_timer_messages(topic_id,phase,message_id) VALUES (1,'DURING',1)");
         Flyway.configure().dataSource(dataSource).load().migrate();
 
+        Path music = Files.createDirectories(directory.resolve("music").resolve("nested"));
+        Files.createFile(music.resolve("song.wav"));
         var service = new TimerMessages(jdbc, new VoiceSettings(null, null) {
             @Override public int messageLength() { return 500; }
+            @Override public String musicRoot() { return music.getParent().toString(); }
         });
-        assertTrue(service.find(1, DURING).orElseThrow().loop());
+        assertEquals(LOOP, service.find(1, DURING).orElseThrow().playback());
         service.delete(1);
         var transaction = new TransactionTemplate(new DataSourceTransactionManager(dataSource));
-        service.save(0, "Finish", TEXT, "İşi tamamladın.");
+        service.save(0, "Finish", TEXT, "İşi tamamladın.", false);
         long id = service.catalog().get(0).id();
-        transaction.executeWithoutResult(status -> service.assign(1, Map.of(END, id, DURING, id), true));
+        transaction.executeWithoutResult(status -> service.assign(1, Map.of(END, id, DURING, id), LOOP));
         assertEquals("İşi tamamladın.", service.find(1, END).orElseThrow().message().content());
         assertTrue(service.find(1, START).isEmpty());
-        assertFalse(service.find(1, END).orElseThrow().loop());
-        assertTrue(service.find(1, DURING).orElseThrow().loop());
-        transaction.executeWithoutResult(status -> service.assign(1, Map.of(END, id, DURING, id), false));
-        assertFalse(service.find(1, DURING).orElseThrow().loop());
+        assertEquals(ONCE, service.find(1, END).orElseThrow().playback());
+        assertEquals(LOOP, service.find(1, DURING).orElseThrow().playback());
+        transaction.executeWithoutResult(status -> service.assign(1, Map.of(END, id, DURING, id), ONCE));
+        assertEquals(ONCE, service.find(1, DURING).orElseThrow().playback());
         assertThrows(ResponseStatusException.class, () -> transaction.executeWithoutResult(
-                status -> service.assign(1, Map.of(DURING, id + 1), true)));
+                status -> service.assign(1, Map.of(DURING, id + 1), LOOP)));
         assertEquals(Map.of("END", id, "DURING", id), service.assignments(1));
+
+        service.save(0, "Playlist", AUDIO_FOLDER, ".", true);
+        var folder = service.catalog().stream().filter(message -> message.kind() == AUDIO_FOLDER).findFirst().orElseThrow();
+        assertTrue(folder.includeSubfolders());
+        transaction.executeWithoutResult(status -> service.assign(1, Map.of(DURING, folder.id()), SHUFFLE));
+        assertEquals(SHUFFLE, service.find(1, DURING).orElseThrow().playback());
 
         jdbc.update("DELETE FROM topics WHERE id = 1");
         assertTrue(service.assignments(1).isEmpty());
-        assertEquals(1, service.catalog().size());
+        assertEquals(2, service.catalog().size());
     }
 
     @Test
@@ -72,10 +82,20 @@ class TimerMessagesTest {
             }
         };
         var service = new TimerMessages(null, settings);
-        assertEquals(track.toRealPath(), service.sound(AUDIO_FILE, "Alarm.WAV"));
-        assertEquals(track.toRealPath(), service.sound(AUDIO_FOLDER, "."));
+        Path nested = Files.createFile(Files.createDirectory(root.resolve("nested")).resolve("next.ogg"));
+        var direct = new TimerMessages.Message(1, "Folder", AUDIO_FOLDER, ".", false);
+        var recursive = new TimerMessages.Message(1, "Folder", AUDIO_FOLDER, ".", true);
+        var first = service.sound(direct, null, null);
+        assertEquals(track.toRealPath(), first.file());
+        assertEquals(first, service.sound(direct, null, first.key()));
+        var next = service.sound(recursive, null, first.key());
+        assertEquals(nested.toRealPath(), next.file());
+        assertEquals(first, service.sound(recursive, null, next.key()));
+        assertEquals(next, service.sound(recursive, next.key(), null));
         assertEquals("audio/wav", TimerMessages.mediaType(track));
-        assertThrows(IOException.class, () -> service.sound(AUDIO_FILE, "../outside.wav"));
-        assertThrows(IOException.class, () -> service.sound(AUDIO_FILE, outside.toString()));
+        for (String escaped : new String[]{"../outside.wav", outside.toString()}) {
+            var message = new TimerMessages.Message(2, "Escape", AUDIO_FILE, escaped, false);
+            assertThrows(IOException.class, () -> service.sound(message, null, null));
+        }
     }
 }

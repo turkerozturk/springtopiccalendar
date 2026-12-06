@@ -7,6 +7,7 @@
     <link rel="stylesheet" th:href="@{/webjars/bootstrap/css/bootstrap.min.css}">
     <link rel="stylesheet" th:href="@{/webjars/font-awesome/css/all.min.css}">
     <link rel="stylesheet" th:href="@{/css/edit-forms.css}">
+    <script defer th:src="@{/js/countdown-message-form.js(v=2)}"></script>
 </head>
 <body class="dtt-edit-page">
 <main class="container py-3" style="max-width:48rem">
@@ -24,15 +25,16 @@
             <span th:text="${phase.name() == 'START' ? 'At start' : (phase.name() == 'DURING' ? 'During countdown' : 'At completion')}"></span>
             <select class="form-select" th:name="${#strings.toLowerCase(phase.name())}">
                 <option value="0">— No message —</option>
-                <option th:each="message : ${messages}" th:value="${message.id()}"
+                <option th:each="message : ${messages}" th:value="${message.id()}" th:data-kind="${message.kind().name()}"
                         th:selected="${assignments.get(phase.name()) == message.id()}" th:text="${message.name()}"></option>
             </select>
         </label>
         <label>
             During playback
-            <select class="form-select" name="duringLoop">
-                <option value="false" th:selected="${!duringLoop}">Play once</option>
-                <option value="true" th:selected="${duringLoop}">Loop until time is up</option>
+            <select class="form-select" name="duringPlayback">
+                <option value="ONCE" th:selected="${duringPlayback.name() == 'ONCE'}">Play once</option>
+                <option value="LOOP" th:selected="${duringPlayback.name() == 'LOOP'}">Loop the same sound until time is up</option>
+                <option value="SHUFFLE" th:selected="${duringPlayback.name() == 'SHUFFLE'}">Choose another random track after each song (folder)</option>
             </select>
         </label>
         <p class="form-text mb-0">The during message starts after the opening sound. At time's up, it stops and the

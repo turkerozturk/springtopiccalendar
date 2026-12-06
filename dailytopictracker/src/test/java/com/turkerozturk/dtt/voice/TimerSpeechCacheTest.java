@@ -33,7 +33,7 @@ class TimerSpeechCacheTest {
                 return new byte[]{1, 2, 3};
             }
         };
-        var first = new TimerMessages.Message(1, "Opening", TimerMessages.Kind.TEXT, "Başla");
+        var first = new TimerMessages.Message(1, "Opening", TimerMessages.Kind.TEXT, "Başla", false);
         var catalog = new AtomicReference<>(List.of(first));
         var messages = new TimerMessages(null, settings) {
             @Override public List<Message> catalog() { return catalog.get(); }
@@ -51,7 +51,7 @@ class TimerSpeechCacheTest {
             assertEquals(1, syntheses.get());
             assertEquals(original, restarted.ready(first).orElseThrow());
 
-            var revised = new TimerMessages.Message(1, "Opening", TimerMessages.Kind.TEXT, "Şimdi başla");
+            var revised = new TimerMessages.Message(1, "Opening", TimerMessages.Kind.TEXT, "Şimdi başla", false);
             catalog.set(List.of(revised));
             assertTrue(restarted.ready(revised).isEmpty());
             restarted.prepare();

@@ -175,7 +175,11 @@
     }
 
     async function loadCue(timer, phase, signal) {
-        const url = widget.dataset.timerMessageUrl + encodeURIComponent(timer.topicId) + "/" + phase;
+        const url = new URL(widget.dataset.timerMessageUrl + encodeURIComponent(timer.topicId) + "/" + phase, location.href);
+        if (phase === "DURING") {
+            if (timer.cueTrack) url.searchParams.set("track", timer.cueTrack);
+            if (timer.cuePreviousTrack) url.searchParams.set("previousTrack", timer.cuePreviousTrack);
+        }
         try {
             const response = await fetch(url, { signal });
             if (response.status === 204) return {};
@@ -184,7 +188,14 @@
                 throw new Error("Countdown message audio unavailable");
             }
             const buffer = await audio.decodeAudioData(await response.arrayBuffer());
-            return { buffer, loop: response.headers.get("X-Countdown-Loop") === "true" };
+            const volume = Number(response.headers.get("X-Countdown-Volume") ?? 100);
+            return {
+                buffer,
+                volume: Number.isFinite(volume) ? Math.min(100, Math.max(0, volume)) / 100 : 1,
+                loop: response.headers.get("X-Countdown-Loop") === "true",
+                shuffle: response.headers.get("X-Countdown-Shuffle") === "true",
+                track: response.headers.get("X-Countdown-Track")
+            };
         } catch {
             return signal.aborted ? {} : { warning: "Could not play a countdown message." };
         }
@@ -205,11 +216,14 @@
         const source = audio.createBufferSource();
         source.buffer = clip.buffer;
         source.loop = phase === "DURING" && clip.loop;
-        source.connect(audio.destination);
+        const gain = audio.createGain();
+        gain.gain.value = clip.volume;
+        source.connect(gain).connect(audio.destination);
         const playing = { source, phase, offset, startedAt: audio.currentTime };
         playing.ended = new Promise(resolve => {
             source.onended = () => {
                 source.disconnect();
+                gain.disconnect();
                 if (cue === playing) cue = null;
                 resolve();
                 render();
@@ -235,7 +249,8 @@
         async function playStage(clip, phase) {
             const playing = startCue(clip, phase, state.cueOffset);
             if (!playing) return;
-            storeState({ ...state, cueStartedAt: Date.now() });
+            storeState({ ...state, cueStartedAt: Date.now(),
+                ...(phase === "DURING" ? { cueTrack: clip.track, cuePreviousTrack: null } : {}) });
             await playing.ended;
         }
 
@@ -256,11 +271,22 @@
                     render();
                 }
             }
-            const during = await next;
+            let during = await next;
+            while (current()) {
+                if (state.cueTrack && state.cueTrack !== during.track) {
+                    // The saved file may have been removed while playback was paused.
+                    storeState({ ...state, cueOffset: 0, cueStartedAt: null });
+                }
+                await playStage(during, "DURING");
+                if (!current()) return;
+                if (!during.shuffle || !during.buffer) break;
+
+                if (runningClips?.runId === timer.runId) delete runningClips.DURING;
+                storeState({ ...state, cueTrack: null, cuePreviousTrack: during.track, cueOffset: 0, cueStartedAt: null });
+                during = await loadRunningCue(state, "DURING", signal);
+            }
             if (!current()) return;
-            await playStage(during, "DURING");
-            if (!current()) return;
-            storeState({ ...state, cueStage: "DONE", cueOffset: 0, cueStartedAt: null });
+            storeState({ ...state, cueStage: "DONE", cueOffset: 0, cueStartedAt: null, cueTrack: null, cuePreviousTrack: null });
             errorMessage = during.warning || warning || "";
         } catch {
             if (current()) {
@@ -398,7 +424,7 @@
     }
 
     function syncAudio(previousRun) {
-        if (state?.runId !== previousRun) runningClips = null;
+        if (state?.runId !== previousRun || state?.audioOwner !== tabId) runningClips = null;
         if (!state || state.runId !== previousRun || state.audioOwner !== tabId) {
             if (audioLease || runningSequence || cue || ringing || pendingAlarm) silence();
         } else if (state.phase === "finished") {

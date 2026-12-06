@@ -72,11 +72,23 @@ public class VoiceController {
         return "redirect:/settings/voice";
     }
 
+    @PostMapping("/settings/voice/volume")
+    public String saveVolume(@RequestParam int speechVolume, @RequestParam int musicVolume, RedirectAttributes redirect) {
+        if (speechVolume < 0 || speechVolume > 100 || musicVolume < 0 || musicVolume > 100) {
+            redirect.addFlashAttribute("volumeError", "Set each volume to a value between 0 and 100.");
+        } else {
+            settings.saveVolume(speechVolume, musicVolume);
+            redirect.addFlashAttribute("volumeStatus", "Playback volume saved.");
+        }
+        return "redirect:/settings/voice#playback-volume";
+    }
+
     @PostMapping("/settings/voice/messages")
     public String saveMessage(@RequestParam(defaultValue = "0") long id,
                               @RequestParam(defaultValue = "") String name,
                               @RequestParam(defaultValue = "TEXT") String kind,
                               @RequestParam(defaultValue = "") String content,
+                              @RequestParam(defaultValue = "false") boolean includeSubfolders,
                               RedirectAttributes redirect) {
         var type = TimerMessages.Kind.TEXT;
         try {
@@ -85,14 +97,14 @@ public class VoiceController {
             } catch (IllegalArgumentException invalidType) {
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Choose spoken text, audio file, or audio folder.");
             }
-            messages.save(id, name, type, content);
+            messages.save(id, name, type, content, includeSubfolders);
             speechCache.refresh();
             redirect.addFlashAttribute("messageStatus", "Message saved.");
         } catch (ResponseStatusException invalid) {
             long draftId = invalid.getStatusCode() == HttpStatus.NOT_FOUND ? 0 : id;
             redirect.addFlashAttribute("messageDraft", new TimerMessages.Message(draftId,
                     name.substring(0, Math.min(120, name.length())), type,
-                    content.substring(0, Math.min(VoiceSettings.MAX_MESSAGE_LENGTH, content.length()))));
+                    content.substring(0, Math.min(VoiceSettings.MAX_MESSAGE_LENGTH, content.length())), includeSubfolders));
             redirect.addFlashAttribute("messageError", draftId != id
                     ? "This message was removed. You can save the draft as a new message."
                     : invalid.getReason());
@@ -115,20 +127,20 @@ public class VoiceController {
         model.addAttribute("phases", TimerMessages.Phase.values());
         model.addAttribute("editReturn", PageReturnPath.topicEditBack(editReturn, id));
         model.addAttribute("assignments", messages.assignments(id));
-        model.addAttribute("duringLoop", messages.find(id, TimerMessages.Phase.DURING)
-                .map(TimerMessages.Assignment::loop).orElse(false));
+        model.addAttribute("duringPlayback", messages.find(id, TimerMessages.Phase.DURING)
+                .map(TimerMessages.Assignment::playback).orElse(TimerMessages.Playback.ONCE));
         return "topics/timer-messages";
     }
 
     @PostMapping("/topics/{id}/timer-messages")
     public String assign(@PathVariable long id, @RequestParam long start, @RequestParam long during,
-                         @RequestParam long end, @RequestParam(defaultValue = "false") boolean duringLoop,
+                         @RequestParam long end, @RequestParam(defaultValue = "ONCE") TimerMessages.Playback duringPlayback,
                          @RequestParam(required = false) String editReturn, RedirectAttributes redirect) {
         String back = PageReturnPath.topicEditBack(editReturn, id);
         if (back != null) redirect.addAttribute("editReturn", back);
         if (!topics.existsById(id)) throw new ResponseStatusException(HttpStatus.NOT_FOUND);
         try {
-            messages.assign(id, Map.of(TimerMessages.Phase.START, start, TimerMessages.Phase.DURING, during, TimerMessages.Phase.END, end), duringLoop);
+            messages.assign(id, Map.of(TimerMessages.Phase.START, start, TimerMessages.Phase.DURING, during, TimerMessages.Phase.END, end), duringPlayback);
             redirect.addFlashAttribute("assignmentStatus", "Countdown messages saved.");
         } catch (ResponseStatusException invalid) {
             redirect.addFlashAttribute("assignmentError", "A selected message is no longer available. Review the selections and save again.");
@@ -153,7 +165,9 @@ public class VoiceController {
     }
 
     @GetMapping("/voice/timer/{topicId}/{phase}")
-    public ResponseEntity<?> timerAudio(@PathVariable long topicId, @PathVariable TimerMessages.Phase phase) {
+    public ResponseEntity<?> timerAudio(@PathVariable long topicId, @PathVariable TimerMessages.Phase phase,
+                                        @RequestParam(required = false) String track,
+                                        @RequestParam(required = false) String previousTrack) {
         var assignment = messages.find(topicId, phase).orElse(null);
         if (assignment == null || (assignment.message().kind() == TimerMessages.Kind.TEXT && !settings.speechEnabled())) {
             return ResponseEntity.noContent().cacheControl(CacheControl.noStore()).build();
@@ -166,12 +180,17 @@ public class VoiceController {
                     return ResponseEntity.accepted().cacheControl(CacheControl.noStore()).build();
                 }
                 return ResponseEntity.ok().cacheControl(CacheControl.noStore())
-                        .header("X-Countdown-Loop", Boolean.toString(assignment.loop()))
+                        .header("X-Countdown-Loop", Boolean.toString(assignment.playback() == TimerMessages.Playback.LOOP))
+                        .header("X-Countdown-Volume", Integer.toString(settings.speechVolume()))
                         .contentType(MediaType.parseMediaType("audio/wav")).body(new FileSystemResource(wav.get()));
             }
-            Path path = messages.sound(message.kind(), message.content());
+            var selected = messages.sound(message, track, previousTrack);
+            Path path = selected.file();
             return ResponseEntity.ok().cacheControl(CacheControl.noStore())
-                    .header("X-Countdown-Loop", Boolean.toString(assignment.loop()))
+                    .header("X-Countdown-Loop", Boolean.toString(assignment.playback() == TimerMessages.Playback.LOOP))
+                    .header("X-Countdown-Shuffle", Boolean.toString(assignment.playback() == TimerMessages.Playback.SHUFFLE))
+                    .header("X-Countdown-Track", selected.key())
+                    .header("X-Countdown-Volume", Integer.toString(settings.musicVolume()))
                     .contentType(MediaType.parseMediaType(TimerMessages.mediaType(path))).body(new FileSystemResource(path));
         } catch (Exception | LinkageError unavailable) {
             LOG.warn("Countdown audio unavailable for topic {} at {}", topicId, phase, unavailable);
