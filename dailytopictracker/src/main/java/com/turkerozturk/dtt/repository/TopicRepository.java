@@ -24,6 +24,7 @@ import com.turkerozturk.dtt.dto.TopicDto;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.repository.query.Param;
 import com.turkerozturk.dtt.entity.Topic;
 
@@ -31,6 +32,11 @@ import java.util.List;
 import java.util.Optional;
 
 public interface TopicRepository extends JpaRepository<Topic, Long> {
+
+    @Modifying
+    @Query("UPDATE Topic t SET t.weight = :weight WHERE t.id = :id")
+    int updateWeight(@Param("id") long id, @Param("weight") int weight);
+
 
     String PROFILE_SCOPE = "AND (:profileId IS NULL OR t.category.id IN "
             + "(SELECT c.id FROM CategoryProfile p JOIN p.categories c WHERE p.id = :profileId)) ";

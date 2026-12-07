@@ -1,0 +1,26 @@
+.daily-game {
+    max-width: 62rem;
+    overflow-wrap: anywhere;
+}
+
+.daily-game-move {
+    border-block-start: .25rem solid var(--bs-primary) !important;
+}
+
+.daily-game-counts {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: .65rem;
+}
+
+.daily-game-counts div {
+    background: var(--bs-tertiary-bg);
+    border-radius: var(--bs-border-radius);
+    padding: .5rem .75rem;
+}
+
+.daily-game-counts dd {
+    font-size: 1.25rem;
+    font-variant-numeric: tabular-nums;
+    margin: 0;
+}

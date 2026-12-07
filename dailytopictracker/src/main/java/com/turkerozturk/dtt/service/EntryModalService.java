@@ -32,7 +32,6 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.math.BigInteger;
 import java.util.Objects;
-import java.time.format.DateTimeFormatter;
 
 import com.turkerozturk.dtt.component.AppTimeZoneProvider;
 //import com.turkerozturk.dtt.controller.web.HeaderFooterPageEvent;
@@ -40,9 +39,14 @@ import com.turkerozturk.dtt.component.MarkdownService;
 import com.turkerozturk.dtt.dto.TopicEntryView;
 import com.turkerozturk.dtt.entity.Entry;
 import com.turkerozturk.dtt.helper.DurationDisplay;
+import com.turkerozturk.dtt.helper.DateDisplay;
 import com.turkerozturk.dtt.entity.Topic;
 import com.turkerozturk.dtt.repository.EntryRepository;
 import com.turkerozturk.dtt.repository.TopicRepository;
+import org.jsoup.Jsoup;
+import org.jsoup.nodes.Node;
+import org.jsoup.nodes.TextNode;
+import org.jsoup.select.NodeVisitor;
 import org.springframework.stereotype.Service;
 
 import java.time.Instant;
@@ -59,14 +63,16 @@ import java.util.stream.Collectors;
 public class EntryModalService {
 
     private final MarkdownService markdownService;
+    private final DateDisplay dateDisplay;
 
     private final TopicRepository topicRepository; // mevcut Topic repository
     private final EntryRepository entryRepository; // mevcut Entry repository
     // entryRepository içinde tarih bazlı sorgu ekleyeceğiz
 
     public EntryModalService(MarkdownService markdownService, TopicRepository topicRepository,
-                             EntryRepository entryRepository) {
+                             EntryRepository entryRepository, DateDisplay dateDisplay) {
         this.markdownService = markdownService;
+        this.dateDisplay = dateDisplay;
         this.topicRepository = topicRepository;
         this.entryRepository = entryRepository;
     }
@@ -166,7 +172,7 @@ public class EntryModalService {
             title.setAlignment(Element.ALIGN_CENTER);
             document.add(title);
 
-            String dateFormatted = day.format(DateTimeFormatter.ofPattern("yyyy-MM-dd"));
+            String dateFormatted = dateDisplay.format(day);
             Paragraph subtitle = new Paragraph("Date: " + dateFormatted + " - Daily Topic Tracker", cellFont);
             subtitle.setAlignment(Element.ALIGN_CENTER);
             document.add(subtitle);
@@ -213,7 +219,7 @@ public class EntryModalService {
                     }
 
 
-                    String content = symbol + " " + (row.getNoteContent() != null ? row.getNoteContent() : "");
+                    String content = symbol + " " + printableNote(row.getNoteContent());
                     Phrase phrase = new Phrase(content, cellFontCourier);
                     table.addCell(phrase);
                 } else {
@@ -237,4 +243,59 @@ public class EntryModalService {
     }
 
 
+
+    static String printableNote(String html) {
+        if (html == null || html.isBlank()) return "";
+        StringBuilder text = new StringBuilder();
+        Jsoup.parseBodyFragment(html).body().traverse(new NodeVisitor() {
+            private boolean preformatted;
+
+            @Override
+            public void head(Node node, int depth) {
+                if (node instanceof TextNode value) {
+                    String fragment = value.getWholeText();
+                    if (!preformatted) {
+                        fragment = fragment.replaceAll("[\\t\\r\\n ]+", " ");
+                        if (text.isEmpty() || text.charAt(text.length() - 1) == '\n'
+                                || text.charAt(text.length() - 1) == ' ') {
+                            fragment = fragment.stripLeading();
+                        }
+                    }
+                    text.append(fragment);
+                } else if (node instanceof org.jsoup.nodes.Element element) {
+                    if (element.tagName().equals("br")) {
+                        text.append('\n');
+                        return;
+                    }
+                    if (startsBlock(element)) endLine();
+                    switch (element.tagName()) {
+                        case "pre" -> preformatted = true;
+                        case "li" -> text.append("• ");
+                        case "img" -> text.append(element.attr("alt"));
+                        case "td", "th" -> {
+                            if (element.elementSiblingIndex() > 0) text.append(" | ");
+                        }
+                        default -> { }
+                    }
+                }
+            }
+
+            @Override
+            public void tail(Node node, int depth) {
+                if (node instanceof org.jsoup.nodes.Element element) {
+                    if (startsBlock(element)) endLine();
+                    if (element.tagName().equals("pre")) preformatted = false;
+                }
+            }
+
+            private boolean startsBlock(org.jsoup.nodes.Element element) {
+                return element.isBlock() && !element.tagName().equals("td") && !element.tagName().equals("th");
+            }
+
+            private void endLine() {
+                if (!text.isEmpty() && text.charAt(text.length() - 1) != '\n') text.append('\n');
+            }
+        });
+        return text.toString().strip();
+    }
 }

@@ -103,6 +103,11 @@ public class TopicService {
         return topicRepository.findById(id);
     }
 
+    @Transactional
+    public boolean updateWeight(long topicId, int weight) {
+        return topicRepository.updateWeight(topicId, weight) != 0;
+    }
+
     public Topic saveTopic(Topic topic) {
         return topicRepository.save(topic);
     }

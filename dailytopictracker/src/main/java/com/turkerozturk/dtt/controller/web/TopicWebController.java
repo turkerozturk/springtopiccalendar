@@ -92,6 +92,15 @@ public class TopicWebController {
         this.topicTags = topicTags;
     }
 
+    @PostMapping("/{id}/weight")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void updateWeight(@PathVariable long id, @RequestParam int weight) {
+        if (weight < -1) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Weight must be at least -1");
+        if (!topicService.updateWeight(id, weight)) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Topic not found");
+        }
+    }
+
     @GetMapping("/{id}")
     public String showTopic(@PathVariable long id, @RequestParam(required = false) Long listCategoryId,
                             @RequestParam(required = false) String listReturn,

@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Next Move · DailyTopicTracker</title>
+    <link rel="stylesheet" th:href="@{/webjars/bootstrap/css/bootstrap.min.css}">
+    <link rel="stylesheet" th:href="@{/css/daily-game.css}">
+</head>
+<body class="bg-body-tertiary">
+<main class="container daily-game py-3 py-md-4">
+    <header class="mb-3 d-flex flex-wrap justify-content-between align-items-start gap-3">
+        <div>
+            <a th:href="@{/}">Home</a>
+            <h1 class="h2 mt-2 mb-1">Next Move</h1>
+            <p class="mb-0 text-body-secondary"><time th:datetime="${day}" th:text="${dayLabel}"></time> · Experimental</p>
+        </div>
+        <form method="get" th:action="@{/game}" class="d-flex flex-wrap gap-2 align-items-end">
+            <div>
+                <label for="game-day" class="form-label mb-1">Day</label>
+                <input class="form-control" id="game-day" type="date" name="day" th:value="${day}"
+                       min="0001-01-01" max="9999-12-31" required>
+            </div>
+            <button class="btn btn-outline-primary" type="submit">View day</button>
+        </form>
+    </header>
+    <p th:if="${feedback}" class="alert alert-info py-2 mb-3" role="status" th:text="${feedback}"></p>
+    <div class="row g-3">
+        <div class="col-md-7">
+            <section class="daily-game-move bg-body border rounded-3 p-3 p-md-4 h-100" aria-labelledby="move-title">
+                <th:block th:if="${board.closed}">
+                    <h2 id="move-title" class="h4">Day closed</h2>
+                    <p>You can reopen this day whenever you want to play another turn.</p>
+                    <form method="post" th:action="@{/game}">
+                        <input type="hidden" name="day" th:value="${day}">
+                        <button type="submit" name="action" value="REOPEN" class="btn btn-primary">Reopen day</button>
+                    </form>
+                </th:block>
+                <th:block th:if="${!board.closed and board.active != null}" th:with="turn=${board.active}">
+                    <p class="text-body-secondary mb-1" th:text="${turn.category}"></p>
+                    <h2 id="move-title" class="h4" th:text="${turn.name}"></h2>
+                    <p th:text="${turn.small ? 'Do one thing that takes two minutes or less.' : 'Take one concrete step. Come back when you are ready to log how it went.'}"></p>
+                    <div th:if="${board.timer != null}" id="statusModal" class="mb-3"
+                         th:data-entry-id="${board.timer.entryId}" th:data-topic-id="${turn.topicId}"
+                         th:data-local-date="${day}" th:data-title="${turn.name}"
+                         th:data-countdown-seconds="${board.timer.seconds}" th:data-alarm-sound="${board.timer.alarmSound}">
+                        <button type="button" class="btn btn-outline-primary" data-countdown-toggle hidden></button>
+                        <div th:replace="~{fragments/countdown :: actions}"></div>
+                    </div>
+                    <form th:if="${board.timer == null}" method="post" th:action="@{/game}" class="mb-3">
+                        <input type="hidden" name="day" th:value="${day}">
+                        <input type="hidden" name="topicId" th:value="${turn.topicId}">
+                        <button type="submit" name="action" value="COUNTDOWN" class="btn btn-outline-primary">Prepare countdown</button>
+                        <small class="d-block mt-1 text-body-secondary">Creates a Not Marked entry for saving elapsed time.</small>
+                    </form>
+                    <form class="d-flex flex-wrap gap-2" method="post" th:action="@{/game}">
+                        <input type="hidden" name="day" th:value="${day}">
+                        <input type="hidden" name="topicId" th:value="${turn.topicId}">
+                        <button type="submit" name="action" value="DONE" class="btn btn-success">Done</button>
+                        <button type="submit" name="action" value="PROGRESS" class="btn btn-outline-primary">Made progress</button>
+                        <button type="submit" name="action" value="STUCK" class="btn btn-outline-secondary">I got stuck</button>
+                    </form>
+                    <a th:if="${board.timer != null}" class="small d-inline-block mt-3"
+                       th:href="@{/entries/edit/{id}(id=${board.timer.entryId})}">Edit entry</a>
+                </th:block>
+                <th:block th:if="${!board.closed and board.active == null and board.suggestion != null}"
+                          th:with="suggestion=${board.suggestion}">
+                    <p class="text-body-secondary mb-1" th:text="${suggestion.category}"></p>
+                    <h2 id="move-title" class="h4" th:text="${suggestion.name}"></h2>
+                    <p class="small text-body-secondary mb-2" th:text="|${suggestion.reason} · Weight ${suggestion.weight}|"></p>
+                    <p th:text="${small ? 'What could you do in two minutes or less?' : 'What is one concrete step you can take on this topic?'}"></p>
+                    <form class="d-flex flex-wrap align-items-center gap-2" method="post" th:action="@{/game}">
+                        <input type="hidden" name="day" th:value="${day}">
+                        <input type="hidden" name="topicId" th:value="${suggestion.topicId}">
+                        <input type="hidden" name="small" th:value="${small}">
+                        <button type="submit" name="action" value="START" class="btn btn-primary">Start turn</button>
+                        <a class="btn btn-outline-primary" th:href="@{/game(day=${day},small=${!small})}"
+                           th:text="${small ? 'Use regular step' : 'Make it smaller'}"></a>
+                        <button type="submit" name="action" value="SKIP" class="btn btn-outline-secondary">Skip</button>
+                    </form>
+                </th:block>
+                <th:block th:if="${!board.closed and board.active == null and board.suggestion == null}">
+                    <h2 id="move-title" class="h4">No open moves</h2>
+                    <p class="mb-2">Schedule an entry or give a task topic a positive weight to put it in the running.</p>
+                    <a th:href="@{/entry-filter/upcoming(referenceDate=${day})}">Open the tracker</a>
+                </th:block>
+                <form th:if="${!board.closed}" class="mt-4"
+                      method="post" th:action="@{/game}">
+                    <input type="hidden" name="day" th:value="${day}">
+                    <button type="submit" name="action" value="CLOSE" class="btn btn-sm btn-outline-secondary">Close day</button>
+                </form>
+            </section>
+        </div>
+        <div class="col-md-5">
+            <section class="bg-body border rounded-3 p-3 p-md-4 h-100" aria-labelledby="score-title">
+                <div class="d-flex flex-wrap justify-content-between align-items-baseline gap-2">
+                    <h2 id="score-title" class="h5">Daily score</h2>
+                    <a class="small" th:href="@{/game(day=${day},small=${small})}">Recalculate</a>
+                </div>
+                <p class="display-5 fw-semibold mb-2" th:text="${board.score.points}">0</p>
+                <dl class="daily-game-counts">
+                    <div><dt>Entries</dt><dd th:text="${board.score.total}">0</dd></div>
+                    <div><dt>Done</dt><dd th:text="${board.score.done}">0</dd></div>
+                    <div><dt>Not Marked</dt><dd th:text="${board.score.unmarked}">0</dd></div>
+                    <div><dt>Warning</dt><dd th:text="${board.score.warning}">0</dd></div>
+                </dl>
+                <p class="small text-body-secondary mb-0">Each Done entry earns its topic weight plus one, with a minimum of zero.
+                    Counts and points use all entries on this date and reflect subsequent edits.</p>
+            </section>
+        </div>
+    </div>
+    <section th:if="${!board.outcomes.isEmpty()}" class="bg-body border rounded-3 p-3 p-md-4 mt-3" aria-labelledby="outcomes-title">
+        <h2 id="outcomes-title" class="h5">Earlier turns</h2>
+        <ul class="list-group list-group-flush">
+            <li th:each="turn : ${board.outcomes}" class="list-group-item px-0 d-flex flex-wrap align-items-center justify-content-between gap-2">
+                <div>
+                    <a th:href="@{/topics/{id}(id=${turn.topicId})}" th:text="${turn.name}"></a>
+                    <span class="d-block small text-body-secondary" th:switch="${turn.state}">
+                        <span th:case="'DONE'">Done</span>
+                        <span th:case="'PROGRESS'">Made progress</span>
+                        <span th:case="'STUCK'">Got stuck</span>
+                        <span th:case="*">Skipped</span>
+                    </span>
+                </div>
+                <form th:if="${!board.closed}" method="post" th:action="@{/game}">
+                    <input type="hidden" name="day" th:value="${day}">
+                    <input type="hidden" name="topicId" th:value="${turn.topicId}">
+                    <button type="submit" name="action" value="RETRY" class="btn btn-sm btn-outline-secondary">Allow another turn</button>
+                </form>
+            </li>
+        </ul>
+    </section>
+</main>
+<span hidden data-session-writes th:data-token="@{/session/write-token}" th:data-login="@{/login}"></span>
+<script defer th:src="@{/js/session-writes.js(v=2)}"></script>
+<th:block th:replace="~{fragments/countdown :: widget}"></th:block>
+<script defer th:src="@{/js/daily-game.js}"></script>
+</body>
+</html>
