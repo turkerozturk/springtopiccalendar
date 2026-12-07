@@ -1,118 +1,67 @@
-
-
-<!--
-    This file is part of the DailyTopicTracker project.
-    Please refer to the project's README.md file for additional details.
-    https://github.com/turkerozturk/springtopiccalendar
-    -->
-<div th:fragment="modalContent(day, rows, topicIds)">
-    <div class="modal fade" id="entriesModal" tabindex="-1" aria-hidden="true">
-        <div class="modal-dialog modal-dialog-centered modal-lg modal-fullscreen-sm-down">
-            <div class="modal-content">
-                <div class="modal-header">
-                    <h5 class="modal-title">
-                        <span th:text="${#temporals.format(day, dateFormatTitle)}">Gün</span>
-                    </h5>
-                    <div class="ms-2">
-                        <!-- PDF ikonu -->
-
-
-
-
-                        <a th:if="${not #lists.isEmpty(topicIds)}"
-                           th:href="${'/api/entries-modal/pdf?day=' + day + '&topicIds=' + #strings.listJoin(topicIds, ',')}"
-                           class="btn btn-outline-secondary btn-sm" title="PDF indir">
-                            <i class="fa-regular fa-file-pdf" style="color: red;"></i> PDF
-                        </a>
-
-
-
-
-
-
-                    </div>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Kapat"></button>
-                </div>
-
-                <div class="modal-body">
-                    <div class="mb-2 d-flex justify-content-end">
-                        <button id="copyEntriesBtn" class="btn btn-sm btn-outline-primary">Copy to clipboard</button>
-                    </div>
-
-                    <div class="table-responsive">
-                        <table class="table table-sm table-bordered align-middle">
-                            <thead class="table-light">
-                            <tr>
-                                <th scope="col">Topic</th>
-                                <th scope="col">Entry / Note</th>
-                            </tr>
-                            </thead>
-                            <tbody>
-                            <tr th:each="r : ${rows}">
-                                <td th:text="${r.topicName}">Topic name</td>
-                                <td>
-                      <span th:if="${r.entryStatus != null}">
-                        <span th:classappend="'status-box status-' + ${r.entryStatus}"></span>
-                        <span th:utext="${r.noteContent}">Not içeriği</span>
-                      </span>
-                                    <span th:if="${r.entryStatus == null}">&nbsp;</span>
-                                </td>
-                            </tr>
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-
-                <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Kapat</button>
-                </div>
-            </div>
+<div xmlns:th="http://www.thymeleaf.org" th:fragment="shell" class="modal fade" id="entriesModal"
+     tabindex="-1" aria-hidden="true" aria-labelledby="tracker-day-summary-title"
+     th:data-summary-url="@{/api/entries-modal}">
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable modal-fullscreen-sm-down">
+        <div class="modal-content">
+            <header class="modal-header">
+                <h2 class="modal-title h5" id="tracker-day-summary-title">Daily entries</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </header>
+            <div class="modal-body" data-day-summary-loading role="status">Loading entries…</div>
         </div>
     </div>
-
-    <!-- Stil: küçük renk kutucukları -->
-    <style>
-        .status-box {
-          display: inline-block;
-          width: 0.9rem;
-          height: 0.9rem;
-          border-radius: 0.15rem;
-          margin-right: 0.5rem;
-          vertical-align: middle;
-        }
-        .status-0 { background: var(--dtt-neutral); color: var(--dtt-neutral-ink, black); }
-        .status-1 { background: var(--dtt-done, #198754); color: var(--dtt-done-ink, black); }
-        .status-2 { background: var(--dtt-warning, #ffc107); color: var(--dtt-warning-ink, black); }
-        /* Responsive: modal already modal-fullscreen-sm-down */
-    </style>
-
-    <script th:inline="javascript">
-        /* Copy to clipboard: modal içindeki tabloyu düz metin olarak kopyalar */
-        (function(){
-          const copyBtn = document.getElementById('copyEntriesBtn');
-          if(copyBtn){
-            copyBtn.addEventListener('click', function(){
-              const rows = Array.from(document.querySelectorAll('#entriesModal table tbody tr'));
-              const lines = rows.map(tr => {
-                const cols = tr.querySelectorAll('td');
-                const topic = cols[0]?.innerText?.trim() || '';
-                const entry = cols[1]?.innerText?.trim() || '';
-                return topic + '\t' + entry;
-              });
-              const text = lines.join('\n');
-              navigator.clipboard.writeText(text).then(function(){
-                // küçük gösterim bildirimi
-                const orig = copyBtn.innerHTML;
-                copyBtn.innerHTML = 'Kopyalandı';
-                setTimeout(()=> copyBtn.innerHTML = orig, 1000);
-              }).catch(err => {
-                console.error('copy failed', err);
-              });
-            });
-          }
-        })();
-    </script>
-
 </div>
 
-
+<th:block xmlns:th="http://www.thymeleaf.org" th:fragment="daySummary">
+    <header class="modal-header align-items-start">
+        <div>
+            <h2 class="modal-title h5" id="tracker-day-summary-title">Daily entries</h2>
+            <p class="small mb-0 text-body-secondary" th:text="${#temporals.format(day, 'EEEE, dd MMMM yyyy')}"></p>
+        </div>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+    </header>
+    <div class="modal-body">
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+            <span class="small text-body-secondary" th:text="|${rows.size()} entries|"></span>
+            <div class="d-flex flex-wrap gap-2">
+                <button type="button" class="btn btn-sm btn-outline-primary" data-day-summary-copy
+                        th:if="${!rows.isEmpty()}">Copy table</button>
+                <a class="btn btn-sm btn-outline-secondary" th:href="${pdfUrl}">Download PDF</a>
+            </div>
+        </div>
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0 tracker-day-summary-table">
+                <thead class="table-light">
+                <tr>
+                    <th scope="col">Topic</th>
+                    <th scope="col">Entry / Note</th>
+                    <th scope="col" class="text-end">Duration</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:each="row : ${rows}">
+                    <th scope="row" class="text-break" th:text="${row.topicName}"></th>
+                    <td>
+                        <span class="badge rounded-pill mb-1"
+                              th:classappend="${row.entryStatus == 1 ? 'text-bg-success' : (row.entryStatus == 2 ? 'text-bg-warning' : 'text-bg-secondary')}"
+                              th:text="${row.entryStatus == 1 ? 'Done' : (row.entryStatus == 2 ? 'Warning' : 'Not marked')}"></span>
+                        <div class="tracker-day-summary-note text-break" th:utext="${row.noteContent}"></div>
+                    </td>
+                    <td class="text-end text-nowrap font-monospace" th:text="${row.durationLabel}"></td>
+                </tr>
+                <tr th:if="${rows.isEmpty()}" data-day-summary-empty>
+                    <td colspan="3" class="text-body-secondary">No entries for these topics on this date.</td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+    <footer class="modal-footer justify-content-between bg-body-tertiary">
+        <div class="fw-semibold d-flex align-items-center flex-wrap gap-2">
+            <span>Total duration</span>
+            <output class="font-monospace" data-day-summary-total th:text="${totalDuration}"></output>
+        </div>
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+        <span class="w-100 small text-body-secondary" role="status" data-day-summary-feedback hidden></span>
+    </footer>
+</th:block>

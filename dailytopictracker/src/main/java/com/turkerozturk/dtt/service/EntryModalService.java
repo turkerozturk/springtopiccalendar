@@ -30,7 +30,8 @@ import java.io.ByteArrayOutputStream;
 import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.io.InputStream;
-import java.nio.file.Paths;
+import java.math.BigInteger;
+import java.util.Objects;
 import java.time.format.DateTimeFormatter;
 
 import com.turkerozturk.dtt.component.AppTimeZoneProvider;
@@ -38,6 +39,7 @@ import com.turkerozturk.dtt.component.AppTimeZoneProvider;
 import com.turkerozturk.dtt.component.MarkdownService;
 import com.turkerozturk.dtt.dto.TopicEntryView;
 import com.turkerozturk.dtt.entity.Entry;
+import com.turkerozturk.dtt.helper.DurationDisplay;
 import com.turkerozturk.dtt.entity.Topic;
 import com.turkerozturk.dtt.repository.EntryRepository;
 import com.turkerozturk.dtt.repository.TopicRepository;
@@ -102,7 +104,9 @@ public class EntryModalService {
             v.setTopicId(tid);
             v.setTopicName(name);
             if (e != null) {
+                v.setEntryId(e.getId());
                 v.setEntryStatus(e.getStatus());
+                v.setDurationSeconds(e.getDurationSeconds());
 
                 if (e.getNote() != null) {
                     String noteHtml = markdownService.render(e.getNote().getContent());
@@ -116,6 +120,12 @@ public class EntryModalService {
 
 
 
+
+    public static String totalDuration(List<TopicEntryView> rows) {
+        var total = rows.stream().map(TopicEntryView::getDurationSeconds).filter(Objects::nonNull)
+                .map(BigInteger::valueOf).reduce(BigInteger.ZERO, BigInteger::add);
+        return DurationDisplay.formatTotal(total);
+    }
 
     private BaseFont loadFont(String resourcePath) throws IOException, DocumentException {
         try (InputStream is = getClass().getClassLoader().getResourceAsStream(resourcePath)) {
@@ -163,9 +173,9 @@ public class EntryModalService {
             document.add(Chunk.NEWLINE);
 
             // === TABLO ===
-            PdfPTable table = new PdfPTable(2);
+            PdfPTable table = new PdfPTable(3);
             table.setWidthPercentage(100);
-            table.setWidths(new float[]{2f, 8f});
+            table.setWidths(new float[]{3f, 6f, 2f});
             table.setHeaderRows(1);
 
             // Sütun başlıkları
@@ -175,6 +185,9 @@ public class EntryModalService {
             cell2.setBackgroundColor(Color.LIGHT_GRAY);
             table.addCell(cell1);
             table.addCell(cell2);
+            PdfPCell durationHeader = new PdfPCell(new Phrase("Duration", headerFont));
+            durationHeader.setBackgroundColor(Color.LIGHT_GRAY);
+            table.addCell(durationHeader);
 
             // === VERİLER ===
             List<TopicEntryView> rows = getTopicEntriesForDay(topicIds, day);
@@ -206,8 +219,13 @@ public class EntryModalService {
                 } else {
                     table.addCell(""); // boş hücre
                 }
+                table.addCell(new Phrase(row.getDurationSeconds() == null ? "" : row.getDurationLabel(), cellFont));
             }
 
+            PdfPCell totalLabel = new PdfPCell(new Phrase("Total duration", headerFont));
+            totalLabel.setColspan(2);
+            table.addCell(totalLabel);
+            table.addCell(new Phrase(totalDuration(rows), cellFont));
             document.add(table);
             document.close();
 

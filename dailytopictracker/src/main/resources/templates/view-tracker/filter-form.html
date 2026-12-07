@@ -587,6 +587,14 @@ background: radial-gradient(circle, var(--dtt-neutral-tint, var(--dtt-neutral)) 
           text-align: center;
         }
 
+        #pivot-table .right-frozen-weight {
+          min-width: 3.75rem;
+          padding-inline: .25rem;
+          background: white;
+          text-align: center;
+          font-variant-numeric: tabular-nums;
+        }
+
         /* Responsive gizleme: 1024px altında bazı sağ sütunlar collapse olsun */
         @media (max-width: 1024px) {
           #pivot-table col.hide-on-small {
@@ -630,7 +638,8 @@ background: radial-gradient(circle, var(--dtt-neutral-tint, var(--dtt-neutral)) 
         }
     </style>
     <link rel="stylesheet" th:href="@{/css/entity-icons.css}">
-    <link rel="stylesheet" th:href="@{/css/tracker-controls.css}">
+    <link rel="stylesheet" th:href="@{/css/tracker-controls.css(v=2)}">
+    <link rel="stylesheet" th:href="@{/css/tracker-day-summary.css}">
     <link rel="stylesheet" th:href="@{/css/tracker-cells.css(v=2)}">
     <link rel="stylesheet" th:href="@{/css/tracker-row-stats.css}">
     <link th:if="${selectedList != null}" rel="stylesheet" th:href="@{/css/custom-topic-lists.css}">
@@ -1036,6 +1045,7 @@ background: radial-gradient(circle, var(--dtt-neutral-tint, var(--dtt-neutral)) 
             <col class="right-frozen-entries">
             <col class="right-frozen-pin">
             <col class="right-frozen-edit">
+            <col class="right-frozen-weight">
 
 
         </colgroup>
@@ -1161,36 +1171,16 @@ background: radial-gradient(circle, var(--dtt-neutral-tint, var(--dtt-neutral)) 
                 </button>
             </th>
 
-            <!--/* Tarih sütun başlıkları, uygulama acilisinda application.properties'den okunan iki ayri date format ile birlikte */-->
-            <th:block th:each="day : ${pivotData.dateRange}">
-                <td th:if="${day.equals(today)}"
-                    class="pivot-table-entry-header prevent-select highlighted-day"
-                    th:attr="data-day=${#temporals.format(day, 'yyyy-MM-dd')}"
-                >
-
-                <span th:text="${#temporals.format(day, dateFormat)}"
-                      class="vertical-text"
-                      th:title="${#temporals.format(day, dateFormatTitle)}">
-                    Gün
-                </span>
-                </td>
-
-                <td  th:if="${not day.equals(today)}"
-                     th:classappend="
-                    ${#temporals.dayOfWeek(day) >= 1 && #temporals.dayOfWeek(day) <= 7 &&
-                     day.isAfter( startOfWeek.minusDays(1) ) &&
-                     day.isBefore(startOfWeek.plusDays(7))} ? 'highlighted-week' : ''"
-                     class="pivot-table-entry-header prevent-select"
-                     th:attr="data-day=${#temporals.format(day, 'yyyy-MM-dd')}">
-
-                <span th:text="${#temporals.format(day, dateFormat)}"
-                      class="vertical-text"
-                      th:title="${#temporals.format(day, dateFormatTitle)}">
-                    Gün
-                </span>
-                </td>
-            </th:block>
-
+            <th th:each="day : ${pivotData.dateRange}" scope="col"
+                class="pivot-table-entry-header prevent-select"
+                th:classappend="${day.equals(today) ? 'highlighted-day' :
+                    (!day.isBefore(startOfWeek) and day.isBefore(startOfWeek.plusDays(7)) ? 'highlighted-week' : '')}">
+                <button type="button" class="tracker-day-summary-trigger vertical-text"
+                        th:data-day-summary="${day}"
+                        th:aria-label="|Daily entries for ${#temporals.format(day, dateFormatTitle)}|"
+                        th:title="${#temporals.format(day, dateFormatTitle)}"
+                        th:text="${#temporals.format(day, dateFormat)}"></button>
+            </th>
 
             <th class="right-frozen-count text-center prevent-select" style="vertical-align: middle;">
                 <button type="button" class="tracker-sort-button" data-tracker-sort="done" data-compact-label="✓"
@@ -1245,6 +1235,7 @@ background: radial-gradient(circle, var(--dtt-neutral-tint, var(--dtt-neutral)) 
             <th class="right-frozen-pin prevent-select text-center" style="vertical-align: middle;" title="Pinned">📌</th>
 
             <th class="right-frozen-edit prevent-select text-center" style="vertical-align: middle;" title="Edit Topic">✎</th>
+            <th class="right-frozen-weight" scope="col">Weight</th>
 
 
         </tr>
@@ -1408,6 +1399,7 @@ background: radial-gradient(circle, var(--dtt-neutral-tint, var(--dtt-neutral)) 
             <td class="right-frozen-edit prevent-select">
                 <a title="Edit Topic" th:href="@{/topics/edit/{id}(id=${topic.id}, returnPage=${entryReturnPage}, listReturn=${trackerReturn})}">✎️</a>
             </td>
+            <td class="right-frozen-weight" th:text="${topic.weight}"></td>
 
         </tr>
 
@@ -1747,7 +1739,8 @@ $(document).ready(function () {
       "right-frozen-weekly",
       "right-frozen-entries",
       "right-frozen-pin",
-      "right-frozen-edit"
+      "right-frozen-edit",
+      "right-frozen-weight"
     ];
 
        let currentIndex = 2; // 2 yani 3uncu sutun, last done sutunu en once gelir sayfa yuklendiginde.
@@ -1921,55 +1914,8 @@ new source repository URL is https://git.sheetjs.com/sheetjs/sheetjs*/-->
 <div th:replace="~{fragments/topicInfoModal :: topicInfoModal}"></div>
 
 
-<script th:inline="javascript">
-    /*<![CDATA[*/
-      window._pivotTopicIds = /*[[${filterDto.topicIds}]]*/ [];
-    /*]]>*/
-</script>
-
-
-
-<div th:replace="~{fragments/entries-modal :: modalContent(${day}, ${rows}, ${filterDto.topicIds})}"></div>
-
-
-<script>
-    // jQuery varsa:
-    $(document).on('click touchstart', 'td.pivot-table-entry-header', function (e) {
-      e.preventDefault();
-      // buradan ilgili günün tarih bilgisini al (span içeriği veya data-day attribute )
-      // ideal: her td'ye data-day atribütü koy: th:attr="data-day=${#temporals.format(day, 'yyyy-MM-dd')}"
-      const $td = $(this);
-      const day = $td.data('day') || $td.find('span').attr('title') || $td.find('span').text();
-      // topicIds listesi nerede? Thymeleaf içinde sayfada zaten ${filterDto.topicIds} varsa
-      // sayfaya bir global JS değişken olarak koyduğunu varsayalım:
-      const topicIds = window._pivotTopicIds || [];
-
-      if(!day || !topicIds.length){
-        console.warn('Gün veya topicIds eksik', day, topicIds);
-        return;
-      }
-
-      // ajax isteği: server tarafında HTML fragment dönecek
-      $.get('/api/entries-modal', { day: day, topicIds: topicIds }, function (html) {
-        // Gelen HTML fragment içinde modal markup bulunuyor. Replace / append modal container.
-        // remove varsa eski modal
-        $('#entriesModal').remove();
-        $('body').append(html);
-        // show bootstrap modal
-        const modalEl = document.getElementById('entriesModal');
-        const modal = new bootstrap.Modal(modalEl);
-        modal.show();
-      }).fail(function (xhr) {
-        console.error('Modal yüklenemedi', xhr);
-        alert('Veri yüklenirken hata oldu.');
-      });
-    });
-
-
-
-</script>
-
-
+<div th:replace="~{fragments/entries-modal :: shell}"></div>
+<script defer th:src="@{/js/tracker-day-summary.js}"></script>
 
 <script th:if="${trackerMode != null}" defer th:src="@{/js/topic-tag-filter.js}"></script>
 <script th:if="${trackerMode != null}" defer th:src="@{/js/tracker-topic-views.js(v=2)}"></script>

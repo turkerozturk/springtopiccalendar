@@ -28,13 +28,16 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
-import org.springframework.web.servlet.function.ServerResponse;
+import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.web.util.UriComponentsBuilder;
 import org.thymeleaf.TemplateEngine;
 import org.thymeleaf.context.Context;
 
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 // importlar kısaltıldı — gerekli importları ekle
 @RestController
@@ -55,22 +58,20 @@ public class EntriesModalController {
     public ResponseEntity<String> getEntriesModalHtml(
             @RequestParam("day") @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate day,
             @RequestParam("topicIds") List<Long> topicIds,
-            Locale locale) {
-
-        // service'den view DTO'ları al
-        List<TopicEntryView> rows = entryModalService.getTopicEntriesForDay(topicIds, day);
+            Locale locale, HttpServletRequest request) {
+        var ids = topicIds.stream().distinct().toList();
+        List<TopicEntryView> rows = entryModalService.getTopicEntriesForDay(ids, day).stream()
+                .filter(row -> row.getEntryId() != null).toList();
 
         Context ctx = new Context(locale);
         ctx.setVariable("day", day);
         ctx.setVariable("rows", rows);
-
-        // dateFormat ve dateFormatTitle gibi thymeleaf context değişkenleri varsa onları da ekle
-        ctx.setVariable("dateFormat", "dd.MM.yyyy");
-        ctx.setVariable("dateFormatTitle", "EEEE, dd MMMM yyyy");
-        ctx.setVariable("topicIds", topicIds); // ✅ burası eklendi
-
-        // fragments/entries-modal.html dosyasındaki fragment id'sini render et
-        String html = templateEngine.process("fragments/entries-modal", ctx);
+        ctx.setVariable("totalDuration", EntryModalService.totalDuration(rows));
+        ctx.setVariable("pdfUrl", UriComponentsBuilder.fromPath(request.getContextPath() + "/api/entries-modal/pdf")
+                .queryParam("day", day)
+                .queryParam("topicIds", ids.stream().map(String::valueOf).collect(Collectors.joining(",")))
+                .build().toUriString());
+        String html = templateEngine.process("fragments/entries-modal", Set.of("daySummary"), ctx);
 
         return ResponseEntity.ok(html);
     }
@@ -83,7 +84,7 @@ public class EntriesModalController {
 
 
 
-        byte[] pdfBytes = entryModalService.createPdfForDay(topicIds, day); // implement et
+        byte[] pdfBytes = entryModalService.createPdfForDay(topicIds.stream().distinct().toList(), day); // implement et
 
         HttpHeaders headers = new HttpHeaders();
         headers.setContentDisposition(ContentDisposition.builder("attachment")

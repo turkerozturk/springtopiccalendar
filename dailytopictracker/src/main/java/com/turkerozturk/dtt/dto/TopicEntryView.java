@@ -20,6 +20,8 @@
  */
 package com.turkerozturk.dtt.dto;
 
+import java.math.BigInteger;
+import com.turkerozturk.dtt.helper.DurationDisplay;
 import lombok.Data;
 
 // Basit DTO view
@@ -27,7 +29,11 @@ import lombok.Data;
 public class TopicEntryView {
     private Long topicId;
     private String topicName;
-    private Integer entryStatus; // null ise entry yok
+    private Long entryId;
+    private Integer entryStatus;
+    private Long durationSeconds;
     private String noteContent; // null veya boş ise not yok
-    // getter/setter, constructor...
+    public String getDurationLabel() {
+        return durationSeconds == null ? "—" : DurationDisplay.formatTotal(BigInteger.valueOf(durationSeconds));
+    }
 }

@@ -1,0 +1,24 @@
+#pivot-table .tracker-day-summary-trigger {
+    display: inline-block;
+    border: 0;
+    background: transparent;
+    padding: 0;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+}
+
+#pivot-table .tracker-day-summary-trigger:hover { text-decoration: underline; }
+#pivot-table .tracker-day-summary-trigger:focus-visible { outline-offset: 2px; }
+
+.tracker-day-summary-table th:first-child { width: 32%; }
+.tracker-day-summary-table :is(th, td) { vertical-align: top; }
+.tracker-day-summary-table tbody th { font-weight: 600; }
+.tracker-day-summary-note { overflow-wrap: anywhere; }
+.tracker-day-summary-note img { max-width: 100%; height: auto; }
+.tracker-day-summary-note > :last-child { margin-bottom: 0; }
+
+@media (max-width: 575.98px) {
+    .tracker-day-summary-table { font-size: .875rem; }
+    .tracker-day-summary-table :is(td, th) { padding-inline: .375rem; }
+}

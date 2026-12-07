@@ -130,3 +130,8 @@
         width: 11.5rem;
     }
 }
+
+
+@media (min-width: 1025px) {
+    #col-carousel-controls { display: none !important; }
+}

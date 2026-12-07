@@ -47,6 +47,7 @@ public class SecurityConfig {
                         .permitAll()
                 )
                 .authorizeHttpRequests(auth -> auth
+                        .requestMatchers("/api/entries-modal", "/api/entries-modal/pdf").authenticated()
                         .requestMatchers("/actuator/health", "/actuator/health", "/img/**",
                                 "/static/**", "/webjars/**", "/static/css/**", "/api/**", "/favicon-*.png")
                         .permitAll()
