@@ -16,6 +16,9 @@ import java.util.regex.Pattern;
 public class TrackerAppearance {
     private static final String PAST_SHADE = "ui.tracker.pastShadePercent";
     private static final String PAST_COLOR = "ui.tracker.pastShadeColor";
+    private static final String SCHEDULE_THICKNESS = "ui.tracker.scheduleBorderPx";
+    private static final int DEFAULT_SCHEDULE_THICKNESS = 3;
+    public static final int MAX_SCHEDULE_THICKNESS = 6;
     private static final int DEFAULT_SHADE = 6;
     public static final int MAX_SHADE = 100;
     private static final Pattern HEX_COLOR = Pattern.compile("#[0-9a-fA-F]{6}");
@@ -37,6 +40,11 @@ public class TrackerAppearance {
         return readColor(PAST_COLOR, "#000000");
     }
 
+    public int scheduleThickness() {
+        int value = settings.getInt(SCHEDULE_THICKNESS, DEFAULT_SCHEDULE_THICKNESS);
+        return value >= 1 && value <= MAX_SCHEDULE_THICKNESS ? value : DEFAULT_SCHEDULE_THICKNESS;
+    }
+
     public List<StatusColor> statusColors() {
         return COLORS.stream()
                 .map(color -> new StatusColor(color.id(), color.label(), readColor(color.key(), color.value())))
@@ -56,7 +64,7 @@ public class TrackerAppearance {
                     .append(" --dtt-").append(color.id()).append("-tint: color-mix(in srgb, ")
                     .append(color.value()).append(" 50%, white);");
         }
-        return css.append(" }").toString();
+        return css.append(" --dtt-schedule-border: ").append(scheduleThickness()).append("px; }").toString();
     }
 
     @Transactional
@@ -70,12 +78,19 @@ public class TrackerAppearance {
     }
 
     @Transactional
-    public void saveStatusColors(String neutral, String done, String warning, String prediction, String schedule, boolean defaults) {
+    public void saveStatusColors(String neutral, String done, String warning, String prediction, String schedule,
+                                 Integer thickness, boolean defaults) {
+        if (defaults) thickness = DEFAULT_SCHEDULE_THICKNESS;
+        if (thickness != null && (thickness < 1 || thickness > MAX_SCHEDULE_THICKNESS)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Choose a schedule border thickness from 1 to " + MAX_SCHEDULE_THICKNESS + " px");
+        }
         var values = defaults ? COLORS.stream().map(StatusColor::value).toList()
                 : List.of(neutral, done, warning, prediction, schedule).stream().map(TrackerAppearance::checkedColor).toList();
         for (int index = 0; index < COLORS.size(); index++) {
             settingService.setValue(COLORS.get(index).key(), values.get(index));
         }
+        if (thickness != null) settingService.setValue(SCHEDULE_THICKNESS, Integer.toString(thickness));
     }
 
     private String readColor(String key, String fallback) {

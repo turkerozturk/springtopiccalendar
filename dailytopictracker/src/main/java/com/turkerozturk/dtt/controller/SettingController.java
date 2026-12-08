@@ -62,6 +62,8 @@ public class SettingController {
         model.addAttribute("trackerMaxShade", TrackerAppearance.MAX_SHADE);
         model.addAttribute("trackerPastColor", trackerAppearance.pastColor());
         model.addAttribute("entryStatusColors", trackerAppearance.statusColors());
+        model.addAttribute("scheduleThickness", trackerAppearance.scheduleThickness());
+        model.addAttribute("maxScheduleThickness", TrackerAppearance.MAX_SCHEDULE_THICKNESS);
         model.addAttribute("rawCommandsTopic", settingHelper.get(CommandCaptureService.ARCHIVE_SETTING,
                 CommandCaptureService.DEFAULT_ARCHIVE));
         model.addAttribute("showTreeDate", settingHelper.getBoolean(TopicTreeController.SHOW_DATE, true));
@@ -107,8 +109,9 @@ public class SettingController {
     public String setEntryColors(@RequestParam String neutral, @RequestParam String done,
                                  @RequestParam String warning, @RequestParam String prediction,
                                  @RequestParam(defaultValue = "#f7c8e7") String schedule,
+                                 @RequestParam(required = false) Integer scheduleThickness,
                                  @RequestParam(defaultValue = "false") boolean defaults) {
-        trackerAppearance.saveStatusColors(neutral, done, warning, prediction, schedule, defaults);
+        trackerAppearance.saveStatusColors(neutral, done, warning, prediction, schedule, scheduleThickness, defaults);
         return "redirect:/settings";
     }
 

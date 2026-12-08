@@ -141,6 +141,11 @@
                         <input class="form-control form-control-sm form-control-color" type="color" required
                                th:id="|entry-color-${entryColor.id}|" th:name="${entryColor.id}" th:value="${entryColor.value}">
                     </div>
+                    <div>
+                        <label class="form-label mb-1" for="schedule-thickness">Crontab border (px)</label>
+                        <input class="form-control form-control-sm" id="schedule-thickness" name="scheduleThickness"
+                               type="number" min="1" th:max="${maxScheduleThickness}" required th:value="${scheduleThickness}">
+                    </div>
                     <button type="submit" class="btn btn-sm btn-outline-primary">Save</button>
                     <button type="submit" class="btn btn-sm btn-outline-secondary" name="defaults" value="true">Restore defaults</button>
                 </div>

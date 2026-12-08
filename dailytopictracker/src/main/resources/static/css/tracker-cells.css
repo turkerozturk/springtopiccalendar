@@ -98,7 +98,7 @@
     position: absolute;
     inset: 2px;
     z-index: 1;
-    border: 2px solid var(--dtt-schedule, #f7c8e7);
+    border: var(--dtt-schedule-border, 3px) solid var(--dtt-schedule, #f7c8e7);
     border-radius: inherit;
     pointer-events: none;
 }
@@ -118,7 +118,8 @@
     .pivot-table-entry-cell[data-entry-id][data-tracker-predicted="true"],
     .pivot-table-entry-cell.status-2,
     .day-tracker-topic[data-old-status="2"]
-)::before {
+)::before,
+[data-tracker-entry-container][data-tracker-motion="on"] [data-cron-schedules]::after {
     content: "";
     animation: tracker-flash 2s steps(1, end) infinite;
 }
@@ -128,7 +129,8 @@
         .pivot-table-entry-cell[data-entry-id][data-tracker-predicted="true"],
         .pivot-table-entry-cell.status-2,
         .day-tracker-topic[data-old-status="2"]
-    )::before {
+    )::before,
+    [data-tracker-entry-container][data-tracker-motion="auto"] [data-cron-schedules]::after {
         content: "";
         animation: tracker-flash 2s steps(1, end) infinite;
     }

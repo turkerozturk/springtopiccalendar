@@ -82,16 +82,16 @@ public class VoiceSettings {
     }
 
     public int speechVolume() {
-        return volume("voice.tts.volume");
+        return volume("voice.tts.volume", 100);
     }
 
     public int musicVolume() {
-        return volume("voice.timer.musicVolume");
+        return volume("voice.timer.musicVolume", 25);
     }
 
-    private int volume(String key) {
-        int value = settings.getInt(key, 100);
-        return value >= 0 && value <= 100 ? value : 100;
+    private int volume(String key, int fallback) {
+        int value = settings.getInt(key, fallback);
+        return value >= 0 && value <= 100 ? value : fallback;
     }
 
     @Transactional
