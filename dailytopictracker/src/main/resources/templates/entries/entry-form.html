@@ -223,6 +223,10 @@
     </form>
 
 
+    <th:block th:if="${entry.id != null}">
+        <th:block th:replace="~{entries/follow-ups :: dialog(${entry.id})}"></th:block>
+    </th:block>
+
     <a th:if="${entry.id != null}" th:href="@{/entries/{id}/audit(id=${entry.id})}"
        class="btn btn-outline-secondary mt-3">Entry history</a>
 

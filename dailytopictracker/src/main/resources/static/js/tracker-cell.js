@@ -430,7 +430,16 @@
         const params = new URLSearchParams({ topicId, localDate, ...rangeData() });
         if (container.dataset.trackerUpcomingFrom) params.set("upcomingFrom", container.dataset.trackerUpcomingFrom);
         mutate(async () => {
-            const result = await request(dialog.dataset.cellUrl + "/" + entryId + "?" + params, "DELETE");
+            const send = () => request(dialog.dataset.cellUrl + "/" + entryId + "?" + params, "DELETE");
+            let result;
+            try {
+                result = await send();
+            } catch (error) {
+                if (error.status !== 412) throw error;
+                if (!window.confirm("Remove this entry and its follow-up links? The other entries will remain.")) return;
+                params.set("confirmFollowups", "true");
+                result = await send();
+            }
             paintEdited(opened, null, result);
             opened.trigger.dispatchEvent(new CustomEvent("tracker-scope-changed", { bubbles: true, detail: result }));
         }, "Could not delete the entry.");
@@ -457,11 +466,14 @@
             paintCell(target, result.target, result.target.predictionDate, result.target.stats, false);
             if (source.closest("tr") !== target.closest("tr")) notifyRow(source, result.source.stats);
             notifyRow(target, result.target.stats);
-            announce("Entry moved.");
+            announce(result.hasFollowups ? "Entry moved. Related entries kept their dates." : "Entry moved.");
             source.dispatchEvent(new CustomEvent("tracker-scope-changed", { bubbles: true, detail: result.source }));
         } catch (error) {
-            announce(error.status === 409 ? "The target is occupied or the source changed. Refresh the tracker and try again."
-                : "Could not confirm the move. Refresh the tracker before retrying.", true);
+            const message = error.status === 422
+                ? "The move would put a follow-up before its source. Move the related entry first or remove the link."
+                : error.status === 409 ? "The target is occupied or the source changed. Refresh the tracker and try again."
+                : "Could not confirm the move. Refresh the tracker before retrying.";
+            announce(message, true);
         } finally {
             moving = false;
         }

@@ -96,6 +96,7 @@ public class TopicMergeService {
                     "### Merged entry #" + oldId + "\n\n" + jsonBlock(archive)));
             entries.save(survivor);
             events.copyMemberships(oldId, survivorId);
+            events.moveFollowupReferences(oldId, survivorId);
             entries.deleteById(oldId);
         });
         entries.flush();
@@ -113,6 +114,13 @@ public class TopicMergeService {
                     """, selection.targetId(), selection.sourceId());
             jdbc.update("UPDATE crontab SET topic_id = ? WHERE topic_id = ?",
                     selection.targetId(), selection.sourceId());
+            jdbc.update("""
+                    UPDATE topic_followup_rules
+                    SET source_topic_id = CASE WHEN source_topic_id = ? THEN ? ELSE source_topic_id END,
+                        target_topic_id = CASE WHEN target_topic_id = ? THEN ? ELSE target_topic_id END
+                    WHERE source_topic_id = ? OR target_topic_id = ?
+                    """, selection.sourceId(), selection.targetId(), selection.sourceId(), selection.targetId(),
+                    selection.sourceId(), selection.sourceId());
             if (jdbc.update("""
                     DELETE FROM topics WHERE id = ?
                     AND NOT EXISTS (SELECT 1 FROM entries WHERE topic_id = ?)

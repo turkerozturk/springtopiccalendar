@@ -24,6 +24,7 @@ import com.turkerozturk.dtt.component.AppTimeZoneProvider;
 import com.turkerozturk.dtt.component.MarkdownService;
 import com.turkerozturk.dtt.component.ParserRegistryLoader;
 import com.turkerozturk.dtt.entity.Entry;
+import com.turkerozturk.dtt.followup.EntryFollowups;
 import jakarta.servlet.http.HttpSession;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -77,11 +78,12 @@ public class TopicWebController {
     private final EntityIcons icons;
     private final AlarmSoundService alarmSounds;
     private final TopicTagService topicTags;
+    private final EntryFollowups followups;
 
     public TopicWebController(AppTimeZoneProvider timeZoneProvider, TopicDetailsService topicDetailsService,
                               MarkdownService markdownService, TopicListService topicListService,
                               CategoryProfileService profileService, TopicTagService topicTags, EntityIcons icons,
-                              AlarmSoundService alarmSounds) {
+                              AlarmSoundService alarmSounds, EntryFollowups followups) {
         this.timeZoneProvider = timeZoneProvider;
         this.topicDetailsService = topicDetailsService;
         this.markdownService = markdownService;
@@ -89,6 +91,7 @@ public class TopicWebController {
         this.profileService = profileService;
         this.icons = icons;
         this.alarmSounds = alarmSounds;
+        this.followups = followups;
         this.topicTags = topicTags;
     }
 
@@ -470,6 +473,7 @@ public class TopicWebController {
     }
 
     // Topic silme
+    @Transactional
     @RequestMapping(value = "/delete/{id}", method = {RequestMethod.GET, RequestMethod.POST})
     public String deleteTopic(@PathVariable Long id, @RequestParam(required = false) String listReturn,
                               RedirectAttributes redirectAttributes) {
@@ -479,6 +483,8 @@ public class TopicWebController {
         var categoryId = topic.getCategory().getId(); // for redirection after delete
 
         try {
+            String problem = followups.topicDeletionProblem(id);
+            if (problem != null) throw new IllegalStateException(problem);
             topicService.deleteTopic(id);
         } catch (IllegalStateException ex) {
             redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());

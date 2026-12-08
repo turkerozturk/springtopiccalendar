@@ -52,9 +52,9 @@ public class CategoryGroupExportService {
             conn.setAutoCommit(false);
             try {
                 Set<Long> copiedEntries = insertData(conn, groups, includeEntries);
-                if (!copiedEntries.isEmpty()) {
-                    copyEntryEvents(conn, groups.stream().map(CategoryGroup::getId).toList(), copiedEntries);
-                }
+                var groupIds = groups.stream().map(CategoryGroup::getId).toList();
+                if (!groupIds.isEmpty()) copyFollowupRules(conn, groupIds);
+                if (!copiedEntries.isEmpty()) copyEntryEvents(conn, groupIds, copiedEntries);
                 conn.commit();
             } catch (Exception e) {
                 conn.rollback();
@@ -129,12 +129,37 @@ public class CategoryGroupExportService {
         return copiedEntries;
     }
 
+    private void copyFollowupRules(Connection output, List<Long> groups) throws SQLException {
+        try (var insert = output.prepareStatement("""
+                INSERT INTO topic_followup_rules (id, source_topic_id, target_topic_id, offset_days, fixed_date)
+                VALUES (?, ?, ?, ?, ?)
+                """)) {
+            jdbc.query("""
+                    SELECT r.id, r.source_topic_id, r.target_topic_id, r.offset_days, r.fixed_date
+                    FROM topic_followup_rules r
+                    JOIN topics s ON s.id = r.source_topic_id JOIN categories sc ON sc.id = s.category_id
+                    JOIN topics t ON t.id = r.target_topic_id JOIN categories tc ON tc.id = t.category_id
+                    WHERE sc.category_group_number IN (:groups) AND tc.category_group_number IN (:groups)
+                    """, Map.of("groups", groups), rows -> {
+                while (rows.next()) {
+                    for (int column = 1; column <= 5; column++) insert.setObject(column, rows.getObject(column));
+                    insert.addBatch();
+                }
+                return null;
+            });
+            insert.executeBatch();
+        }
+    }
+
     private void copyEntryEvents(Connection output, List<Long> groupIds, Set<Long> copiedEntries) throws SQLException {
         try (var insertEvent = output.prepareStatement("INSERT INTO entry_events (id, event_date, source) VALUES (?, ?, ?)");
-             var insertMember = output.prepareStatement("INSERT INTO entry_event_members (event_id, entry_id) VALUES (?, ?)")) {
+             var insertMember = output.prepareStatement("INSERT INTO entry_event_members (event_id, entry_id) VALUES (?, ?)");
+             var insertFollowup = output.prepareStatement(
+                     "INSERT INTO entry_followups (event_id, source_entry_id, target_entry_id) VALUES (?, ?, ?)")) {
             jdbc.query("""
-                    SELECT ev.id, ev.event_date, ev.source, m.entry_id
+                    SELECT ev.id, ev.event_date, ev.source, m.entry_id, f.source_entry_id, f.target_entry_id
                     FROM entry_events ev JOIN entry_event_members m ON m.event_id = ev.id
+                    LEFT JOIN entry_followups f ON f.event_id = ev.id
                     JOIN entries e ON e.id = m.entry_id
                     JOIN topics t ON t.id = e.topic_id
                     JOIN categories c ON c.id = t.category_id
@@ -146,11 +171,22 @@ public class CategoryGroupExportService {
                     long entryId = rows.getLong("entry_id");
                     if (!copiedEntries.contains(entryId)) continue;
                     long id = rows.getLong("id");
+                    String type = rows.getString("source");
+                    long source = rows.getLong("source_entry_id");
+                    long target = rows.getLong("target_entry_id");
+                    boolean followup = "follow_up".equals(type);
+                    if (followup && (!copiedEntries.contains(source) || !copiedEntries.contains(target))) continue;
                     if (current == null || current != id) {
                         insertEvent.setLong(1, id);
                         insertEvent.setString(2, rows.getString("event_date"));
-                        insertEvent.setString(3, rows.getString("source"));
+                        insertEvent.setString(3, type);
                         insertEvent.executeUpdate();
+                        if (followup) {
+                            insertFollowup.setLong(1, id);
+                            insertFollowup.setLong(2, source);
+                            insertFollowup.setLong(3, target);
+                            insertFollowup.executeUpdate();
+                        }
                         current = id;
                     }
                     insertMember.setLong(1, id);

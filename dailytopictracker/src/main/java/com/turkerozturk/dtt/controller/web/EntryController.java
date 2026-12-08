@@ -56,6 +56,7 @@ import com.turkerozturk.dtt.repository.CategoryRepository;
 import com.turkerozturk.dtt.repository.EntryRepository;
 import com.turkerozturk.dtt.service.EntryService;
 import com.turkerozturk.dtt.service.EntryEventService;
+import com.turkerozturk.dtt.followup.EntryFollowups;
 import com.turkerozturk.dtt.service.FilterService;
 import com.turkerozturk.dtt.service.TopicService;
 
@@ -92,13 +93,14 @@ public class EntryController {
 
     private final MarkdownService markdownService;
     private final EntryEventService entryEvents;
+    private final EntryFollowups followups;
 
     @Value("${week.start.day:MONDAY}")
     private String startDayOfWeek;
 
 
     public EntryController(AppTimeZoneProvider timeZoneProvider, EntryRepository entryRepository, FilterService entryService, EntryService entryService1, TopicService topicService, CategoryRepository categoryRepository, CategoryGroupRepository categoryGroupRepository, CategoryService categoryService, MarkdownService markdownService,
-                           CategoryProfileService profileService, EntryEventService entryEvents) {
+                           CategoryProfileService profileService, EntryEventService entryEvents, EntryFollowups followups) {
         this.timeZoneProvider = timeZoneProvider;
         this.entryRepository = entryRepository;
         this.filterService = entryService;
@@ -110,6 +112,7 @@ public class EntryController {
         this.profileService = profileService;
         this.markdownService = markdownService;
         this.entryEvents = entryEvents;
+        this.followups = followups;
     }
 
     @GetMapping
@@ -1477,21 +1480,21 @@ public class EntryController {
                 formEntry.setDateMillisYmd(dateMillisYmd);
             }
 
-            // a) Aynı topic+date var mı diye kontrol et
-            // Ama bulduğumuz kayıt kendi id'si ise problem değil;
-            // farklı bir kaydın id'siyse problem.
+            LocalDate destinationDate = dateMillisYmd == null ? null
+                    : Instant.ofEpochMilli(dateMillisYmd).atZone(timeZoneProvider.getZoneId()).toLocalDate();
+            String moveProblem = Objects.equals(dbEntry.getDate(), destinationDate) ? null
+                    : followups.moveProblem(dbEntry.getId(), destinationDate, unlinkEventIds);
             Optional<Entry> existing = entryRepository.findByTopicIdAndDateMillisYmd(topicId, dateMillisYmd);
-            if (existing.isPresent() && !existing.get().getId().equals(formEntry.getId())) {
+            if (moveProblem != null || (existing.isPresent() && !existing.get().getId().equals(formEntry.getId()))) {
                 addEntryLinkDraft(model, formEntry, linkEntryIds, unlinkEventIds);
-                // Yine hata mesajını modele ekleyip formu gösteriyoruz
-                model.addAttribute("errorMessage", "There is already an entry for this topic on this date! Select a different topic or date or edit the existing entry.");
+                model.addAttribute("errorMessage", moveProblem != null ? moveProblem
+                        : "There is already an entry for this topic on this date! Select a different topic or date or edit the existing entry.");
                 model.addAttribute("entry", formEntry);
                 model.addAttribute("topics", topicService.getAllTopics());
                 model.addAttribute("categories", categoryService.getAllCategories());
                 model.addAttribute("returnPage", returnPage);
                 model.addAttribute("categoryId", categoryId);
                 model.addAttribute("categoryGroupId", categoryGroupId);
-
                 return "entries/entry-form";
             }
 
@@ -1700,17 +1703,25 @@ public class EntryController {
     }
 
 
+    @Transactional
     @RequestMapping(value = "/delete/{id}", method = {RequestMethod.GET, RequestMethod.POST})
     public String deleteEntry(@PathVariable Long id,
                               @RequestParam(name="returnPage", required=true) String returnPage,
                               @RequestParam(required = false) String browseReturn,
-                              @ModelAttribute("entryListLocation") EntryListLocation entryListLocation) {
-
+                              @ModelAttribute("entryListLocation") EntryListLocation entryListLocation,
+                              @RequestParam(defaultValue = "false") boolean confirmFollowups, Model model,
+                              HttpServletRequest request) {
 
         String redirectPath = entryReturnPath(returnPage, entryListLocation, browseReturn, null);
 
         Entry entry = entryRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("Entry bulunamadı: " + id));
+        if (followups.hasLinks(id) && (!confirmFollowups || !"POST".equals(request.getMethod()))) {
+            model.addAttribute("entry", entry);
+            model.addAttribute("returnPage", returnPage);
+            model.addAttribute("browseReturn", browseReturn);
+            return "entries/delete-follow-up-confirmation";
+        }
         Long topicId = entry.getTopic().getId();
         Long categoryId = entry.getTopic().getCategory().getId();
         Long categoryGroupId = entry.getTopic().getCategory().getCategoryGroup().getId();

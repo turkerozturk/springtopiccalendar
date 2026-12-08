@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Confirm entry deletion</title>
+    <link rel="stylesheet" th:href="@{/webjars/bootstrap/css/bootstrap.min.css}">
+</head>
+<body>
+<main class="container py-4">
+    <h1 class="h4">Delete entry with follow-up links?</h1>
+    <p th:text="|${entry.topic.name} · ${@dateDisplay.format(entry.date)}|"></p>
+    <p>Deleting this entry removes its follow-up links. The other entries stay on their dates.</p>
+    <form th:action="@{/entries/delete/{id}(id=${entry.id})}" method="post" class="d-flex flex-wrap gap-2">
+        <input type="hidden" name="returnPage" th:value="${returnPage}">
+        <input type="hidden" name="browseReturn" th:value="${browseReturn}">
+        <input type="hidden" name="listTopicId" th:value="${entryListLocation.listTopicId}">
+        <input type="hidden" name="listPage" th:value="${entryListLocation.listPage}">
+        <input type="hidden" name="listSize" th:value="${entryListLocation.listSize}">
+        <input type="hidden" name="confirmFollowups" value="true">
+        <button class="btn btn-danger" type="submit">Delete entry and its links</button>
+        <a class="btn btn-outline-secondary" th:href="@{/entries/edit/{id}(id=${entry.id},returnPage=${returnPage},
+            browseReturn=${browseReturn},listTopicId=${entryListLocation.listTopicId},
+            listPage=${entryListLocation.listPage},listSize=${entryListLocation.listSize})}">Cancel</a>
+    </form>
+</main>
+</body>
+</html>

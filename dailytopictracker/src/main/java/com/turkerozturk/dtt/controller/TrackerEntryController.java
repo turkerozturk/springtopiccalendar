@@ -2,6 +2,7 @@ package com.turkerozturk.dtt.controller;
 
 import com.turkerozturk.dtt.component.AppTimeZoneProvider;
 import com.turkerozturk.dtt.entity.Entry;
+import com.turkerozturk.dtt.followup.EntryFollowups;
 import com.turkerozturk.dtt.dto.TrackerRowStats;
 import com.turkerozturk.dtt.entity.Note;
 import com.turkerozturk.dtt.entity.Topic;
@@ -36,6 +37,7 @@ import java.util.UUID;
 public class TrackerEntryController {
 
     private final EntryRepository entryRepository;
+    private final EntryFollowups followups;
     private final EntryService entryService;
     private final TopicService topicService;
     private final AppTimeZoneProvider timeZoneProvider;
@@ -170,6 +172,8 @@ public class TrackerEntryController {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "The target cell already contains an entry");
         }
 
+        String problem = followups.moveProblem(entry.getId(), request.targetDate(), null);
+        if (problem != null) throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY, problem);
         entry.setTopic(target);
         entry.setDateMillisYmd(start);
         try {
@@ -181,7 +185,7 @@ public class TrackerEntryController {
         if (!sameTopic) topicService.updateTopicStatus(target.getId());
 
         return new MovedCellEntry(rowAfterRemoval(source, request.rangeStart(), request.rangeEnd(), request.upcomingFrom()),
-                CellEntry.from(entry, stats(target, request.rangeStart(), request.rangeEnd())));
+                CellEntry.from(entry, stats(target, request.rangeStart(), request.rangeEnd())), followups.hasLinks(entry.getId()));
     }
 
     private static boolean insideRange(LocalDate date, LocalDate start, LocalDate end) {
@@ -195,8 +199,12 @@ public class TrackerEntryController {
                                    @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate localDate,
                                    @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate rangeStart,
                                    @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate rangeEnd,
-                                   @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate upcomingFrom) {
+                                   @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate upcomingFrom,
+                                   @RequestParam(defaultValue = "false") boolean confirmFollowups) {
         Topic topic = findCellEntry(id, topicId, localDate).getTopic();
+        if (!confirmFollowups && followups.hasLinks(id)) {
+            throw new ResponseStatusException(HttpStatus.PRECONDITION_FAILED, "This entry has follow-up links.");
+        }
         entryService.deleteEntryById(id);
         topicService.updateTopicStatus(topic.getId());
         return rowAfterRemoval(topic, rangeStart, rangeEnd, upcomingFrom);
@@ -232,7 +240,7 @@ public class TrackerEntryController {
     public record CellMove(Long entryId, Long sourceTopicId, LocalDate sourceDate, Long targetTopicId,
                            LocalDate targetDate, LocalDate rangeStart, LocalDate rangeEnd, LocalDate upcomingFrom) {}
 
-    public record MovedCellEntry(DeletedCellEntry source, CellEntry target) {}
+    public record MovedCellEntry(DeletedCellEntry source, CellEntry target, boolean hasFollowups) {}
 
     public record CellUpdate(Long entryId, Long topicId, LocalDate localDate, String content, Integer status,
                              LocalDate rangeStart, LocalDate rangeEnd, LocalDate upcomingFrom) {

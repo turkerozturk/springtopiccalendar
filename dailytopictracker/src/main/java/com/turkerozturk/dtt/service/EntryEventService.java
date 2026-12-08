@@ -42,6 +42,17 @@ public class EntryEventService {
         addMembers(eventId, entryIds);
     }
 
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void recordFollowup(LocalDate date, long source, long target) {
+        long eventId = jdbc.queryForObject("""
+                INSERT INTO entry_events (event_date, source) VALUES (:date, 'follow_up') RETURNING id
+                """, Map.of("date", date.toString()), Long.class);
+        jdbc.update("""
+                INSERT INTO entry_followups (event_id, source_entry_id, target_entry_id) VALUES (:event, :source, :target)
+                """, Map.of("event", eventId, "source", source, "target", target));
+        addMembers(eventId, List.of(source, target));
+    }
+
     private void addMembers(long eventId, List<Long> entryIds) {
         jdbc.batchUpdate("INSERT INTO entry_event_members (event_id, entry_id) VALUES (:eventId, :entryId)",
                 entryIds.stream().map(id -> new MapSqlParameterSource("eventId", eventId).addValue("entryId", id))
@@ -59,7 +70,7 @@ public class EntryEventService {
         if (!removals.isEmpty()) {
             jdbc.update("""
                     DELETE FROM entry_events
-                    WHERE source = 'manual' AND id IN (:removals)
+                    WHERE source IN ('manual', 'follow_up') AND id IN (:removals)
                       AND id IN (SELECT event_id FROM entry_event_members WHERE entry_id = :entryId)
                     """, Map.of("entryId", entryId, "removals", removals));
         }
@@ -164,6 +175,27 @@ public class EntryEventService {
                 """, Map.of("source", sourceEntryId, "target", targetEntryId));
     }
 
+    void moveFollowupReferences(long oldId, long replacement) {
+        var ids = Map.of("old", oldId, "replacement", replacement);
+        jdbc.update("""
+                DELETE FROM entry_events WHERE id IN (
+                    SELECT f.event_id FROM entry_followups f
+                    WHERE (f.source_entry_id = :old OR f.target_entry_id = :old) AND
+                      (f.source_entry_id = :replacement OR f.target_entry_id = :replacement OR EXISTS (
+                        SELECT 1 FROM entry_followups other
+                        WHERE other.source_entry_id = CASE WHEN f.source_entry_id = :old THEN :replacement ELSE f.source_entry_id END
+                        AND other.target_entry_id = CASE WHEN f.target_entry_id = :old THEN :replacement ELSE f.target_entry_id END
+                      ))
+                )
+                """, ids);
+        jdbc.update("""
+                UPDATE entry_followups SET
+                    source_entry_id = CASE WHEN source_entry_id = :old THEN :replacement ELSE source_entry_id END,
+                    target_entry_id = CASE WHEN target_entry_id = :old THEN :replacement ELSE target_entry_id END
+                WHERE source_entry_id = :old OR target_entry_id = :old
+                """, ids);
+    }
+
     public Network network(Long focus, LocalDate from, LocalDate to) {
         var parameters = dateParameters(from, to).addValue("focus", focus).addValue("limit", EDGE_LIMIT + 1);
         List<Edge> edges = jdbc.query("""
@@ -209,9 +241,10 @@ public class EntryEventService {
         return jdbc.query("""
                 WITH selected AS (%s)
                 SELECT ev.id, ev.event_date, ev.source, e.id AS entry_id, e.date_millis_ymd,
-                       t.id AS topic_id, t.name AS topic_name
+                       t.id AS topic_id, t.name AS topic_name, f.source_entry_id AS followup_source
                 FROM selected s
                 JOIN entry_events ev ON ev.id = s.id
+                LEFT JOIN entry_followups f ON f.event_id = ev.id
                 JOIN entry_event_members m ON m.event_id = ev.id
                 JOIN entries e ON e.id = m.entry_id
                 JOIN topics t ON t.id = e.topic_id
@@ -223,7 +256,10 @@ public class EntryEventService {
                 long eventId = rs.getLong("id");
                 Event event = result.get(eventId);
                 if (event == null) {
-                    event = new Event(eventId, LocalDate.parse(rs.getString("event_date")), rs.getString("source"), new ArrayList<>());
+                    long source = rs.getLong("followup_source");
+                    Long followupSource = rs.wasNull() ? null : source;
+                    event = new Event(eventId, LocalDate.parse(rs.getString("event_date")), rs.getString("source"),
+                            new ArrayList<>(), followupSource);
                     result.put(eventId, event);
                 }
                 event.members().add(new Member(rs.getLong("entry_id"), rs.getLong("topic_id"), title(rs, "topic_name"), entryDate(rs)));
@@ -245,7 +281,7 @@ public class EntryEventService {
     public record Choice(long entryId, LocalDate date, Integer status, String name, String categoryName) {}
     public record CandidatePage(List<Choice> entries, boolean hasNext) {}
     public record Member(long entryId, long topicId, String name, LocalDate date) {}
-    public record Event(long id, LocalDate date, String source, List<Member> members) {}
+    public record Event(long id, LocalDate date, String source, List<Member> members, Long followupSource) {}
     public record Edge(long firstId, String firstName, long secondId, String secondName, long events) {}
     public record Network(List<Edge> edges, boolean truncated) {}
     public record EventHistory(List<Event> events, boolean truncated) {}

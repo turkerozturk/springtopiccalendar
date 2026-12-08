@@ -1,0 +1,65 @@
+<th:block xmlns:th="http://www.thymeleaf.org" th:fragment="dialog(id)">
+    <link rel="stylesheet" th:href="@{/css/follow-ups.css}">
+    <button type="button" class="btn btn-outline-primary mt-3" data-followup-open aria-haspopup="dialog">Follow-up entries</button>
+    <dialog id="entry-followup-dialog" class="border rounded shadow p-3" aria-labelledby="followup-title"
+            th:data-url="@{/entries/{id}/follow-ups(id=${id})}"
+            th:data-format="${@dateDisplay.pattern()}" th:data-edit-base="@{/entries/edit/}">
+        <form class="vstack gap-3">
+            <div class="d-flex align-items-center justify-content-between gap-2">
+                <h2 id="followup-title" class="h5 mb-0">Follow-up entries</h2>
+                <button type="button" class="btn-close" data-followup-close aria-label="Close"></button>
+            </div>
+            <p class="mb-0 text-break" data-followup-source></p>
+            <details open class="border rounded p-2">
+                <summary class="fw-semibold">Topic rules</summary>
+                <div class="vstack gap-2 mt-2" data-followup-rules></div>
+            </details>
+            <div>
+                <div class="vstack gap-2 mb-2" data-followup-manual></div>
+                <button type="button" class="btn btn-sm btn-outline-secondary" data-followup-manual-add>Add one-time follow-up</button>
+            </div>
+            <template data-followup-row>
+                <div class="border rounded p-2">
+                    <div th:replace="~{entries/follow-ups :: destination(null, null, 1, null, false)}"></div>
+                    <button type="button" class="btn btn-sm btn-outline-danger mt-2" data-followup-remove>Remove one-time follow-up</button>
+                </div>
+            </template>
+            <div data-followup-plan hidden class="border rounded p-2">
+                <h3 class="h6">Plan</h3>
+                <ul class="list-group list-group-flush" data-followup-results></ul>
+            </div>
+            <p class="small mb-0" role="status" data-followup-status></p>
+            <div class="d-flex flex-wrap justify-content-end gap-2">
+                <button type="button" class="btn btn-outline-primary" data-followup-preview disabled>Preview</button>
+                <button type="button" class="btn btn-primary" data-followup-apply disabled>Confirm and create</button>
+            </div>
+        </form>
+    </dialog>
+    <script defer th:src="@{/js/follow-ups.js}"></script>
+</th:block>
+
+<div xmlns:th="http://www.thymeleaf.org" th:fragment="destination(topicId, topicName, days, date, named)"
+     data-followup-destination th:data-search="@{/entry-filter/quick-add}">
+    <input type="hidden" data-followup-topic th:name="${named ? 'topicId' : null}" th:value="${topicId}">
+    <label class="form-label mb-1 w-100">Target topic
+        <input type="search" class="form-control" maxlength="255" autocomplete="off"
+               data-followup-search th:value="${topicName}">
+    </label>
+    <div class="list-group overflow-auto mb-2" data-followup-matches hidden aria-label="Matching topics"></div>
+    <div class="row g-2 align-items-start">
+        <label class="col-sm form-label mb-1">When
+            <select class="form-select" data-followup-mode aria-label="When">
+                <option value="offset" th:selected="${date == null}">Days after the source date</option>
+                <option value="fixed" th:selected="${date != null}">Fixed calendar date</option>
+            </select>
+        </label>
+        <label class="col-sm form-label mb-1" data-followup-offset th:hidden="${date != null}">Days after
+            <input type="number" class="form-control" min="0" max="3652058" step="1" data-followup-days
+                   th:name="${named ? 'days' : null}" th:value="${days}" th:disabled="${date != null}">
+        </label>
+        <label class="col-sm form-label mb-1" data-followup-fixed th:hidden="${date == null}">Date
+            <input type="date" class="form-control" min="0001-01-01" max="9999-12-31" data-followup-date
+                   th:name="${named ? 'date' : null}" th:value="${date}" th:disabled="${date == null}">
+        </label>
+    </div>
+</div>

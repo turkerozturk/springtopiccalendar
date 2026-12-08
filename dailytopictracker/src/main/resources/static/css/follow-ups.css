@@ -1,0 +1,24 @@
+.followup-page {
+    max-width: 68rem;
+}
+
+#entry-followup-dialog {
+    width: min(44rem, calc(100% - 1rem));
+    max-height: calc(100dvh - 1rem);
+    overflow: auto;
+    background: var(--bs-body-bg);
+    color: var(--bs-body-color);
+}
+
+#entry-followup-dialog::backdrop {
+    background: rgb(0 0 0 / 40%);
+}
+
+[data-followup-matches] {
+    max-height: 9rem;
+}
+
+.followup-page,
+.entry-form-page:has(#entry-followup-dialog) {
+    padding-block-end: calc(5rem + env(safe-area-inset-bottom, 0px));
+}

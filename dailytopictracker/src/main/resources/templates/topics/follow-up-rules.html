@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Follow-up rules</title>
+    <link rel="stylesheet" th:href="@{/webjars/bootstrap/css/bootstrap.min.css}">
+    <link rel="stylesheet" th:href="@{/css/edit-forms.css}">
+    <link rel="stylesheet" th:href="@{/css/follow-ups.css}">
+    <script defer th:src="@{/js/follow-ups.js}"></script>
+</head>
+<body class="dtt-edit-page">
+<div th:replace="~{fragments/fragnavigation :: fragnavigation}"></div>
+<main class="container pt-3 followup-page">
+    <header class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+        <h1 class="h4 mb-0 text-break" th:text="|Follow-up rules · ${topic.name}|"></h1>
+        <a class="btn btn-sm btn-outline-secondary"
+           th:href="@{${editReturn != null ? editReturn : '/topics/edit/' + topic.id}}">Back to edit topic</a>
+    </header>
+    <p class="text-body-secondary">These rules appear in each saved entry’s Follow-up entries dialog, where you can preview and confirm them.</p>
+    <p th:if="${feedback}" class="alert alert-success" role="status" th:text="${feedback}"></p>
+    <p th:if="${error}" class="alert alert-danger" role="alert" th:text="${error}"></p>
+    <div class="row g-3">
+        <div class="col-md-6">
+            <form class="vstack gap-2 rounded border p-3 dtt-edit-panel" method="post"
+                  th:action="@{/topics/{id}/follow-up-rules(id=${topic.id})}">
+                <h2 class="h5" th:text="${rule == null ? 'Add a rule' : 'Edit rule'}"></h2>
+                <input type="hidden" name="ruleId" th:value="${rule == null ? 0 : rule.id}">
+                <input th:if="${editReturn != null}" type="hidden" name="editReturn" th:value="${editReturn}">
+                <div th:replace="~{entries/follow-ups :: destination(${rule?.topicId}, ${rule?.topicName},
+                             ${rule == null ? 0 : rule.days}, ${rule?.date}, true)}"></div>
+                <div class="d-flex flex-wrap gap-2">
+                    <button type="submit" class="btn btn-primary">Save rule</button>
+                    <a th:if="${rule != null}" class="btn btn-outline-secondary"
+                       th:href="@{/topics/{id}/follow-up-rules(id=${topic.id},editReturn=${editReturn})}">Cancel edit</a>
+                </div>
+            </form>
+        </div>
+        <div class="col-md-6">
+            <section class="border rounded p-3 dtt-edit-panel">
+                <h2 class="h5">Saved rules</h2>
+                <p th:if="${rules.isEmpty()}" class="mb-0">No rules yet.</p>
+                <ul class="list-group list-group-flush">
+                    <li th:each="r : ${rules}" class="list-group-item bg-transparent px-0 text-break">
+                        <strong th:text="${r.topicName}"></strong>
+                        <div class="small" th:text="${r.date != null ? @dateDisplay.format(r.date) : r.days + ' days after the source'}"></div>
+                        <div class="d-flex gap-2 mt-2">
+                            <a class="btn btn-sm btn-outline-primary"
+                               th:href="@{/topics/{id}/follow-up-rules(id=${topic.id},ruleId=${r.id},editReturn=${editReturn})}">Edit</a>
+                            <form method="post" onsubmit="return confirm('Delete this rule? Previously linked entries will remain.')"
+                                  th:action="@{/topics/{id}/follow-up-rules/{ruleId}/delete(id=${topic.id},ruleId=${r.id})}">
+                                <input th:if="${editReturn != null}" type="hidden" name="editReturn" th:value="${editReturn}">
+                                <button type="submit" class="btn btn-sm btn-outline-danger">Delete rule</button>
+                            </form>
+                        </div>
+                    </li>
+                </ul>
+            </section>
+            <section th:if="${!incoming.isEmpty()}" class="border rounded p-3 mt-3 dtt-edit-panel">
+                <h2 class="h5">Rules targeting this topic</h2>
+                <ul class="mb-0">
+                    <li th:each="r : ${incoming}"><a th:href="@{/topics/{id}/follow-up-rules(id=${r.sourceTopicId},ruleId=${r.id})}"
+                                                   th:text="${r.sourceName}"></a></li>
+                </ul>
+            </section>
+        </div>
+    </div>
+</main>
+</body>
+</html>
