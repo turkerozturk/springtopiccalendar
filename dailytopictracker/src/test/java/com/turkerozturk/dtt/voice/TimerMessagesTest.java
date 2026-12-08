@@ -1,5 +1,6 @@
 package com.turkerozturk.dtt.voice;
 
+import com.turkerozturk.dtt.helper.SettingHelper;
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -13,6 +14,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import static com.turkerozturk.dtt.voice.TimerMessages.Kind.*;
 import static com.turkerozturk.dtt.voice.TimerMessages.Phase.*;
@@ -68,6 +70,53 @@ class TimerMessagesTest {
         jdbc.update("DELETE FROM topics WHERE id = 1");
         assertTrue(service.assignments(1).isEmpty());
         assertEquals(2, service.catalog().size());
+    }
+
+    @Test
+    void migratedTopicsUseDefaultsAndKeepTheirCustomAssignments() throws IOException {
+        var dataSource = new SQLiteDataSource();
+        dataSource.setUrl("jdbc:sqlite:" + directory.resolve("defaults.db"));
+        Flyway.configure().dataSource(dataSource).target("49").load().migrate();
+        var jdbc = new JdbcTemplate(dataSource);
+        jdbc.update("INSERT INTO category_groups(id,name,priority,background_color) VALUES (1,'Group',0,'#ffffff')");
+        jdbc.update("INSERT INTO categories(id,name,category_group_number) VALUES (1,'Category',1)");
+        jdbc.update("INSERT INTO topics(id,name,category_id) VALUES (1,'Topic',1)");
+        jdbc.update("INSERT INTO messages(id,name,kind,content) VALUES (1,'Opening','TEXT','Custom opening')");
+        jdbc.update("INSERT INTO topic_timer_messages(topic_id,phase,message_id) VALUES (1,'START',1)");
+        Flyway.configure().dataSource(dataSource).load().migrate();
+        jdbc.update("INSERT INTO topics(id,name,category_id) VALUES (2,'New topic',1)");
+
+        Path defaultFolder = Files.createDirectory(directory.resolve("default playlist"));
+        Path nested = Files.createFile(Files.createDirectory(defaultFolder.resolve("album")).resolve("nested.wav"));
+        var enabled = new AtomicBoolean(true);
+        var helpers = new SettingHelper(null, null) {
+            @Override public String get(String key, String defaultValue) { return defaultValue; }
+        };
+        var settings = new VoiceSettings(helpers, null) {
+            @Override public boolean defaultMessagesEnabled() { return enabled.get(); }
+            @Override public String defaultMusicFolder() { return defaultFolder.toString(); }
+            @Override public String musicRoot() { return directory.resolve("missing custom root").toString(); }
+        };
+        var service = new TimerMessages(jdbc, settings);
+        var transaction = new TransactionTemplate(new DataSourceTransactionManager(dataSource));
+
+        assertTrue(service.usesDefaults(1));
+        assertTrue(service.usesDefaults(2));
+        assertEquals("Süren başladı", service.forPlayback(1, START).orElseThrow().message().content());
+        assertEquals("Süren doldu. Yapılan iş bitti mi?", service.forPlayback(1, END).orElseThrow().message().content());
+        var music = service.forPlayback(1, DURING).orElseThrow();
+        assertEquals(SHUFFLE, music.playback());
+        assertEquals(nested.toRealPath(), service.sound(music.message(), null, null).file());
+
+        transaction.executeWithoutResult(status -> service.saveTopicSettings(1, true, Map.of(START, 0L), ONCE));
+        assertEquals(Map.of("START", 1L), service.assignments(1));
+        transaction.executeWithoutResult(status -> service.saveTopicSettings(1, false, Map.of(), ONCE));
+        assertEquals("Custom opening", service.forPlayback(1, START).orElseThrow().message().content());
+        transaction.executeWithoutResult(status -> service.saveTopicSettings(1, true, Map.of(), ONCE));
+        enabled.set(false);
+        assertEquals("Custom opening", service.forPlayback(1, START).orElseThrow().message().content());
+        assertTrue(service.forPlayback(1, DURING).isEmpty());
+        assertTrue(service.usesDefaults(1));
     }
 
     @Test

@@ -31,7 +31,7 @@ import org.springframework.stereotype.Service;
 @Service
 public class TimerSpeechCache {
     private static final Logger LOG = LoggerFactory.getLogger(TimerSpeechCache.class);
-    private static final Pattern WAV_FILE = Pattern.compile("([0-9]+)-[0-9a-f]{64}\\.wav");
+    private static final Pattern WAV_FILE = Pattern.compile("(-?[0-9]+)-[0-9a-f]{64}\\.wav");
     private final VoiceSettings settings;
     private final PiperTtsService piper;
     private final TimerMessages messages;
@@ -107,7 +107,7 @@ public class TimerSpeechCache {
         try {
             boolean enabled = settings.speechEnabled();
             if (!enabled && !Files.isDirectory(directory)) return;
-            var spoken = messages.catalog().stream().filter(message -> message.kind() == TimerMessages.Kind.TEXT).toList();
+            var spoken = messages.spokenCatalog();
             // Remove deleted messages even while speech is disabled or the voice files are unavailable.
             var ids = new HashSet<String>();
             spoken.forEach(message -> ids.add(Long.toString(message.id())));
@@ -115,7 +115,12 @@ public class TimerSpeechCache {
             if (!enabled) return;
             var keep = new HashSet<Path>();
             if (!spoken.isEmpty()) {
-                var model = model();
+                PiperVoiceModel model;
+                try {
+                    model = model();
+                } catch (IOException | IllegalArgumentException unavailable) {
+                    return;
+                }
                 Files.createDirectories(directory);
                 for (var message : spoken) {
                     if (Thread.currentThread().isInterrupted()) return;

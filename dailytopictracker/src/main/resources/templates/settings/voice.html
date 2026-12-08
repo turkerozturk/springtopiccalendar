@@ -6,7 +6,7 @@
     <title>Voice and countdown messages</title>
     <link rel="stylesheet" th:href="@{/webjars/bootstrap/css/bootstrap.min.css}">
     <link rel="stylesheet" th:href="@{/webjars/font-awesome/css/all.min.css}">
-    <script defer th:src="@{/js/countdown-message-form.js(v=2)}"></script>
+    <script defer th:src="@{/js/countdown-message-form.js(v=3)}"></script>
     <link rel="stylesheet" th:href="@{/css/edit-forms.css}">
 </head>
 <body class="dtt-edit-page">
@@ -42,12 +42,61 @@
                    required min="1" th:max="${maxMessageLength}" th:value="${@voiceSettings.messageLength()}">
         </div>
         <div>
-            <label for="music-root" class="form-label">Countdown music folder</label>
+            <label for="music-root" class="form-label">Music folder for custom messages</label>
             <input id="music-root" class="form-control" name="musicRoot" required maxlength="1000"
                    th:value="${@voiceSettings.musicRoot()}">
             <div class="form-text">Relative settings paths start from the application's working directory.</div>
         </div>
         <button class="btn btn-primary align-self-start" type="submit">Save voice settings</button>
+    </form>
+
+    <form id="default-timer-messages" class="vstack gap-3 rounded border p-3 my-3 dtt-edit-panel"
+          th:with="values=${defaultMessagesDraft != null ? defaultMessagesDraft : defaultMessages}"
+          method="post" th:action="@{/settings/voice/default-timer-messages}">
+        <h2 class="h5 mb-0">Default countdown messages</h2>
+        <p th:if="${defaultsError != null}" class="alert alert-danger mb-0" role="alert" th:text="${defaultsError}"></p>
+        <p th:if="${defaultsStatus != null}" class="alert alert-success mb-0" role="status" th:text="${defaultsStatus}"></p>
+        <div>
+            <label class="form-check form-switch">
+                <input class="form-check-input" type="checkbox" name="enabled" value="true"
+                       th:checked="${values.enabled}" aria-describedby="default-timer-enabled-help">
+                Enable default countdown messages
+            </label>
+            <div id="default-timer-enabled-help" class="form-text">Applies to topics set to use defaults.
+                When switched off, topics use their saved custom messages.</div>
+        </div>
+        <div>
+            <label for="default-timer-start" class="form-label">At start</label>
+            <textarea id="default-timer-start" class="form-control" name="start" rows="2" required
+                      th:maxlength="${maxMessageLength}" th:text="${values.start}"></textarea>
+        </div>
+        <div>
+            <label for="default-timer-end" class="form-label">At completion</label>
+            <textarea id="default-timer-end" class="form-control" name="end" rows="2" required
+                      th:maxlength="${maxMessageLength}" th:text="${values.end}"></textarea>
+            <div class="form-text">These messages are read aloud when Piper is enabled and the audio is ready.</div>
+        </div>
+        <div>
+            <label for="default-timer-folder" class="form-label">During countdown · Music folder</label>
+            <input id="default-timer-folder" class="form-control" name="musicFolder" required
+                   th:maxlength="${maxAudioPathLength}" th:value="${values.musicFolder}" aria-describedby="default-timer-folder-help">
+            <div id="default-timer-folder-help" class="form-text">
+                Enter a folder path on the computer running the application. Relative paths start in the application’s working directory.
+            </div>
+            <label class="form-check mt-2">
+                <input class="form-check-input" type="checkbox" name="includeSubfolders" value="true"
+                       th:checked="${values.includeSubfolders}"> Include subfolders
+            </label>
+        </div>
+        <div>
+            <label for="default-timer-playback" class="form-label">During playback</label>
+            <select id="default-timer-playback" class="form-select" name="playback">
+                <option value="SHUFFLE" th:selected="${values.playback.name() == 'SHUFFLE'}">Shuffle until time is up</option>
+                <option value="LOOP" th:selected="${values.playback.name() == 'LOOP'}">Loop one random track until time is up</option>
+                <option value="ONCE" th:selected="${values.playback.name() == 'ONCE'}">Play one random track</option>
+            </select>
+        </div>
+        <button class="btn btn-primary align-self-start" type="submit">Save default countdown messages</button>
     </form>
 
     <form id="playback-volume" class="rounded border p-3 my-3 dtt-edit-panel"
@@ -75,7 +124,7 @@
         <p th:if="${messageError != null}" class="alert alert-danger" role="alert" th:text="${messageError}"></p>
         <p th:if="${messageStatus != null}" class="alert alert-success" role="status" th:text="${messageStatus}"></p>
         <p class="form-text">Add a message here, then assign it from the topic's edit page.
-            For audio, enter a path relative to the countdown music folder, such as <code>focus/track.mp3</code>, or an absolute path inside it.
+            For audio, enter a path relative to the custom message music folder, such as <code>focus/track.mp3</code>, or an absolute path inside it.
             Supported formats are WAV, MP3, Ogg, Opus, M4A and FLAC. A folder's track selection can include subfolders.</p>
         <details class="border rounded p-3 mb-2 dtt-edit-panel" open>
             <summary>Add message</summary>

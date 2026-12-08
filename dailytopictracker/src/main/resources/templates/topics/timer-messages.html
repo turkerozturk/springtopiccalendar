@@ -7,7 +7,7 @@
     <link rel="stylesheet" th:href="@{/webjars/bootstrap/css/bootstrap.min.css}">
     <link rel="stylesheet" th:href="@{/webjars/font-awesome/css/all.min.css}">
     <link rel="stylesheet" th:href="@{/css/edit-forms.css}">
-    <script defer th:src="@{/js/countdown-message-form.js(v=2)}"></script>
+    <script defer th:src="@{/js/countdown-message-form.js(v=3)}"></script>
 </head>
 <body class="dtt-edit-page">
 <main class="container py-3" style="max-width:48rem">
@@ -15,28 +15,43 @@
     <h1 class="h4 mt-3 text-break" th:text="|Countdown messages · ${topic.name}|"></h1>
     <nav class="d-flex gap-2 flex-wrap my-3" aria-label="Countdown message navigation">
         <a class="btn btn-sm btn-outline-secondary" th:href="@{${editReturn != null ? editReturn : '/topics/edit/' + topic.id}}">Back to edit topic</a>
+        <a class="btn btn-sm btn-outline-secondary" th:href="@{/settings/voice#default-timer-messages}">Default message settings</a>
         <a class="btn btn-sm btn-outline-secondary" th:href="@{/settings/voice#timer-messages}" target="_blank" rel="noopener">Manage messages</a>
     </nav>
     <p th:if="${assignmentStatus != null}" class="alert alert-success" role="status" th:text="${assignmentStatus}"></p>
     <p th:if="${assignmentError != null}" class="alert alert-danger" role="alert" th:text="${assignmentError}"></p>
     <form class="vstack gap-3 border rounded p-3 dtt-edit-panel" method="post" th:action="@{/topics/{id}/timer-messages(id=${topic.id})}">
         <input th:if="${editReturn != null}" type="hidden" name="editReturn" th:value="${editReturn}">
-        <label th:each="phase : ${phases}">
-            <span th:text="${phase.name() == 'START' ? 'At start' : (phase.name() == 'DURING' ? 'During countdown' : 'At completion')}"></span>
-            <select class="form-select" th:name="${#strings.toLowerCase(phase.name())}">
-                <option value="0">— No message —</option>
-                <option th:each="message : ${messages}" th:value="${message.id()}" th:data-kind="${message.kind().name()}"
-                        th:selected="${assignments.get(phase.name()) == message.id()}" th:text="${message.name()}"></option>
-            </select>
-        </label>
-        <label>
-            During playback
-            <select class="form-select" name="duringPlayback">
-                <option value="ONCE" th:selected="${duringPlayback.name() == 'ONCE'}">Play once</option>
-                <option value="LOOP" th:selected="${duringPlayback.name() == 'LOOP'}">Loop the same sound until time is up</option>
-                <option value="SHUFFLE" th:selected="${duringPlayback.name() == 'SHUFFLE'}">Choose another random track after each song (folder)</option>
-            </select>
-        </label>
+        <div>
+            <label class="form-check form-switch">
+                <input class="form-check-input" type="checkbox" name="useDefaults" value="true"
+                       th:checked="${useDefaults}" th:data-defaults-enabled="${defaultsEnabled}"
+                       aria-controls="custom-countdown-messages" aria-describedby="countdown-defaults-help">
+                Use default message settings
+            </label>
+            <p id="countdown-defaults-help" class="form-text mb-0"
+               th:text="${defaultsEnabled ? 'Your custom messages are kept while this topic uses the app defaults.'
+                   : 'App defaults are disabled. This topic uses its custom messages.'}"></p>
+        </div>
+        <fieldset id="custom-countdown-messages" class="vstack gap-2" th:disabled="${useDefaults and defaultsEnabled}">
+            <legend class="h6 mb-0">Custom messages</legend>
+            <label th:each="phase : ${phases}">
+                <span th:text="${phase.name() == 'START' ? 'At start' : (phase.name() == 'DURING' ? 'During countdown' : 'At completion')}"></span>
+                <select class="form-select" th:name="${#strings.toLowerCase(phase.name())}">
+                    <option value="0">— No message —</option>
+                    <option th:each="message : ${messages}" th:value="${message.id()}" th:data-kind="${message.kind().name()}"
+                            th:selected="${assignments.get(phase.name()) == message.id()}" th:text="${message.name()}"></option>
+                </select>
+            </label>
+            <label>
+                During playback
+                <select class="form-select" name="duringPlayback">
+                    <option value="ONCE" th:selected="${duringPlayback.name() == 'ONCE'}">Play once</option>
+                    <option value="LOOP" th:selected="${duringPlayback.name() == 'LOOP'}">Loop the same sound until time is up</option>
+                    <option value="SHUFFLE" th:selected="${duringPlayback.name() == 'SHUFFLE'}">Choose another random track after each song (folder)</option>
+                </select>
+            </label>
+        </fieldset>
         <p class="form-text mb-0">The during message starts after the opening sound. At time's up, it stops and the
             completion message plays once. The countdown alarm follows the completion message.</p>
         <button class="btn btn-primary align-self-start" type="submit">Save countdown messages</button>

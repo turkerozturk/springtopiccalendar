@@ -34,6 +34,48 @@ public class VoiceSettings {
         return settings.get("voice.timer.musicRoot", "timer-music");
     }
 
+    public record DefaultMessages(boolean enabled, String start, String end, String musicFolder,
+                                  boolean includeSubfolders, TimerMessages.Playback playback) {}
+
+    public boolean defaultMessagesEnabled() {
+        return settings.getBoolean("voice.timer.defaults.enabled", true);
+    }
+
+    public DefaultMessages defaultMessages() {
+        return new DefaultMessages(defaultMessagesEnabled(), defaultStartMessage(), defaultEndMessage(), defaultMusicFolder(),
+                defaultMusicIncludesSubfolders(), defaultMusicPlayback());
+    }
+
+    public String defaultStartMessage() {
+        return settings.get("voice.timer.defaults.start", "Süren başladı");
+    }
+
+    public String defaultEndMessage() {
+        return settings.get("voice.timer.defaults.end", "Süren doldu. Yapılan iş bitti mi?");
+    }
+
+    public String defaultMusicFolder() {
+        return settings.get("voice.timer.defaults.musicFolder", "timer-music");
+    }
+
+    public boolean defaultMusicIncludesSubfolders() {
+        return settings.getBoolean("voice.timer.defaults.includeSubfolders", true);
+    }
+
+    public TimerMessages.Playback defaultMusicPlayback() {
+        return settings.getEnum("voice.timer.defaults.playback", TimerMessages.Playback.class, TimerMessages.Playback.SHUFFLE);
+    }
+
+    @Transactional
+    public void saveDefaultMessages(DefaultMessages values) {
+        writer.setValue("voice.timer.defaults.enabled", Boolean.toString(values.enabled()));
+        writer.setValue("voice.timer.defaults.start", values.start());
+        writer.setValue("voice.timer.defaults.end", values.end());
+        writer.setValue("voice.timer.defaults.musicFolder", values.musicFolder());
+        writer.setValue("voice.timer.defaults.includeSubfolders", Boolean.toString(values.includeSubfolders()));
+        writer.setValue("voice.timer.defaults.playback", values.playback().name());
+    }
+
     public int messageLength() {
         int length = settings.getInt("voice.timer.messageLength", DEFAULT_MESSAGE_LENGTH);
         return length >= 1 && length <= MAX_MESSAGE_LENGTH ? length : DEFAULT_MESSAGE_LENGTH;

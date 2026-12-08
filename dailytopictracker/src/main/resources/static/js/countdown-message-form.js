@@ -34,3 +34,13 @@ if (playback) {
     message.addEventListener("change", updatePlayback);
     updatePlayback();
 }
+
+const useDefaults = document.querySelector('input[name="useDefaults"]');
+if (useDefaults) {
+    const custom = document.getElementById("custom-countdown-messages");
+    function updateCustomMessages() {
+        custom.disabled = useDefaults.dataset.defaultsEnabled === "true" && useDefaults.checked;
+    }
+    useDefaults.addEventListener("change", updateCustomMessages);
+    updateCustomMessages();
+}

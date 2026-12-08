@@ -10,6 +10,7 @@ import java.nio.file.SimpleFileVisitor;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.HashSet;
 import java.util.HexFormat;
@@ -32,7 +33,12 @@ public class TimerMessages {
     public enum Phase { START, DURING, END }
     public enum Kind { TEXT, AUDIO_FILE, AUDIO_FOLDER }
     public enum Playback { ONCE, LOOP, SHUFFLE }
-    public record Message(long id, String name, Kind kind, String content, boolean includeSubfolders) {}
+    public record Message(long id, String name, Kind kind, String content, boolean includeSubfolders) {
+        // Built-in cues use negative IDs so they can share the speech cache with the saved catalog.
+        boolean isDefault() {
+            return id < 0;
+        }
+    }
     public record Assignment(Message message, Playback playback) {}
     public record Track(Path file, String key) {}
 
@@ -114,6 +120,47 @@ public class TimerMessages {
         });
     }
 
+    public boolean usesDefaults(long topicId) {
+        return db.query("SELECT use_default_timer_messages FROM topics WHERE id = ?",
+                (rs, row) -> rs.getBoolean(1), topicId).stream().findFirst().orElse(false);
+    }
+
+    @Transactional
+    public void saveTopicSettings(long topicId, boolean useDefaults, Map<Phase, Long> selections, Playback duringPlayback) {
+        if (db.update("UPDATE topics SET use_default_timer_messages = ? WHERE id = ?", useDefaults ? 1 : 0, topicId) == 0) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+        }
+        if (!selections.isEmpty() && !(useDefaults && settings.defaultMessagesEnabled())) {
+            assign(topicId, selections, duringPlayback);
+        }
+    }
+
+    public Optional<Assignment> forPlayback(long topicId, Phase phase) {
+        if (!(settings.defaultMessagesEnabled() && usesDefaults(topicId))) return find(topicId, phase);
+        if (phase == Phase.DURING) {
+            var folder = new Message(-3, "Default countdown music", Kind.AUDIO_FOLDER, ".", settings.defaultMusicIncludesSubfolders());
+            return Optional.of(new Assignment(folder, settings.defaultMusicPlayback()));
+        }
+        return Optional.of(new Assignment(defaultSpeech(phase), Playback.ONCE));
+    }
+
+    private Message defaultSpeech(Phase phase) {
+        return switch (phase) {
+            case START -> new Message(-1, "Default opening", Kind.TEXT, settings.defaultStartMessage(), false);
+            case END -> new Message(-2, "Default completion", Kind.TEXT, settings.defaultEndMessage(), false);
+            case DURING -> throw new IllegalArgumentException("The default during cue is music");
+        };
+    }
+
+    List<Message> spokenCatalog() {
+        var spoken = new ArrayList<>(catalog().stream().filter(message -> message.kind() == Kind.TEXT).toList());
+        if (settings.defaultMessagesEnabled()) {
+            spoken.add(defaultSpeech(Phase.START));
+            spoken.add(defaultSpeech(Phase.END));
+        }
+        return spoken;
+    }
+
     public Optional<Assignment> find(long topicId, Phase phase) {
         return db.query("""
                 SELECT m.id, m.name, m.kind, m.content, m.include_subfolders, tm.loop_playback, tm.shuffle_tracks
@@ -133,7 +180,8 @@ public class TimerMessages {
     }
 
     public Track sound(Message message, String requestedTrack, String previousTrack) throws IOException {
-        Path root = Path.of(settings.musicRoot()).toRealPath();
+        String folder = message.isDefault() ? settings.defaultMusicFolder() : settings.musicRoot();
+        Path root = Path.of(folder).toRealPath();
         Path path = root.resolve(message.content()).toRealPath();
         if (!path.startsWith(root)) throw new IOException("Music path is outside its root");
         if (message.kind() == Kind.AUDIO_FILE && Files.isRegularFile(path) && mediaType(path) != null) {
