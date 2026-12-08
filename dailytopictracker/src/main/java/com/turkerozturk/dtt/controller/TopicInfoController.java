@@ -24,6 +24,7 @@ import com.turkerozturk.dtt.component.MarkdownService;
 import com.turkerozturk.dtt.controller.web.PageReturnPath;
 import com.turkerozturk.dtt.repository.EntryRepository;
 import com.turkerozturk.dtt.service.TopicTagService;
+import com.turkerozturk.dtt.schedule.TopicScheduleService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import com.turkerozturk.dtt.service.TopicService;
@@ -45,6 +46,7 @@ public class TopicInfoController {
 
     private final EntryRepository entries;
     private final TopicTagService tags;
+    private final TopicScheduleService schedules;
 
     @GetMapping("/info/{id}")
     public String getTopicInfo(@PathVariable Long id, @RequestParam(required = false) String trackerReturn, Model model) {
@@ -54,6 +56,7 @@ public class TopicInfoController {
         model.addAttribute("markdownDescription", markdownService.render(topic.getDescription() == null ? "" : topic.getDescription()));
         model.addAttribute("entryCount", entries.countByTopicId(id));
         model.addAttribute("topicTags", tags.tagsForTopic(id));
+        model.addAttribute("scheduleSummaries", schedules.summaries(id));
         model.addAttribute("trackerReturn", trackerReturn == null || trackerReturn.isBlank() ? null : PageReturnPath.trackerTopics(trackerReturn));
         return "fragments/topicInfoContent :: content";
     }

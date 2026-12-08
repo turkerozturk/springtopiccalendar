@@ -49,6 +49,7 @@ import com.turkerozturk.dtt.entity.Category;
 import com.turkerozturk.dtt.entity.Entry;
 import com.turkerozturk.dtt.entity.Topic;
 import com.turkerozturk.dtt.service.FilterService;
+import com.turkerozturk.dtt.schedule.TopicScheduleService;
 
 import java.nio.charset.StandardCharsets;
 import java.text.Collator;
@@ -82,12 +83,14 @@ public class EntryFilterController {
     private final CustomTopicListService customLists;
     private final UpcomingTrackerSettings upcomingSettings;
     private final DateDisplay dateDisplay;
+    private final TopicScheduleService schedules;
 
     public EntryFilterController(AppTimeZoneProvider timeZoneProvider,
                                  TopicService topicService,
                                  FilterService filterService, CategoryService categoryService,
                                  CategoryProfileService profiles, TopicTagService tags, TrackerTopicService trackerTopics,
-                                 CustomTopicListService customLists, UpcomingTrackerSettings upcomingSettings, DateDisplay dateDisplay) {
+                                 CustomTopicListService customLists, UpcomingTrackerSettings upcomingSettings, DateDisplay dateDisplay,
+                                 TopicScheduleService schedules) {
         this.timeZoneProvider = timeZoneProvider;
         this.topicService = topicService;
         this.filterService = filterService;
@@ -98,6 +101,7 @@ public class EntryFilterController {
         this.customLists = customLists;
         this.upcomingSettings = upcomingSettings;
         this.dateDisplay = dateDisplay;
+        this.schedules = schedules;
     }
 
     @Value("${week.start.day:MONDAY}")
@@ -825,9 +829,10 @@ public class EntryFilterController {
         }
 
         // --- 5) sorted topic list for the UI ---
+        var scheduledDays = schedules.matchingDays(topicMap.keySet(), dateRange);
         List<Topic> topicList = new ArrayList<>(topicMap.values());
         if (keepTopicOrder) {
-            return new PivotData(dateRange, topicList, pivotMap, topicEntryCount);
+            return new PivotData(dateRange, topicList, pivotMap, topicEntryCount, scheduledDays);
         }
 
         // 1) Locale nesnesi
@@ -859,7 +864,7 @@ public class EntryFilterController {
 
 
 
-        return new PivotData(dateRange, sortedTopics, pivotMap, topicEntryCount);
+        return new PivotData(dateRange, sortedTopics, pivotMap, topicEntryCount, scheduledDays);
     }
 
 

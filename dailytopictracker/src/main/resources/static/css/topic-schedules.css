@@ -1,0 +1,16 @@
+.schedule-page {
+    max-width: 70rem;
+}
+
+.schedule-values {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .35rem;
+    max-block-size: 9rem;
+    overflow: auto;
+    padding: .2rem;
+}
+
+.schedule-values label {
+    min-width: 3rem;
+}

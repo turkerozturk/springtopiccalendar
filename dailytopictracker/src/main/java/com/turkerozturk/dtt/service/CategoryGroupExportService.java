@@ -1,5 +1,6 @@
 package com.turkerozturk.dtt.service;
 
+import com.turkerozturk.dtt.schedule.TopicScheduleService;
 import com.turkerozturk.dtt.entity.*;
 import com.turkerozturk.dtt.repository.CategoryGroupRepository;
 import lombok.RequiredArgsConstructor;
@@ -30,6 +31,7 @@ public class CategoryGroupExportService {
   //  private final Flyway flyway;
     private final CategoryGroupRepository categoryGroupRepository;
     private final TopicTagService topicTags;
+    private final TopicScheduleService schedules;
 
     public Path exportCategoryGroups(List<Long> categoryGroupIds, boolean includeEntries) throws Exception {
         String timestamp = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss"));
@@ -111,6 +113,7 @@ public class CategoryGroupExportService {
                 for (Topic topic : cat.getTopics()) {
                     insertTopic(conn, topic, cat.getId());
                     copyTopicTags(conn, topic.getId());
+                    copyTopicSchedules(conn, topic.getId());
                     if(includeEntries) {
                         for (Entry entry : topic.getActivities()) {
                             insertEntry(conn, entry, topic.getId());
@@ -240,6 +243,21 @@ public class CategoryGroupExportService {
             for (String tag : tags) {
                 insert.setLong(1, topicId);
                 insert.setString(2, tag);
+                insert.addBatch();
+            }
+            insert.executeBatch();
+        }
+    }
+
+    private void copyTopicSchedules(Connection conn, long topicId) throws SQLException {
+        try (var insert = conn.prepareStatement(
+                "INSERT INTO crontab (id, topic_id, name, expression, enabled) VALUES (?, ?, ?, ?, ?)")) {
+            for (var rule : schedules.forTopic(topicId)) {
+                insert.setLong(1, rule.id());
+                insert.setLong(2, topicId);
+                insert.setString(3, rule.name());
+                insert.setString(4, rule.expression());
+                insert.setBoolean(5, rule.enabled());
                 insert.addBatch();
             }
             insert.executeBatch();

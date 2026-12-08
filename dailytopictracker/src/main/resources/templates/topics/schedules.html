@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Crontab schedules</title>
+    <link rel="stylesheet" th:href="@{/webjars/bootstrap/css/bootstrap.min.css}">
+    <link rel="stylesheet" th:href="@{/css/edit-forms.css}">
+    <link rel="stylesheet" th:href="@{/css/topic-schedules.css}">
+    <script defer th:src="@{/js/topic-schedules.js}"></script>
+</head>
+<body class="dtt-edit-page">
+<main class="container py-3 schedule-page">
+    <div th:replace="~{fragments/fragnavigation :: fragnavigation}"></div>
+    <header class="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-3 mb-3">
+        <h1 class="h4 text-break mb-0" th:text="|Crontab schedules · ${topic.name}|">Crontab schedules</h1>
+        <a class="btn btn-sm btn-outline-secondary"
+           th:href="@{${editReturn != null ? editReturn : '/topics/edit/' + topic.id}}">Back to edit topic</a>
+    </header>
+    <p th:if="${feedback != null}" class="alert alert-success" role="status" th:text="${feedback}"></p>
+    <div class="row g-3 align-items-start">
+        <div class="col-lg-8">
+            <form id="schedule-editor" class="vstack gap-3 border rounded p-3 dtt-edit-panel" method="post"
+                  th:action="@{/topics/{topicId}/schedules(topicId=${topic.id})}"
+                  th:data-preview="@{/topics/{topicId}/schedules/preview(topicId=${topic.id})}">
+                <h2 class="h5 mb-0" th:text="${draft.id == 0 ? 'Add schedule' : 'Edit schedule'}"></h2>
+                <p th:if="${error != null}" class="alert alert-danger mb-0" role="alert" th:text="${error}"></p>
+                <input th:if="${editReturn != null}" type="hidden" name="editReturn" th:value="${editReturn}">
+                <input type="hidden" name="ruleId" th:value="${draft.id}">
+                <div class="d-flex flex-wrap align-items-end gap-3">
+                    <div class="flex-grow-1">
+                        <label class="form-label" for="schedule-name">Name</label>
+                        <input id="schedule-name" class="form-control" name="name" th:value="${draft.name}"
+                               required th:maxlength="${maxNameLength}">
+                    </div>
+                    <label class="form-check form-switch mb-2">
+                        <input class="form-check-input" name="enabled" type="checkbox" value="true"
+                               th:checked="${draft.enabled}"> Enabled
+                    </label>
+                </div>
+                <div data-cron-controls hidden>
+                    <div class="d-flex flex-wrap gap-2 mb-2 align-items-center">
+                        <label for="schedule-preset" class="form-label mb-0">Start with</label>
+                        <select id="schedule-preset" class="form-select form-select-sm w-auto">
+                            <option value="">Choose a preset</option>
+                            <option value="0 9 * * *">Daily at 09:00</option>
+                            <option value="0 9 * * 1-5">Weekdays at 09:00</option>
+                            <option value="0 9 * * 1">Mondays at 09:00</option>
+                            <option value="0 9 1 * *">First of each month at 09:00</option>
+                            <option value="0 * * * *">Every hour</option>
+                        </select>
+                    </div>
+                    <div data-cron-fields class="vstack gap-2"></div>
+                </div>
+                <div>
+                    <label class="form-label" for="schedule-expression">Crontab expression</label>
+                    <input id="schedule-expression" class="form-control font-monospace" name="expression" required
+                           spellcheck="false" autocomplete="off" autocapitalize="off"
+                           th:maxlength="${maxExpressionLength}" th:value="${draft.expression}"
+                           aria-describedby="schedule-fields-help">
+                    <p class="mb-0 form-text" id="schedule-fields-help">Minute, hour, day of month, month, weekday.
+                        When both day fields are restricted, either one can match.</p>
+                </div>
+                <section class="bg-body-tertiary border rounded p-3" data-cron-preview hidden aria-labelledby="schedule-preview-title">
+                    <h3 class="h6 mb-1" id="schedule-preview-title">Next occurrences</h3>
+                    <p class="small mb-1 text-body-secondary" th:text="${scheduleZone}"></p>
+                    <p class="small mb-0" data-preview-status role="status"></p>
+                    <ul class="small mb-0" data-preview-times></ul>
+                </section>
+                <div class="d-flex flex-wrap gap-2">
+                    <button class="btn btn-primary" type="submit">Save schedule</button>
+                    <a th:if="${draft.id != 0}" class="btn btn-outline-secondary"
+                       th:href="@{/topics/{topicId}/schedules(topicId=${topic.id},editReturn=${editReturn})}">Cancel edit</a>
+                </div>
+            </form>
+        </div>
+        <div class="col-lg-4">
+            <section class="border rounded p-3 dtt-edit-panel" aria-labelledby="saved-schedules-title">
+                <h2 class="h5" id="saved-schedules-title">Saved schedules</h2>
+                <p class="small text-body-secondary">Matching days are marked in the tracker.</p>
+                <p class="mb-0" th:if="${scheduleSummaries.isEmpty()}">No schedules yet.</p>
+                <ul class="list-group list-group-flush">
+                    <li th:each="schedule : ${scheduleSummaries}" class="list-group-item px-0 bg-transparent text-break"
+                        th:with="rule=${schedule.rule}">
+                        <strong th:text="${rule.name}"></strong>
+                        <div th:replace="~{topics/schedules :: timing(${schedule})}"></div>
+                        <div class="d-flex flex-wrap gap-2 mt-2">
+                            <a class="btn btn-sm btn-outline-secondary"
+                               th:href="@{/topics/{topicId}/schedules(topicId=${topic.id},ruleId=${rule.id},editReturn=${editReturn})}">Edit</a>
+                            <details>
+                                <summary class="btn btn-sm btn-outline-danger">Delete</summary>
+                                <form class="mt-2" method="post"
+                                      th:action="@{/topics/{topicId}/schedules/{ruleId}/delete(topicId=${topic.id},ruleId=${rule.id})}">
+                                    <input th:if="${editReturn != null}" type="hidden" name="editReturn" th:value="${editReturn}">
+                                    <button type="submit" class="btn btn-sm btn-danger">Delete schedule</button>
+                                </form>
+                            </details>
+                        </div>
+                    </li>
+                </ul>
+            </section>
+        </div>
+    </div>
+</main>
+<th:block th:remove="all">
+    <div th:fragment="timing(schedule)" class="small text-body-secondary">
+        <code th:text="${schedule.rule.expression}"></code>
+        <span th:if="${!schedule.rule.enabled}"> · Disabled</span>
+        <span th:if="${schedule.rule.enabled and schedule.next == null}"> · No upcoming occurrences</span>
+        <div th:if="${schedule.next != null}" th:with="next=${schedule.next}">
+            Next <time th:datetime="${next.toOffsetDateTime()}"
+                       th:text="|${@dateDisplay.format(next)} ${#temporals.format(next, 'HH:mm z')}|"></time>
+        </div>
+    </div>
+</th:block>
+</body>
+</html>

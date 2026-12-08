@@ -23,7 +23,8 @@ public class TrackerAppearance {
             new StatusColor("neutral", "Not marked", "#595cd5"),
             new StatusColor("done", "Done", "#98fb98"),
             new StatusColor("warning", "Warning", "#ff6347"),
-            new StatusColor("prediction", "Prediction", "#add8e6"));
+            new StatusColor("prediction", "Prediction", "#add8e6"),
+            new StatusColor("schedule", "Crontab schedule", "#f7c8e7"));
 
     private final SettingHelper settings;
     private final SettingService settingService;
@@ -69,9 +70,9 @@ public class TrackerAppearance {
     }
 
     @Transactional
-    public void saveStatusColors(String neutral, String done, String warning, String prediction, boolean defaults) {
+    public void saveStatusColors(String neutral, String done, String warning, String prediction, String schedule, boolean defaults) {
         var values = defaults ? COLORS.stream().map(StatusColor::value).toList()
-                : List.of(neutral, done, warning, prediction).stream().map(TrackerAppearance::checkedColor).toList();
+                : List.of(neutral, done, warning, prediction, schedule).stream().map(TrackerAppearance::checkedColor).toList();
         for (int index = 0; index < COLORS.size(); index++) {
             settingService.setValue(COLORS.get(index).key(), values.get(index));
         }

@@ -93,6 +93,16 @@
     pointer-events: none;
 }
 
+:is(.pivot-table-entry-cell, .day-tracker-topic)[data-cron-schedules]::after {
+    content: "";
+    position: absolute;
+    inset: 2px;
+    z-index: 1;
+    border: 2px solid var(--dtt-schedule, #f7c8e7);
+    border-radius: inherit;
+    pointer-events: none;
+}
+
 .pivot-table-entry-cell > .fake-link,
 .day-tracker-topic > :not(.visually-hidden) {
     position: relative;

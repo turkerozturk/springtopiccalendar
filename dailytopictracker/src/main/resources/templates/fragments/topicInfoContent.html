@@ -36,6 +36,18 @@
         <div th:if="${topic.someTimeLater != null and topic.someTimeLater != 0}"><dt>Prediction interval</dt><dd th:text="|${topic.someTimeLater} days|"></dd></div>
         <div th:if="${topic.weight != 0 or topic.pinned}"><dt>Priority</dt><dd th:text="${topic.pinned ? 'Pinned · ' + topic.weight : topic.weight}"></dd></div>
     </dl>
+    <section th:if="${!scheduleSummaries.isEmpty()}" class="mb-3" aria-labelledby="topic-overview-schedules">
+        <div class="d-flex flex-wrap align-items-baseline justify-content-between gap-2">
+            <h3 id="topic-overview-schedules" class="h6">Crontab schedules</h3>
+            <a class="small" th:href="@{/topics/{id}/schedules(id=${topic.id})}">Manage schedules</a>
+        </div>
+        <ul class="list-group">
+            <li th:each="schedule : ${scheduleSummaries}" class="list-group-item text-break">
+                <strong th:text="${schedule.rule.name}"></strong>
+                <div th:replace="~{topics/schedules :: timing(${schedule})}"></div>
+            </li>
+        </ul>
+    </section>
     <div th:if="${!markdownDescription.isBlank()}">
         <h3 class="h6">Description</h3>
         <div class="topic-overview-description" th:utext="${markdownDescription}"></div>

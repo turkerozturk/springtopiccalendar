@@ -106,8 +106,9 @@ public class SettingController {
     @PostMapping("/entry-colors")
     public String setEntryColors(@RequestParam String neutral, @RequestParam String done,
                                  @RequestParam String warning, @RequestParam String prediction,
+                                 @RequestParam(defaultValue = "#f7c8e7") String schedule,
                                  @RequestParam(defaultValue = "false") boolean defaults) {
-        trackerAppearance.saveStatusColors(neutral, done, warning, prediction, defaults);
+        trackerAppearance.saveStatusColors(neutral, done, warning, prediction, schedule, defaults);
         return "redirect:/settings";
     }
 

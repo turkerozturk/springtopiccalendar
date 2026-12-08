@@ -111,6 +111,8 @@ public class TopicMergeService {
                     SELECT list_id, ? FROM custom_topic_list_members WHERE topic_id = ?
                     ON CONFLICT (list_id, topic_id) DO NOTHING
                     """, selection.targetId(), selection.sourceId());
+            jdbc.update("UPDATE crontab SET topic_id = ? WHERE topic_id = ?",
+                    selection.targetId(), selection.sourceId());
             if (jdbc.update("""
                     DELETE FROM topics WHERE id = ?
                     AND NOT EXISTS (SELECT 1 FROM entries WHERE topic_id = ?)

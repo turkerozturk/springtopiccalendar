@@ -649,7 +649,7 @@ background: radial-gradient(circle, var(--dtt-neutral-tint, var(--dtt-neutral)) 
     <link rel="stylesheet" th:href="@{/css/entity-icons.css}">
     <link rel="stylesheet" th:href="@{/css/tracker-controls.css(v=2)}">
     <link rel="stylesheet" th:href="@{/css/tracker-day-summary.css}">
-    <link rel="stylesheet" th:href="@{/css/tracker-cells.css(v=2)}">
+    <link rel="stylesheet" th:href="@{/css/tracker-cells.css(v=3)}">
     <link rel="stylesheet" th:href="@{/css/tracker-row-stats.css}">
     <link th:if="${selectedList != null}" rel="stylesheet" th:href="@{/css/custom-topic-lists.css}">
 </head>
@@ -1281,7 +1281,8 @@ background: radial-gradient(circle, var(--dtt-neutral-tint, var(--dtt-neutral)) 
             <!--/* pivotData.dateRange kadar hücre */-->
 
             <th:block th:each="day : ${pivotData.dateRange}"
-                      th:with="entriesForDay=${pivotData.pivotMapDto[topic.id].get(day)}">
+                      th:with="entriesForDay=${pivotData.pivotMapDto[topic.id].get(day)},
+                               scheduleNames=${pivotData.scheduledDays.get(topic.id)?.get(day)}">
 
                 <!--/* 1) Var olan (status!=3) entry’leri link şeklinde göster */-->
                 <th:block th:if="${entriesForDay != null}">
@@ -1292,6 +1293,8 @@ background: radial-gradient(circle, var(--dtt-neutral-tint, var(--dtt-neutral)) 
                         th:data-category-id="${topic.category.id}"
                         th:data-topic-id="${topic.id}"
                         th:classappend="${day.isBefore(today)} ? 'tracker-past-day' : ''"
+                        th:data-cron-schedules="${scheduleNames}"
+                        th:title="${scheduleNames == null ? null : 'Scheduled: ' + scheduleNames}"
                         th:data-date-local="${day}"
                         th:data-old-status="${entryItem.status}"
                         th:data-tracker-predicted="${day.equals(topic.predictionDate) ? 'true' : null}"
@@ -1324,6 +1327,8 @@ background: radial-gradient(circle, var(--dtt-neutral-tint, var(--dtt-neutral)) 
                     <td class="pivot-table-entry-cell prevent-select"
                         th:data-category-id="${topic.category.id}"
                         th:classappend="${day.isBefore(today)} ? 'tracker-past-day' : ''"
+                        th:data-cron-schedules="${scheduleNames}"
+                        th:title="${scheduleNames == null ? null : 'Scheduled: ' + scheduleNames}"
                         th:data-date-local="${day}"
                         th:data-topic-id="${topic.id}"
                     >
@@ -1343,6 +1348,8 @@ background: radial-gradient(circle, var(--dtt-neutral-tint, var(--dtt-neutral)) 
                     <td th:class="'pivot-table-entry-cell  prevent-select status-3'"
                         th:data-category-id="${topic.category.id}"
                         th:classappend="${day.isBefore(today)} ? 'tracker-past-day' : ''"
+                        th:data-cron-schedules="${scheduleNames}"
+                        th:title="${scheduleNames == null ? null : 'Scheduled: ' + scheduleNames}"
                         th:data-date-local="${day}"
                         th:data-topic-id="${topic.id}"
                         data-old-status="3" data-tracker-predicted="true"
