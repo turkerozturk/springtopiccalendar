@@ -1,0 +1,17 @@
+<th:block xmlns:th="http://www.thymeleaf.org" th:fragment="panel">
+    <link rel="stylesheet" th:href="@{/css/idle-clock.css}">
+    <aside id="dtt-idle" class="bg-body border rounded shadow-sm p-2" aria-label="Idle time" hidden
+           th:data-url="@{/entry-timers/idle}" th:data-scope="${@countdownSettings.browserScope()}"
+           th:data-minutes="${@idleSettings.minutes()}"
+           th:data-alarm="${@idleSettings.alarm()} ? @{/alarm-sounds/clip/default.wav} : ${null}"
+           th:data-speech="${@idleSettings.speech() and @voiceSettings.speechEnabled()} ? @{/voice/idle-reminder} : ${null}">
+        <div class="d-flex flex-wrap align-items-center gap-2">
+            <span>Idle <output class="font-monospace" aria-live="off" data-idle-time>00:00:00</output></span>
+            <button type="button" class="btn btn-sm btn-outline-primary" data-idle-add disabled
+                    aria-label="Add idle time to an entry" title="Add idle time to an entry">+</button>
+            <button type="button" class="btn btn-sm btn-outline-secondary" data-idle-mute hidden>Mute reminder</button>
+            <button type="button" class="btn btn-sm btn-outline-secondary" data-idle-sound hidden>Enable sound</button>
+        </div>
+    </aside>
+    <script defer th:src="@{/js/idle-clock.js}"></script>
+</th:block>

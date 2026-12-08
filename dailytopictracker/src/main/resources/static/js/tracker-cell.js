@@ -23,6 +23,21 @@
     let active;
     let moving = false;
 
+    document.querySelectorAll("[data-tracker-show]").forEach(control => {
+        const setting = control.dataset.trackerShow;
+        const key = "dtt.tracker.show." + setting;
+        function load() {
+            try { control.checked = localStorage.getItem(key) !== "off"; } catch {}
+            container.setAttribute("data-show-" + setting, String(control.checked));
+        }
+        control.addEventListener("change", () => {
+            container.setAttribute("data-show-" + setting, String(control.checked));
+            try { localStorage.setItem(key, control.checked ? "on" : "off"); } catch {}
+        });
+        window.addEventListener("storage", event => { if (event.key === key) load(); });
+        load();
+    });
+
     const animationPreference = document.querySelector("[data-tracker-animate]");
     if (animationPreference) {
         const key = "dtt.tracker.animate";

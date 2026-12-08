@@ -461,6 +461,7 @@
                 const response = await window.dttSession.write(widget.dataset.timersUrl + "/countdown/" + (timer.reservationId ?? timer.runId), {
                     method: "DELETE"
                 });
+                if (response.ok) document.dispatchEvent(new Event("dtt-timer-changed"));
                 return response.ok;
             } catch (error) {
                 if (error instanceof window.dttSession.SessionExpired) window.dttSession.notice(error);
@@ -509,6 +510,7 @@
             }
             if (!response.ok) throw new Error();
             const { deadline } = await response.json();
+            document.dispatchEvent(new Event("dtt-timer-changed"));
             storeState({ ...(previous ?? { ...entry, runId: id, durationMs, remainingMs: durationMs,
                 cueStage: "START", cueOffset: 0 }), reservationId, phase: "running", deadline: deadline - (Math.ceil(durationMs / 1000) * 1000 - durationMs) });
             void enableSound();

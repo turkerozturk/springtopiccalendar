@@ -1,6 +1,7 @@
 package com.turkerozturk.dtt.voice;
 
 import com.turkerozturk.dtt.helper.CountdownSettings;
+import com.turkerozturk.dtt.helper.IdleSettings;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
@@ -45,8 +46,11 @@ class TimerSpeechCacheTest {
         };
         var defaultStart = messages.spokenCatalog().get(1);
         String root = directory.resolve("cache").toString();
-        var cache = new TimerSpeechCache(settings, piper, messages, countdown, root);
-        var restarted = new TimerSpeechCache(settings, piper, messages, countdown, root);
+        var idle = new IdleSettings(null, null) {
+            @Override public boolean speech() { return false; }
+        };
+        var cache = new TimerSpeechCache(settings, piper, messages, countdown, idle, root);
+        var restarted = new TimerSpeechCache(settings, piper, messages, countdown, idle, root);
         try {
             assertTrue(cache.ready(first).isEmpty());
             cache.prepare();

@@ -1,0 +1,22 @@
+#dtt-idle {
+    position: fixed;
+    inset-inline-start: .5rem;
+    bottom: max(.5rem, env(safe-area-inset-bottom));
+    z-index: 1039;
+    max-width: calc(100% - 1rem);
+}
+
+#dtt-idle[data-overdue] {
+    border-color: var(--bs-warning) !important;
+    background: var(--bs-warning-bg-subtle) !important;
+}
+
+body.modal-open #dtt-idle {
+    display: none;
+}
+
+@media (max-width: 45rem) {
+    body:has(#dtt-countdown:not([hidden])) #dtt-idle {
+        bottom: 10rem;
+    }
+}

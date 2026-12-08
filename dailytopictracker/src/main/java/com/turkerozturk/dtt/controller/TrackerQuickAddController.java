@@ -1,6 +1,7 @@
 package com.turkerozturk.dtt.controller;
 
 import com.turkerozturk.dtt.service.TrackerQuickAddService;
+import com.turkerozturk.dtt.service.IdleClock;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -27,10 +28,15 @@ public class TrackerQuickAddController {
         return quickAdd.categories();
     }
 
-    @PostMapping
-    public TrackerQuickAddService.Result add(@RequestBody Selection selection) {
-        return quickAdd.add(selection.topicId(), selection.name(), selection.categoryId(), selection.listId());
+    @GetMapping("/lists")
+    public List<TrackerQuickAddService.ListChoice> lists() {
+        return quickAdd.listChoices();
     }
 
-    public record Selection(Long topicId, String name, Long categoryId, Long listId) {}
+    @PostMapping
+    public TrackerQuickAddService.Result add(@RequestBody Selection selection) {
+        return quickAdd.add(selection.topicId(), selection.name(), selection.categoryId(), selection.listId(), selection.idle());
+    }
+
+    public record Selection(Long topicId, String name, Long categoryId, Long listId, IdleClock.Claim idle) {}
 }

@@ -1,6 +1,7 @@
 package com.turkerozturk.dtt.voice;
 
 import com.turkerozturk.dtt.repository.TopicRepository;
+import com.turkerozturk.dtt.helper.IdleSettings;
 import com.turkerozturk.dtt.controller.web.PageReturnPath;
 import java.io.IOException;
 import java.nio.file.Path;
@@ -26,6 +27,7 @@ public class VoiceController {
     private static final int MAX_PCM_BYTES = VoskDictation.SAMPLE_RATE * VoskDictation.MAX_SECONDS * 2;
 
     private final VoiceSettings settings;
+    private final IdleSettings idle;
     private final VoskDictation vosk;
     private final TimerSpeechCache speechCache;
     private final TimerMessages messages;
@@ -107,6 +109,35 @@ public class VoiceController {
             redirect.addFlashAttribute("defaultMessagesDraft", values);
         }
         return "redirect:/settings/voice#default-timer-messages";
+    }
+
+    @PostMapping("/settings/voice/idle")
+    public String saveIdle(@RequestParam int minutes, @RequestParam(defaultValue = "false") boolean alarm,
+                           @RequestParam(defaultValue = "false") boolean speech, @RequestParam String text,
+                           RedirectAttributes redirect) {
+        try {
+            idle.save(minutes, alarm, speech, text);
+            speechCache.refresh();
+            redirect.addFlashAttribute("idleStatus", "Idle reminder settings saved.");
+        } catch (ResponseStatusException invalid) {
+            redirect.addFlashAttribute("idleError", invalid.getReason());
+        }
+        return "redirect:/settings/voice#idle-reminder";
+    }
+
+    @GetMapping("/voice/idle-reminder")
+    public ResponseEntity<FileSystemResource> idleSpeech() {
+        try {
+            var wav = speechCache.readyIdle();
+            if (wav.isPresent()) {
+                return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                        .header("X-Countdown-Volume", Integer.toString(settings.speechVolume()))
+                        .contentType(MediaType.parseMediaType("audio/wav")).body(new FileSystemResource(wav.get()));
+            }
+        } catch (IOException | IllegalArgumentException unavailable) {
+            // Piper is optional.
+        }
+        return ResponseEntity.noContent().cacheControl(CacheControl.noStore()).build();
     }
 
     @PostMapping("/settings/voice/volume")

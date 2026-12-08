@@ -303,7 +303,8 @@ public class EntryFilterController {
                              HttpSession session,
                              @RequestParam(value = "reportType", required = false, defaultValue = "pivot") String reportType,
                              @RequestParam(value = "categoryId", required = false) Long categoryId,
-                             @RequestParam(required = false) Long focusTopicId) {
+                             @RequestParam(required = false) Long focusTopicId,
+                             @RequestParam(required = false) Long addedTopic) {
 
         FilterDto filterDto;
         if (focusTopicId != null) {
@@ -311,6 +312,7 @@ public class EntryFilterController {
                     .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Topic not found"));
             categoryId = topic.getCategory().getId();
             model.addAttribute("focusedTopicId", focusTopicId);
+            if (focusTopicId.equals(addedTopic)) model.addAttribute("quickAddedTopic", addedTopic);
             // An explicit topic destination shows the entire category, even after a narrower tracker search.
             filterDto = new FilterDto();
         } else {

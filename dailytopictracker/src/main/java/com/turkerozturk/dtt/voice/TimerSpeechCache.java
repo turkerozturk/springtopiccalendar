@@ -1,6 +1,8 @@
 package com.turkerozturk.dtt.voice;
 
 import com.turkerozturk.dtt.helper.CountdownSettings;
+import com.turkerozturk.dtt.helper.IdleSettings;
+import java.util.ArrayList;
 import jakarta.annotation.PreDestroy;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -35,6 +37,7 @@ public class TimerSpeechCache {
     private final VoiceSettings settings;
     private final PiperTtsService piper;
     private final TimerMessages messages;
+    private final IdleSettings idle;
     private final Path directory;
     private final AtomicBoolean refreshQueued = new AtomicBoolean();
     private final ScheduledExecutorService worker = Executors.newSingleThreadScheduledExecutor(task -> {
@@ -44,10 +47,11 @@ public class TimerSpeechCache {
     });
 
     public TimerSpeechCache(VoiceSettings settings, PiperTtsService piper, TimerMessages messages,
-                            CountdownSettings countdown, @Value("${voice.tts.cacheDir:timer-speech-cache}") String directory) {
+                            CountdownSettings countdown, IdleSettings idle, @Value("${voice.tts.cacheDir:timer-speech-cache}") String directory) {
         this.settings = settings;
         this.piper = piper;
         this.messages = messages;
+        this.idle = idle;
         this.directory = Path.of(directory).toAbsolutePath().normalize().resolve(countdown.browserScope());
     }
 
@@ -63,6 +67,14 @@ public class TimerSpeechCache {
                 prepare();
             });
         }
+    }
+
+    public Optional<Path> readyIdle() throws IOException {
+        return settings.speechEnabled() && idle.speech() ? ready(idleMessage()) : Optional.empty();
+    }
+
+    private TimerMessages.Message idleMessage() {
+        return new TimerMessages.Message(-4, "Idle reminder", TimerMessages.Kind.TEXT, idle.text(), false);
     }
 
     public Optional<Path> ready(TimerMessages.Message message) throws IOException {
@@ -107,7 +119,8 @@ public class TimerSpeechCache {
         try {
             boolean enabled = settings.speechEnabled();
             if (!enabled && !Files.isDirectory(directory)) return;
-            var spoken = messages.spokenCatalog();
+            var spoken = new ArrayList<>(messages.spokenCatalog());
+            if (idle.speech()) spoken.add(0, idleMessage());
             // Remove deleted messages even while speech is disabled or the voice files are unavailable.
             var ids = new HashSet<String>();
             spoken.forEach(message -> ids.add(Long.toString(message.id())));

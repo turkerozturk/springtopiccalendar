@@ -14,6 +14,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
@@ -28,10 +29,11 @@ public class TrackerQuickAddService {
     private final AppTimeZoneProvider clock;
     private final JdbcTemplate jdbc;
     private final Locale locale;
+    private final IdleClock idleClock;
 
     public TrackerQuickAddService(TopicListService catalog, TopicRepository topics, CategoryRepository categories,
                                   EntryRepository entries, TopicService topicService, CustomTopicListService lists,
-                                  AppTimeZoneProvider clock, JdbcTemplate jdbc, @Value("${app.locale:en}") String language) {
+                                  AppTimeZoneProvider clock, JdbcTemplate jdbc, IdleClock idleClock, @Value("${app.locale:en}") String language) {
         this.catalog = catalog;
         this.topics = topics;
         this.categories = categories;
@@ -40,6 +42,7 @@ public class TrackerQuickAddService {
         this.lists = lists;
         this.clock = clock;
         this.jdbc = jdbc;
+        this.idleClock = idleClock;
         this.locale = Locale.forLanguageTag(language);
     }
 
@@ -60,8 +63,23 @@ public class TrackerQuickAddService {
                 """, (row, index) -> new CategoryChoice(row.getLong(1), row.getString(2), row.getString(3)));
     }
 
+    public List<ListChoice> listChoices() {
+        var choices = new ArrayList<ListChoice>();
+        collectListChoices(CustomTopicListService.tree(lists.lists()), "", choices);
+        return choices;
+    }
+
+    private static void collectListChoices(List<CustomTopicListService.Node> nodes, String parent, List<ListChoice> choices) {
+        for (var node : nodes) {
+            String name = parent + node.list().name();
+            choices.add(new ListChoice(node.list().id(), name));
+            collectListChoices(node.children(), name + " / ", choices);
+        }
+    }
+
     @Transactional
-    public Result add(Long topicId, String name, Long categoryId, Long listId) {
+    public Result add(Long topicId, String name, Long categoryId, Long listId, IdleClock.Claim idle) {
+        long credited = idle == null ? 0 : idleClock.claim(idle);
         if (listId != null) lists.require(listId);
         Topic topic;
         if (topicId != null) {
@@ -84,16 +102,24 @@ public class TrackerQuickAddService {
         LocalDate today = LocalDate.now(zone);
         long start = today.atStartOfDay(zone).toInstant().toEpochMilli();
         long end = today.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli();
-        boolean created = !entries.existsByTopicIdAndDateMillisYmdBetween(topic.getId(), start, end - 1);
+        Entry entry = entries.findByTopicIdAndDateInterval(topic.getId(), start, end - 1).stream().findFirst().orElse(null);
+        boolean created = entry == null;
         if (created) {
-            Entry entry = new Entry();
+            entry = new Entry();
             entry.setTopic(topic);
             entry.setDateMillisYmd(start);
             entry.setStatus(0);
-            entries.saveAndFlush(entry);
-            topicService.updateTopicStatus(topic.getId());
         }
-        return new Result(topic.getId(), created);
+        if (credited > 0) {
+            try {
+                entry.setDurationSeconds(Math.addExact(entry.getDurationSeconds() == null ? 0 : entry.getDurationSeconds(), credited));
+            } catch (ArithmeticException overflow) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT, "Entry duration would exceed its maximum");
+            }
+        }
+        if (created || credited > 0) entries.saveAndFlush(entry);
+        if (created) topicService.updateTopicStatus(topic.getId());
+        return new Result(topic.getId(), created, credited);
     }
 
     private static String validName(String input) {
@@ -106,5 +132,6 @@ public class TrackerQuickAddService {
 
     public record Match(long id, String name, String category, boolean exact) {}
     public record CategoryChoice(long id, String name, String group) {}
-    public record Result(long topicId, boolean entryCreated) {}
+    public record ListChoice(long id, String name) {}
+    public record Result(long topicId, boolean entryCreated, long creditedSeconds) {}
 }

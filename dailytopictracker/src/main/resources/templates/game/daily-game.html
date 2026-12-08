@@ -131,9 +131,7 @@
         </ul>
     </section>
 </main>
-<span hidden data-session-writes th:data-token="@{/session/write-token}" th:data-login="@{/login}"></span>
-<script defer th:src="@{/js/session-writes.js(v=2)}"></script>
-<th:block th:replace="~{fragments/countdown :: widget}"></th:block>
+<th:block th:replace="~{fragments/application-tools :: tools}"></th:block>
 <script defer th:src="@{/js/daily-game.js}"></script>
 </body>
 </html>

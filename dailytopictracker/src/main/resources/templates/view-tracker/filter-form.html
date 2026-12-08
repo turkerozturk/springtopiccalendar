@@ -649,7 +649,7 @@ background: radial-gradient(circle, var(--dtt-neutral-tint, var(--dtt-neutral)) 
     <link rel="stylesheet" th:href="@{/css/entity-icons.css}">
     <link rel="stylesheet" th:href="@{/css/tracker-controls.css(v=2)}">
     <link rel="stylesheet" th:href="@{/css/tracker-day-summary.css}">
-    <link rel="stylesheet" th:href="@{/css/tracker-cells.css(v=4)}">
+    <link rel="stylesheet" th:href="@{/css/tracker-cells.css(v=5)}">
     <link rel="stylesheet" th:href="@{/css/tracker-row-stats.css}">
     <link th:if="${selectedList != null}" rel="stylesheet" th:href="@{/css/custom-topic-lists.css}">
 </head>
@@ -1007,9 +1007,9 @@ background: radial-gradient(circle, var(--dtt-neutral-tint, var(--dtt-neutral)) 
     <p class="small text-center text-body-secondary" th:if="${quickAddExtraRow == true}">
         The added topic is shown alongside the current page and filters for this visit.
     </p>
-    <p id="tracker-quick-add-result" class="small text-center" role="status" hidden></p>
 </th:block>
 
+    <p id="tracker-quick-add-result" class="small text-center" role="status" hidden></p>
 <div th:if="${trackerMode != null or filterDto.categoryId != null}" class="centered"
      th:with="entryReturnPage=${trackerMode != null ? 'trackerTopics' : 'pivottable'}">
 
@@ -1968,7 +1968,7 @@ new source repository URL is https://git.sheetjs.com/sheetjs/sheetjs*/-->
         <button type="submit" class="btn btn-primary btn-sm" autofocus>OK</button>
     </form>
 </dialog>
-<script defer th:src="@{/js/tracker-cell.js(v=7)}"></script>
+<script defer th:src="@{/js/tracker-cell.js(v=8)}"></script>
 <script defer th:src="@{/js/tracker-move.js}"></script>
 </body>
 </html>

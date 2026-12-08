@@ -119,6 +119,30 @@
         </div>
     </form>
 
+    <form id="idle-reminder" class="vstack gap-2 rounded border p-3 my-3 dtt-edit-panel"
+          method="post" th:action="@{/settings/voice/idle}">
+        <h2 class="h5 mb-1">Idle reminder</h2>
+        <p class="alert alert-success py-2 mb-1" th:if="${idleStatus}" th:text="${idleStatus}" role="status"></p>
+        <p class="alert alert-danger py-2 mb-1" th:if="${idleError}" th:text="${idleError}" role="alert"></p>
+        <div>
+            <label for="idle-minutes" class="form-label">Remind after (minutes)</label>
+            <input id="idle-minutes" type="number" name="minutes" class="form-control w-auto" min="1" required
+                   th:max="${T(com.turkerozturk.dtt.helper.IdleSettings).MAX_MINUTES}" th:value="${@idleSettings.minutes()}">
+        </div>
+        <label class="form-check">
+            <input class="form-check-input" type="checkbox" name="alarm" value="true" th:checked="${@idleSettings.alarm()}"> Enable idle alarm
+        </label>
+        <label class="form-check">
+            <input class="form-check-input" type="checkbox" name="speech" value="true" th:checked="${@idleSettings.speech()}"> Read the idle reminder with Piper
+        </label>
+        <div>
+            <label for="idle-text" class="form-label">Idle reminder text</label>
+            <textarea id="idle-text" class="form-control" rows="2" name="text" required
+                      th:maxlength="${T(com.turkerozturk.dtt.helper.IdleSettings).MAX_TEXT}" th:text="${@idleSettings.text()}"></textarea>
+        </div>
+        <button type="submit" class="btn btn-primary align-self-start">Save idle reminder</button>
+    </form>
+
     <section id="timer-messages" aria-labelledby="timer-messages-title">
         <h2 class="h5" id="timer-messages-title">Countdown messages</h2>
         <p th:if="${messageError != null}" class="alert alert-danger" role="alert" th:text="${messageError}"></p>

@@ -2,6 +2,7 @@ package com.turkerozturk.dtt.controller;
 
 import com.turkerozturk.dtt.helper.CountdownSettings;
 import com.turkerozturk.dtt.service.EntryStopwatches;
+import com.turkerozturk.dtt.service.IdleClock;
 import java.util.Map;
 import java.util.List;
 import java.util.UUID;
@@ -17,6 +18,12 @@ import org.springframework.web.server.ResponseStatusException;
 @RequiredArgsConstructor
 public class EntryTimerController {
     private final EntryStopwatches stopwatches;
+    private final IdleClock idleClock;
+
+    @GetMapping("/entry-timers/idle")
+    public ResponseEntity<IdleClock.State> idle() {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(idleClock.state());
+    }
 
     @GetMapping("/session/write-token")
     public ResponseEntity<Map<String, String>> writeToken(CsrfToken csrf) {

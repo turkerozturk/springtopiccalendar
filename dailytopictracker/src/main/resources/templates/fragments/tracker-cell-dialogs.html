@@ -96,6 +96,8 @@
     <th:block th:if="${icon != null and !icon.material()}" th:insert="~{fragments/entity-icons :: glyph(${icon})}"></th:block>
 </span>
 
-<label xmlns:th="http://www.thymeleaf.org" th:fragment="animationPreference">
-    <input type="checkbox" data-tracker-animate checked> Animate predictions, warnings and schedules
-</label>
+<th:block xmlns:th="http://www.thymeleaf.org" th:fragment="appearancePreferences">
+    <label><input type="checkbox" data-tracker-animate checked> Animate predictions, warnings and schedules</label>
+    <label><input type="checkbox" data-tracker-show="schedules" checked> Show schedules</label>
+    <label><input type="checkbox" data-tracker-show="predictions" checked> Show predictions</label>
+</th:block>

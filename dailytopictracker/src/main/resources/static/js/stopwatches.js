@@ -117,6 +117,7 @@
             }
             feedback(timer ? "Stopwatch stopped." : "Stopwatch started.");
             channel?.postMessage("refresh");
+            document.dispatchEvent(new Event("dtt-timer-changed"));
         } catch (error) {
             if (error instanceof window.dttSession.SessionExpired) window.dttSession.notice(error);
             feedback("Could not confirm the stopwatch change. Try again.");
