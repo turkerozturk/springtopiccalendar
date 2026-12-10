@@ -3,7 +3,7 @@
     <button type="button" class="btn btn-outline-primary mt-3" data-followup-open aria-haspopup="dialog">Follow-up entries</button>
     <dialog id="entry-followup-dialog" class="border rounded shadow p-3" aria-labelledby="followup-title"
             th:data-url="@{/entries/{id}/follow-ups(id=${id})}"
-            th:data-format="${@dateDisplay.pattern()}" th:data-edit-base="@{/entries/edit/}">
+            th:data-format="${@dateDisplay.pattern()}" th:data-edit-base="@{/entries/edit/}" th:data-tracker="@{/entry-filter/form}">
         <form class="vstack gap-3">
             <div class="d-flex align-items-center justify-content-between gap-2">
                 <h2 id="followup-title" class="h5 mb-0">Follow-up entries</h2>
@@ -35,7 +35,7 @@
             </div>
         </form>
     </dialog>
-    <script defer th:src="@{/js/follow-ups.js}"></script>
+    <script defer th:src="@{/js/follow-ups.js(v=2)}"></script>
 </th:block>
 
 <div xmlns:th="http://www.thymeleaf.org" th:fragment="destination(topicId, topicName, days, date, named)"

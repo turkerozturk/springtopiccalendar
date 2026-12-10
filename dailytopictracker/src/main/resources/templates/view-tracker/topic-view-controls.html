@@ -117,6 +117,53 @@
             </div>
             <button type="button" class="btn btn-sm btn-link" id="tracker-clear-tags" hidden>Clear tags</button>
         </details>
+        <details th:if="${trackerMode == 'upcoming'}" class="tracker-topic-tags" th:open="${criteriaActive}"
+                 data-upcoming-criteria th:data-topics-url="@{/entry-filter/topics-by-category}"
+                 th:data-default-start="${filterDto.startDate}">
+            <summary class="btn btn-sm btn-outline-secondary">Filter criteria</summary>
+            <div class="tracker-topic-tags-options mt-2 text-start">
+                <div>
+                    <label for="upcoming-category">Category</label>
+                    <input type="search" class="form-control form-control-sm my-1" data-option-search="upcoming-category"
+                           aria-label="Search categories" placeholder="Find a category" autocomplete="off">
+                    <select class="form-select form-select-sm" id="upcoming-category" name="categoryId">
+                        <option value="">All categories</option>
+                        <option th:each="category : ${criteriaCategories}" th:value="${category.id}"
+                                th:text="${category.name}" th:selected="${category.id == criteria.categoryId}"></option>
+                    </select>
+                </div>
+                <div>
+                    <label for="upcoming-topics">Topics</label>
+                    <input type="search" class="form-control form-control-sm my-1" data-option-search="upcoming-topics"
+                           aria-label="Search topics" placeholder="Find a topic" autocomplete="off">
+                    <select class="form-select form-select-sm" id="upcoming-topics" name="topicIds" multiple size="4"
+                            aria-describedby="upcoming-topic-hint" th:disabled="${criteria.categoryId == null}">
+                        <option th:each="topic : ${criteriaTopics}" th:value="${topic.id}" th:text="${topic.name}"
+                                th:selected="${criteria.topicIds.contains(topic.id)}"></option>
+                    </select>
+                    <small id="upcoming-topic-hint" class="text-body-secondary" role="status"
+                           th:text="${criteria.categoryId == null ? 'Choose a category to pick topics.' : 'No selection includes every topic in the category.'}"></small>
+                </div>
+                <fieldset>
+                    <legend class="fs-6 mb-1">Upcoming entry status</legend>
+                    <label class="d-block"><input type="checkbox" name="statuses" value="0" th:checked="${criteria.statuses.contains(0)}"> Not marked</label>
+                    <label class="d-block"><input type="checkbox" name="statuses" value="1" th:checked="${criteria.statuses.contains(1)}"> Done</label>
+                    <label class="d-block"><input type="checkbox" name="statuses" value="2" th:checked="${criteria.statuses.contains(2)}"> Warning</label>
+                    <small class="text-body-secondary">Matches upcoming entries by status. Predictions and schedules follow their own settings. All entry cells stay visible.</small>
+                </fieldset>
+                <label>Minimum entries in shown dates
+                    <input class="form-control form-control-sm" name="minimumEntries" type="number" min="0"
+                           max="2147483647" th:value="${criteria.minimumEntries}">
+                    <small class="text-body-secondary">Uses the selected statuses.</small>
+                </label>
+                <label>End date
+                    <input class="form-control form-control-sm" name="through" type="date" min="0001-01-01"
+                           max="9999-12-31" th:value="${trackerRangeEnd}">
+                    <small class="text-body-secondary">Optional. Up to 366 days from Start date.</small>
+                </label>
+            </div>
+            <button type="button" class="btn btn-sm btn-link" data-clear-criteria>Clear criteria</button>
+        </details>
         <button class="btn btn-sm btn-primary" type="submit">Apply</button>
         <div th:if="${trackerMode == 'upcoming'}" class="d-flex flex-wrap align-items-center gap-2 w-100">
             <label class="d-flex gap-1 align-items-center">

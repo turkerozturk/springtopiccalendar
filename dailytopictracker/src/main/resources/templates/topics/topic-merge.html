@@ -38,7 +38,7 @@
                 <li th:if="${selection.full()}">The source topic will be removed. Its description, tags and settings snapshot will be kept with the target topic.</li>
                 <li th:unless="${selection.full()}" th:text="|${preview.remaining} entries will stay in the source topic.|"></li>
             </ul>
-            <p th:if="${preview.collisions > 0}">For each shared date, the surviving entry keeps its status and original note at the top. The source entry is appended as JSON and its event memberships are transferred.</p>
+            <p th:if="${preview.collisions > 0}">For each shared date, the surviving entry keeps its status and original note at the top. The source entry is appended as JSON, its event memberships are transferred, and its duration and time additions are added to the surviving entry.</p>
             <div th:if="${!preview.examples.isEmpty()}" class="table-responsive">
                 <table class="table table-sm align-middle">
                     <caption th:text="|${preview.examples.size()} of ${preview.collisions} collisions|"></caption>

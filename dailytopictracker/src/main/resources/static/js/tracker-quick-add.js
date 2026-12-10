@@ -408,8 +408,11 @@
             else next.searchParams.delete("existingToday");
             if (result.creditedSeconds) next.searchParams.set("creditedSeconds", result.creditedSeconds);
             else next.searchParams.delete("creditedSeconds");
-            if (isSplit) next.searchParams.set("allocatedEntries", result.allocatedEntries);
-            else next.searchParams.delete("allocatedEntries");
+            if (isSplit) {
+                next.searchParams.set("allocatedEntries", result.allocatedEntries);
+                window.dttTrackerHighlights.remember(result.topicIds
+                    .filter(topicId => topicId !== result.topicId).map(topicId => ({ topicId, date: result.date })));
+            } else next.searchParams.delete("allocatedEntries");
             location.assign(next);
             return;
         } catch (error) {
@@ -432,7 +435,8 @@
         }
     });
 
-    if (dialog.dataset.added) {
+    if (dialog.dataset.added) document.addEventListener("DOMContentLoaded", () => {
+        if (document.querySelector("#pivot-table[data-restoring-tags]")) return;
         const row = [...document.querySelectorAll("tr[data-tracker-topic-id]")]
             .find(item => item.dataset.trackerTopicId === dialog.dataset.added);
         const cell = row?.querySelector(`[data-date-local="${dialog.dataset.today}"]`);
@@ -444,9 +448,13 @@
             : credited > 0 ? window.dttDuration(credited) + " added to today’s entry."
             : current.searchParams.has("existingToday") ? "Today's existing entry was kept." : "Not marked entry added for today.";
         result.hidden = false;
-        cell?.classList.add("tracker-quick-added");
+        if (row) window.dttTrackerHighlights.paint(row, cell);
         requestAnimationFrame(() => (cell ?? row)?.scrollIntoView({ block: "nearest", inline: "center" }));
+        if (row && current.searchParams.get("focusTopicId") === dialog.dataset.added) {
+            current.searchParams.set("categoryId", row.dataset.trackerCategoryId);
+            current.searchParams.delete("focusTopicId");
+        }
         for (const key of ["addedTopic", "existingToday", "creditedSeconds", "allocatedEntries"]) current.searchParams.delete(key);
         history.replaceState(history.state, "", current);
-    }
+    }, { once: true });
 })();

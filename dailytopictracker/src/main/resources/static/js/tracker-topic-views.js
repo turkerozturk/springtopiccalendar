@@ -11,6 +11,7 @@
             tagFilter.appendParams(current.searchParams, saved);
             current.searchParams.set("tags", "1");
             current.searchParams.delete("page");
+            document.getElementById("pivot-table")?.setAttribute("data-restoring-tags", "");
             window.location.replace(current);
             return;
         }
@@ -57,7 +58,8 @@
                 formData.delete("referenceDate");
             }
             // When the reference changes, follow its week unless the user also picked a new start.
-            if (!start.value || (reference.value !== reference.defaultValue && start.value === start.defaultValue)) {
+            if (!filters.elements.through?.value
+                && (!start.value || (reference.value !== reference.defaultValue && start.value === start.defaultValue))) {
                 formData.delete("from");
             }
         });

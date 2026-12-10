@@ -220,7 +220,7 @@
     pointer-events: none;
 }
 
-#pivot-table td.tracker-quick-added {
+#pivot-table td.tracker-recent-entry {
     outline: 2px solid var(--bs-primary);
     outline-offset: -2px;
 }
@@ -229,4 +229,26 @@
     background: #fff1c2;
     color: #493000;
     box-shadow: inset 0 0 0 2px #916200;
+}
+
+#pivot-table td.left-frozen-topic.tracker-recent-entry {
+    background: #dceaff;
+    color: #17365b;
+}
+
+#pivot-table td.left-frozen-category .tracker-category-trigger {
+    color: inherit;
+    text-decoration: none;
+}
+
+#pivot-table td.left-frozen-category .tracker-category-trigger:hover {
+    text-decoration: underline;
+}
+
+#tracker-category-dialog {
+    max-inline-size: min(32rem, calc(100% - 1.5rem));
+}
+
+#tracker-category-dialog::backdrop {
+    background: rgb(0 0 0 / 45%);
 }

@@ -72,7 +72,7 @@ public class EntryFollowups {
     }
     public record Row(Long topicId, String topicName, LocalDate date, Long entryId, Action action, String problem) {}
     public record Preview(Source source, List<Row> rows, String revision, boolean ready) {}
-    public record Applied(String topicName, LocalDate date, long entryId, String action) {}
+    public record Applied(long topicId, String topicName, LocalDate date, long entryId, String action, boolean created) {}
     public record Result(int created, int linked, int alreadyLinked, List<Applied> entries) {}
     private record Cell(long topicId, LocalDate date) {}
 
@@ -199,7 +199,7 @@ public class EntryFollowups {
         for (Row row : preview.rows()) {
             if (row.action() == Action.EXISTING) {
                 existing++;
-                applied.add(new Applied(row.topicName(), row.date(), row.entryId(), "Already linked"));
+                applied.add(new Applied(row.topicId(), row.topicName(), row.date(), row.entryId(), "Already linked", false));
                 continue;
             }
             Long targetId = row.entryId();
@@ -214,7 +214,8 @@ public class EntryFollowups {
             }
             events.recordFollowup(preview.source().date(), id, targetId);
             linked++;
-            applied.add(new Applied(row.topicName(), row.date(), targetId, row.entryId() == null ? "Created and linked" : "Linked"));
+            applied.add(new Applied(row.topicId(), row.topicName(), row.date(), targetId,
+                    row.entryId() == null ? "Created and linked" : "Linked", row.entryId() == null));
         }
         changedTopics.forEach(topicService::updateTopicStatus);
         return new Result(created, linked, existing, applied);

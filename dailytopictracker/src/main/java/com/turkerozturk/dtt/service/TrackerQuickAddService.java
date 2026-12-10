@@ -103,15 +103,15 @@ public class TrackerQuickAddService {
 
         var day = LocalDate.now(clock.getZoneId());
         var topicIds = new HashSet<Long>();
-        long firstTopicId = 0;
+        var addedTopics = new ArrayList<Long>();
         for (Allocation part : allocations) {
             Result result = addForDay(part.topicId(), part.name(), part.categoryId(), listId, part.seconds(), day);
             if (!topicIds.add(result.topicId())) {
                 throw new ResponseStatusException(HttpStatus.CONFLICT, "Choose each topic only once.");
             }
-            if (firstTopicId == 0) firstTopicId = result.topicId();
+            addedTopics.add(result.topicId());
         }
-        return new SplitResult(firstTopicId, credited, allocations.size());
+        return new SplitResult(addedTopics.get(0), credited, allocations.size(), List.copyOf(addedTopics), day);
     }
 
     private Result addForDay(Long topicId, String name, Long categoryId, Long listId, long credited, LocalDate today) {
@@ -168,6 +168,7 @@ public class TrackerQuickAddService {
     public record CategoryChoice(long id, String name, String group) {}
     public record ListChoice(long id, String name) {}
     public record Allocation(Long topicId, String name, Long categoryId, long seconds) {}
-    public record SplitResult(long topicId, long creditedSeconds, int allocatedEntries) {}
+    public record SplitResult(long topicId, long creditedSeconds, int allocatedEntries,
+                              List<Long> topicIds, LocalDate date) {}
     public record Result(long topicId, boolean entryCreated, long creditedSeconds) {}
 }

@@ -7,7 +7,8 @@
     <th:block th:replace="~{fragments/idle-clock :: panel}"></th:block>
     <link rel="stylesheet" th:href="@{/css/topic-finder.css(v=2)}">
     <dialog th:replace="~{view-tracker/quick-add :: dialog}"></dialog>
-    <script defer th:src="@{/js/tracker-quick-add.js(v=7)}"></script>
+    <script defer th:src="@{/js/tracker-highlights.js}"></script>
+    <script defer th:src="@{/js/tracker-quick-add.js(v=8)}"></script>
 </th:block>
 
 <button xmlns:th="http://www.thymeleaf.org" th:fragment="finderButton(classes)" type="button"

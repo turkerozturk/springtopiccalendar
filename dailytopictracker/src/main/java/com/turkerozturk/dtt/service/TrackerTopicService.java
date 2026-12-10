@@ -35,10 +35,13 @@ public class TrackerTopicService {
         this.locale = Locale.forLanguageTag(language);
     }
 
+    public record Criteria(Long categoryId, List<Long> topicIds, List<Integer> statuses, int minimumEntries,
+                           long rangeStart, long rangeEnd) {}
+
     @Transactional(readOnly = true)
     public Page<Topic> browse(Long listId, Long profileId, Long entryFrom, Long predictionFrom, Long predictionThrough,
                               List<Long> scheduleIds, List<String> include, List<String> exclude,
-                              int pageIndex, int size) {
+                              Criteria criteria, int pageIndex, int size) {
         var filter = new StringBuilder(" FROM topics t WHERE 1=1");
         var params = new MapSqlParameterSource();
         if (listId != null) {
@@ -53,10 +56,33 @@ public class TrackerTopicService {
                     """);
             params.addValue("profileId", profileId);
         }
+        String statusFilter = "";
+        if (criteria != null) {
+            if (criteria.categoryId() != null) {
+                filter.append(" AND t.category_id = :categoryId");
+                params.addValue("categoryId", criteria.categoryId());
+            }
+            if (!criteria.topicIds().isEmpty()) {
+                filter.append(" AND t.id IN (SELECT value FROM json_each(:topicIds))");
+                params.addValue("topicIds", criteria.topicIds().toString());
+            }
+            if (!criteria.statuses().isEmpty()) {
+                statusFilter = " AND e.status IN (:statuses)";
+                params.addValue("statuses", criteria.statuses());
+            }
+            if (criteria.minimumEntries() > 0) {
+                filter.append("""
+                         AND (SELECT COUNT(*) FROM entries e WHERE e.topic_id = t.id
+                              AND e.date_millis_ymd BETWEEN :rangeStart AND :rangeEnd
+                        """).append(statusFilter).append(") >= :minimumEntries");
+                params.addValue("rangeStart", criteria.rangeStart()).addValue("rangeEnd", criteria.rangeEnd())
+                        .addValue("minimumEntries", criteria.minimumEntries());
+            }
+        }
         if (entryFrom != null) {
             filter.append("""
-                     AND (EXISTS (SELECT 1 FROM entries e WHERE e.topic_id = t.id AND e.date_millis_ymd >= :entryFrom)
-                    """);
+                     AND (EXISTS (SELECT 1 FROM entries e WHERE e.topic_id = t.id AND e.date_millis_ymd >= :entryFrom
+                    """).append(statusFilter).append(")");
             params.addValue("entryFrom", entryFrom);
             if (predictionThrough != null) {
                 filter.append(" OR t.prediction_date_millis_ymd BETWEEN :predictionFrom AND :predictionThrough");

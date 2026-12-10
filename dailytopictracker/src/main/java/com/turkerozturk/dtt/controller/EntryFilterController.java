@@ -57,6 +57,7 @@ import java.time.DayOfWeek;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.time.temporal.ChronoUnit;
 import java.util.*;
 import java.util.function.BiFunction;
 import java.util.stream.Collectors;
@@ -113,10 +114,44 @@ public class EntryFilterController {
     @Value("${tracker.date-range.after-days:7}")
     private int nextRangeDays;
 
+    private static final int MAX_UPCOMING_RANGE = 366;
+
+    public record UpcomingCriteria(Long categoryId, List<Long> topicIds, List<Integer> statuses,
+                                   Integer minimumEntries) {
+        public UpcomingCriteria {
+            topicIds = topicIds == null ? List.of() : topicIds.stream().distinct().toList();
+            statuses = statuses == null ? List.of() : statuses.stream().distinct().toList();
+            minimumEntries = minimumEntries == null ? 0 : minimumEntries;
+        }
+
+        void validate() {
+            if (minimumEntries < 0 || statuses.stream().anyMatch(status -> status == null || status < 0 || status > 2)
+                    || topicIds.stream().anyMatch(id -> id == null || id <= 0)) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid tracker filter criteria");
+            }
+        }
+
+        void appendTo(UriComponentsBuilder url) {
+            if (categoryId != null) url.queryParam("categoryId", categoryId);
+            if (minimumEntries > 0) url.queryParam("minimumEntries", minimumEntries);
+            topicIds.forEach(id -> url.queryParam("topicIds", id));
+            statuses.forEach(status -> url.queryParam("statuses", status));
+        }
+    }
+
+    private static void validateUpcomingRange(LocalDate start, LocalDate end) {
+        if (end != null && (start == null || end.isBefore(start) || end.isAfter(LAST_DATE)
+                || ChronoUnit.DAYS.between(start, end) >= MAX_UPCOMING_RANGE)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Choose a start and end date within a 366-day tracker range");
+        }
+    }
+
     @PostMapping("/upcoming")
     public String applyUpcoming(@RequestParam(required = false) Integer size,
                                 @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
                                 @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate shownRangeStart,
+                                @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate through,
+                                @ModelAttribute("criteria") UpcomingCriteria criteria,
                                 @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate referenceDate,
                                 @RequestParam(defaultValue = "0") int referenceStep,
                                 @RequestParam(defaultValue = "false") boolean includePredictions,
@@ -128,10 +163,12 @@ public class EntryFilterController {
                 || scheduleDays < 0 || scheduleDays > UpcomingTrackerSettings.MAX_DAYS) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid upcoming window or reference step");
         }
+        criteria.validate();
+        validateUpcomingRange(from, through);
         if (referenceStep != 0) {
             LocalDate base = referenceDate == null ? LocalDate.now(timeZoneProvider.getZoneId()) : referenceDate;
             referenceDate = base.plusDays(referenceStep);
-            if (Objects.equals(from, shownRangeStart)) from = null;
+            if (through == null && Objects.equals(from, shownRangeStart)) from = null;
         }
         if (referenceDate != null && (referenceDate.getYear() < 1 || referenceDate.getYear() > 9999)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid reference date");
@@ -141,6 +178,8 @@ public class EntryFilterController {
         var url = UriComponentsBuilder.fromPath("/entry-filter/upcoming")
                 .queryParam("size", pageSize).queryParam("tags", 1);
         if (from != null) url.queryParam("from", from);
+        if (through != null) url.queryParam("through", through);
+        criteria.appendTo(url);
         if (referenceDate != null) url.queryParam("referenceDate", referenceDate);
         for (String key : List.of("includeTag", "excludeTag")) {
             query.getOrDefault(key, List.of()).forEach(tag -> url.queryParam(key, UriUtils.encode(tag, StandardCharsets.UTF_8)));
@@ -154,6 +193,8 @@ public class EntryFilterController {
                                @RequestParam(name = "size", required = false) Integer requestedSize,
                                @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
                                @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate referenceDate,
+                               @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate through,
+                               @ModelAttribute("criteria") UpcomingCriteria criteria,
                                @RequestParam(required = false) Long listId,
                                @RequestParam(required = false) Long addedTopic,
                                @RequestParam(defaultValue = "false") boolean upcomingOnly,
@@ -166,7 +207,11 @@ public class EntryFilterController {
                     .orElse("redirect:/topic-lists");
         }
         var list = listView ? customLists.require(listId) : null;
-        boolean upcoming = view.equals("upcoming") || (listView && upcomingOnly);
+        boolean upcomingView = view.equals("upcoming");
+        boolean upcoming = upcomingView || (listView && upcomingOnly);
+        LocalDate chosenEnd = upcomingView ? through : null;
+        if (upcomingView) criteria.validate();
+        validateUpcomingRange(from, chosenEnd);
         boolean referenceControls = upcoming || listView;
         ZoneId zone = timeZoneProvider.getZoneId();
         LocalDate today = LocalDate.now(zone);
@@ -175,7 +220,8 @@ public class EntryFilterController {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid reference date");
         }
         LocalDate week = filterService.getStartOfWeek(reference, DayOfWeek.valueOf(startDayOfWeek.toUpperCase()));
-        int days = Math.max(1, previousRangeDays + 7 + nextRangeDays);
+        int defaultDays = Math.max(1, previousRangeDays + 7 + nextRangeDays);
+        int days = chosenEnd == null ? defaultDays : (int) ChronoUnit.DAYS.between(from, chosenEnd) + 1;
         LocalDate defaultStart = week.minusDays(previousRangeDays);
         LocalDate firstDay = LocalDate.of(1, 1, 1);
         LocalDate lastStart = LocalDate.of(9999, 12, 31).minusDays(days - 1L);
@@ -201,8 +247,11 @@ public class EntryFilterController {
         LocalDate scheduleEnd = reference.plusDays(scheduleDays);
         List<Long> scheduleIds = includeSchedules ? schedules.nextDays(null, reference).entrySet().stream()
                 .filter(entry -> !entry.getValue().isAfter(scheduleEnd)).map(Map.Entry::getKey).toList() : List.of();
+        var selection = upcomingView ? new TrackerTopicService.Criteria(criteria.categoryId(), criteria.topicIds(),
+                criteria.statuses(), criteria.minimumEntries(), rangeMillis(start, zone),
+                rangeMillis(start.plusDays(days - 1L), zone)) : null;
         var topics = trackerTopics.browse(listView ? listId : null, profile == null ? null : profile.getId(), entryFrom,
-                predictionFrom, predictionThrough, scheduleIds, include, exclude,
+                predictionFrom, predictionThrough, scheduleIds, include, exclude, selection,
                 Math.max(1, page) - 1, Math.max(1, Math.min(100, size)));
 
         List<Topic> rows = new ArrayList<>(topics.getContent());
@@ -218,6 +267,7 @@ public class EntryFilterController {
                 model.addAttribute("quickAddedTopic", addedTopic);
                 if (today.isBefore(start) || today.isAfter(start.plusDays(days - 1L))) {
                     start = today.minusDays(Math.min(days - 1L, Math.max(0, previousRangeDays)));
+                    if (start.isAfter(lastStart)) start = lastStart;
                     from = start;
                 }
             }
@@ -241,7 +291,11 @@ public class EntryFilterController {
                 if (upcomingOnly) builder.queryParam("upcomingOnly", true);
                 if (useProfile) builder.queryParam("useProfile", true);
             }
-            if (day != null) builder.queryParam("from", day);
+            if (day != null) {
+                builder.queryParam("from", day);
+                if (chosenEnd != null) builder.queryParam("through", day.plusDays(days - 1L));
+            }
+            if (upcomingView) criteria.appendTo(builder);
             if (cutoff != null) builder.queryParam("referenceDate", cutoff);
             include.forEach(tag -> builder.queryParam("includeTag", UriUtils.encode(tag, StandardCharsets.UTF_8)));
             exclude.forEach(tag -> builder.queryParam("excludeTag", UriUtils.encode(tag, StandardCharsets.UTF_8)));
@@ -290,6 +344,17 @@ public class EntryFilterController {
         model.addAttribute("trackerScheduleDays", scheduleDays);
         model.addAttribute("trackerPredictionMaxDays", UpcomingTrackerSettings.MAX_DAYS);
         model.addAttribute("trackerRangeStart", referenceControls ? from : start);
+        model.addAttribute("trackerRangeEnd", chosenEnd == null ? null : filter.getEndDate());
+        if (upcomingView) {
+            var categories = categoryService.findAllByArchivedIsFalseOrderByCategoryGroup_PriorityDescNameAsc();
+            if (criteria.categoryId() != null && categories.stream().noneMatch(c -> criteria.categoryId().equals(c.getId()))) {
+                categoryService.findById(criteria.categoryId()).ifPresent(categories::add);
+            }
+            model.addAttribute("criteriaCategories", categories);
+            model.addAttribute("criteriaTopics", criteria.categoryId() == null ? List.of() : getTopicsByCategory(criteria.categoryId()));
+            model.addAttribute("criteriaActive", chosenEnd != null || criteria.categoryId() != null || !criteria.topicIds().isEmpty()
+                    || !criteria.statuses().isEmpty() || criteria.minimumEntries() > 0);
+        }
         model.addAttribute("trackerMaxRangeStart", lastStart);
         model.addAttribute("trackerPagePrevious", topics.hasPrevious() ? url.apply(from, currentPage - 1) : null);
         model.addAttribute("trackerPageNext", topics.hasNext() ? url.apply(from, currentPage + 1) : null);
@@ -307,6 +372,10 @@ public class EntryFilterController {
         return "view-tracker/filter-form";
     }
 
+    private static long rangeMillis(LocalDate day, ZoneId zone) {
+        return day.atStartOfDay(zone).toInstant().toEpochMilli();
+    }
+
     /**
      * Filtre formunu ilk kez açarken varsayılan değerleri doldurup
      * otomatik olarak filtre sorgusunu çalıştırıp ekrana sonuçları gönderir.
@@ -317,6 +386,7 @@ public class EntryFilterController {
                              @RequestParam(value = "reportType", required = false, defaultValue = "pivot") String reportType,
                              @RequestParam(value = "categoryId", required = false) Long categoryId,
                              @RequestParam(required = false) Long focusTopicId,
+                             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate focusDate,
                              @RequestParam(required = false) Long addedTopic) {
 
         FilterDto filterDto;
@@ -324,7 +394,7 @@ public class EntryFilterController {
             var topic = topicService.getTopicById(focusTopicId)
                     .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Topic not found"));
             categoryId = topic.getCategory().getId();
-            model.addAttribute("focusedTopicId", focusTopicId);
+            if (focusDate == null && addedTopic == null) model.addAttribute("focusedTopicId", focusTopicId);
             if (focusTopicId.equals(addedTopic)) model.addAttribute("quickAddedTopic", addedTopic);
             // An explicit topic destination shows the entire category, even after a narrower tracker search.
             filterDto = new FilterDto();
@@ -341,7 +411,11 @@ public class EntryFilterController {
         LocalDate today = LocalDate.now(zoneId);       // Şu anki tarih ve saat dilimini kullan
         // Özellikten gelen değeri DayOfWeek'e dönüştür
         DayOfWeek startDay = DayOfWeek.valueOf(startDayOfWeek.toUpperCase());
-        LocalDate startOfWeek = filterService.getStartOfWeek(today, startDay);
+        LocalDate anchor = focusTopicId != null && focusDate != null ? focusDate : today;
+        if (anchor.getYear() < 1 || anchor.getYear() > 9999) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid focus date");
+        }
+        LocalDate startOfWeek = filterService.getStartOfWeek(anchor, startDay);
         model.addAttribute("startOfWeek", startOfWeek);
 
         // By default, the initial date range is 3 weeks(21 days);

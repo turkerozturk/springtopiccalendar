@@ -1,0 +1,24 @@
+<a xmlns:th="http://www.thymeleaf.org" th:fragment="categoryLink(category)"
+   class="tracker-category-trigger"
+   th:href="@{/entry-filter/form(categoryId=${category.id})}" data-tracker-category-open
+   th:data-category-name="${category.name}" th:data-group-name="${category.categoryGroup.name}"
+   th:data-category-archived="${category.archived ? 'true' : 'false'}"
+   th:data-category-report="@{/reports/cg(categoryGroupId=${category.categoryGroup.id})}"
+   th:data-category-edit="@{/categories/edit/{id}(id=${category.id},returnPage='pivottable')}">
+    <i th:replace="~{fragments/entity-icons :: icon(${category.iconKey})}"></i><span th:text="${category.name}"></span>
+</a>
+
+<dialog xmlns:th="http://www.thymeleaf.org" th:fragment="dialog" id="tracker-category-dialog"
+        class="border rounded shadow p-3" aria-labelledby="tracker-category-title">
+    <form method="dialog" class="mb-2 d-flex align-items-start justify-content-between gap-3">
+        <h2 id="tracker-category-title" class="h5 mb-0 text-break"></h2>
+        <button type="submit" class="btn-close" aria-label="Close"></button>
+    </form>
+    <p class="mb-2 text-break">Category group <strong data-category-group></strong></p>
+    <p class="small text-body-secondary mb-2" data-category-archived-label hidden>Archived category</p>
+    <nav class="d-flex flex-wrap gap-2" aria-label="Category actions">
+        <a class="btn btn-sm btn-primary" data-category-tracker>Open category tracker</a>
+        <a class="btn btn-sm btn-outline-primary" data-category-group-report>Category group report</a>
+        <a class="btn btn-sm btn-outline-secondary" data-category-settings>Edit category</a>
+    </nav>
+</dialog>

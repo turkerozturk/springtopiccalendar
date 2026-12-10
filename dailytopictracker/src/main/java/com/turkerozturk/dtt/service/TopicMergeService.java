@@ -3,6 +3,7 @@ package com.turkerozturk.dtt.service;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.turkerozturk.dtt.component.AppTimeZoneProvider;
+import com.turkerozturk.dtt.helper.EntryTimeMove;
 import com.turkerozturk.dtt.entity.Note;
 import com.turkerozturk.dtt.repository.EntryRepository;
 import jakarta.persistence.EntityManager;
@@ -37,6 +38,7 @@ public class TopicMergeService {
     private final TopicService topics;
     private final TopicTagService tags;
     private final EntryEventService events;
+    private final EntryTimeMove timeMove;
     private final AppTimeZoneProvider timeZone;
     private final EntityManager entityManager;
     private final ObjectMapper json;
@@ -70,8 +72,13 @@ public class TopicMergeService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "No entries in the selected date range.");
         }
 
+        var activeTimers = timeMove.activeEntryIds();
         var archives = new LinkedHashMap<Transfer, EntryArchive>();
         for (var transfer : plan.transfers()) {
+            if (activeTimers.contains(transfer.entry().id())
+                    || (transfer.survivor() != null && activeTimers.contains(transfer.survivor().id()))) {
+                throw new ResponseStatusException(HttpStatus.LOCKED, "Stop the timers on the affected entries before merging.");
+            }
             if (transfer.survivor() != null) {
                 archives.put(transfer, archiveEntry(selection.sourceId(), transfer));
             }
@@ -87,6 +94,16 @@ public class TopicMergeService {
             long oldId = transfer.entry().id();
             long survivorId = transfer.survivor().id();
             var survivor = entries.findById(survivorId).orElseThrow();
+            var source = transfer.entry();
+            try {
+                if (source.durationSeconds() != null) {
+                    long existing = survivor.getDurationSeconds() == null ? 0 : survivor.getDurationSeconds();
+                    survivor.setDurationSeconds(Math.addExact(existing, source.durationSeconds()));
+                }
+                survivor.setDurationCount(Math.addExact(survivor.getDurationCount(), source.durationCount()));
+            } catch (ArithmeticException overflow) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT, "The merged entry would exceed the maximum duration or time-addition count.");
+            }
             if (survivor.getNote() == null) {
                 var note = new Note();
                 note.setEntry(survivor);

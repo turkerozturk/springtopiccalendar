@@ -129,6 +129,14 @@
                 link.href = dialog.dataset.editBase + row.entryId + "?returnPage=entries";
                 link.textContent = title;
                 item.append(link);
+                const tracker = new URL(dialog.dataset.tracker, location.href);
+                tracker.searchParams.set("focusTopicId", row.topicId);
+                tracker.searchParams.set("focusDate", row.date);
+                const trackerLink = document.createElement("a");
+                trackerLink.className = "btn btn-sm btn-outline-primary ms-2 my-1";
+                trackerLink.href = tracker;
+                trackerLink.textContent = "Show in tracker";
+                item.append(trackerLink);
             } else {
                 item.append(title);
             }
@@ -237,6 +245,8 @@
         approved = null;
         void run(async () => {
             const result = await request("", selection);
+            window.dttTrackerHighlights.remember(result.entries.filter(row => row.created)
+                .map(row => ({ entryId: row.entryId })));
             showResults(result.entries, true);
             status.textContent = result.created + " entries created · " + result.linked + " links added · "
                 + result.alreadyLinked + " already linked.";
