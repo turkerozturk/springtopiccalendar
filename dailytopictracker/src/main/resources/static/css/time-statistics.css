@@ -1,0 +1,54 @@
+.time-report {
+    max-width: 72rem;
+    padding-bottom: 5rem !important;
+}
+
+.time-report-tags {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+    gap: .25rem .75rem;
+    max-block-size: 12rem;
+    overflow-y: auto;
+}
+
+.time-report-charts:not([hidden]) {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 28rem), 1fr));
+    gap: 1rem;
+}
+
+.time-chart-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 11rem) minmax(0, 1fr);
+    align-items: start;
+    gap: 1rem;
+}
+
+.time-chart-canvas {
+    aspect-ratio: 1;
+}
+
+.time-chart-layout ul {
+    display: grid;
+    gap: .25rem;
+    overflow-wrap: anywhere;
+}
+
+.time-chart-swatch {
+    display: inline-block;
+    inline-size: .75rem;
+    block-size: .75rem;
+    margin-inline-end: .4rem;
+    border: 1px solid rgb(0 0 0 / 30%);
+    border-radius: .15rem;
+}
+
+@media (max-width: 420px) {
+    .time-chart-layout {
+        grid-template-columns: 1fr;
+    }
+    .time-chart-canvas {
+        inline-size: min(100%, 11rem);
+        justify-self: center;
+    }
+}

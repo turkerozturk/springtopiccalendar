@@ -53,6 +53,16 @@
             <button type="submit" class="btn btn-sm btn-outline-primary">Save</button>
         </form>
 
+        <form class="d-flex flex-wrap align-items-end gap-2 my-3" th:action="@{/settings/tracker-form-surface}" method="post">
+            <div>
+                <label class="form-label mb-1" for="tracker-form-color">Tracker form and dialog background</label>
+                <input class="form-control form-control-sm form-control-color" id="tracker-form-color"
+                       name="color" type="color" th:value="${@trackerAppearance.formSurface()}" required>
+            </div>
+            <button type="submit" class="btn btn-sm btn-outline-primary">Save color</button>
+            <button type="submit" class="btn btn-sm btn-outline-secondary" name="defaults" value="true">Reset color</button>
+        </form>
+
         <form class="d-flex flex-wrap align-items-end gap-2 my-3" th:action="@{/settings/tracker-shading}" method="post">
             <div>
                 <label class="form-label mb-1" for="tracker-past-shade">Past tracker cell shading (%)</label>

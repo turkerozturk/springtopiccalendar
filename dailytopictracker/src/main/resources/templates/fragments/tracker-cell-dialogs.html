@@ -48,11 +48,18 @@
                     <button class="btn btn-sm btn-outline-primary" type="button" id="tracker-countdown-toggle"
                             data-countdown-toggle hidden>Start timer</button>
                 </div>
-                <div class="d-flex flex-wrap align-items-center gap-2 mt-1">
+                <div class="tracker-cell-timer-tools d-flex align-items-center flex-wrap gap-1 mt-1">
                     <div th:replace="~{fragments/voice :: dictation('tracker-cell-note')}"></div>
-                    <button type="button" class="btn btn-sm btn-outline-primary" data-cell-stopwatch hidden>Start stopwatch</button>
+                    <div class="d-inline-flex align-items-center flex-nowrap gap-1">
+                        <button type="button" class="btn btn-sm btn-outline-primary text-nowrap" data-cell-stopwatch hidden>Start stopwatch</button>
+                        <button type="button" class="btn btn-sm btn-outline-primary text-nowrap" data-cell-add-idle hidden
+                                title="Add idle time to this entry">+ Idle</button>
+                    </div>
                 </div>
-                <p class="small text-body-secondary text-start mb-0 mt-2" id="tracker-entry-duration" hidden></p>
+                <div class="small text-body-secondary text-start lh-sm mt-2" id="tracker-entry-duration" hidden>
+                    <div data-saved-duration></div>
+                    <div data-time-additions></div>
+                </div>
                 <div th:replace="~{fragments/countdown :: actions}"></div>
                 <p class="small text-start mb-0 mt-2" id="tracker-cell-message" role="status" hidden></p>
             </form>

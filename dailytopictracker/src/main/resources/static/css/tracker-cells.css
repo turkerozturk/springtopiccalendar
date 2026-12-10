@@ -252,3 +252,33 @@
 #tracker-category-dialog::backdrop {
     background: rgb(0 0 0 / 45%);
 }
+
+/* Tint the form surfaces while editor inputs and the tracker grid keep their existing fills. */
+.dtt-tracker-page :is(.modal-content, .offcanvas, dialog, .tracker-topic-controls, .day-tracker-controls) {
+    background-color: #f3f8ff;
+    background-color: var(--dtt-tracker-surface, #f3f8ff);
+    color: var(--dtt-tracker-surface-ink, #000);
+}
+
+.dtt-tracker-page :is(.modal-content, .offcanvas, dialog, .tracker-topic-controls, .day-tracker-controls)
+    :is(.text-body-secondary, .form-text) {
+    color: color-mix(in srgb, var(--dtt-tracker-surface-ink, #000) 82%, var(--dtt-tracker-surface, #f3f8ff)) !important;
+}
+
+.tracker-cell-timer-tools > div:has([data-dictation-target]) {
+    display: contents !important;
+}
+
+.tracker-cell-timer-tools .btn {
+    padding-inline: .35rem;
+    font-size: .825rem;
+}
+
+.tracker-cell-timer-tools [data-dictation-status] {
+    order: 1;
+    flex-basis: 100%;
+}
+
+.tracker-cell-timer-tools [data-dictation-status]:empty {
+    display: none;
+}

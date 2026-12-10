@@ -8,6 +8,9 @@
     const markerDate = document.getElementById("tracker-cell-marker-date");
     const form = document.getElementById("tracker-cell-note-form");
     const duration = document.getElementById("tracker-entry-duration");
+    const savedDuration = duration.querySelector("[data-saved-duration]");
+    const additions = duration.querySelector("[data-time-additions]");
+    const idleButton = dialog.querySelector("[data-cell-add-idle]");
     const editor = document.getElementById("tracker-cell-note");
     const save = document.getElementById("tracker-cell-note-save");
     const newline = document.getElementById("tracker-cell-note-newline");
@@ -71,11 +74,10 @@
     }
 
     function showDuration(seconds, count) {
-        const parts = [];
-        if (seconds != null) parts.push("Saved duration: " + (window.dttDuration?.(seconds) ?? seconds));
-        if (count != null) parts.push("Time additions: " + count);
-        duration.hidden = parts.length === 0;
-        duration.textContent = parts.join(" · ");
+        duration.hidden = seconds == null && count == null;
+        savedDuration.textContent = "Saved duration: " + (seconds == null ? "—" : window.dttDuration?.(seconds) ?? seconds);
+        additions.hidden = count == null;
+        additions.textContent = count == null ? "" : "Time additions: " + count;
     }
 
     function showMessage(text, isError = false) {
@@ -91,6 +93,8 @@
         const noteChanged = active.entryId ? editor.value !== active.originalNote : Boolean(editor.value.trim());
         save.disabled = editor.disabled || (!noteChanged && active.selectedStatus === active.originalStatus);
         remove.hidden = !active.entryId;
+        idleButton.hidden = !active.entryId;
+        idleButton.disabled = locked || !active.noteReady || !window.dttIdle?.capture();
         historyLink.hidden = !active.entryId || locked;
         attachmentLink.hidden = historyLink.hidden;
         if (!historyLink.hidden) {
@@ -410,6 +414,41 @@
         updateEditor();
         syncControls();
         editor.focus();
+    });
+
+    document.addEventListener("dtt-idle-availability", () => {
+        if (active) syncControls();
+    });
+
+    idleButton.addEventListener("click", async () => {
+        if (!active || idleButton.disabled) return;
+        const idle = window.dttIdle.capture();
+        if (!idle) {
+            syncControls();
+            showMessage("No idle time is available.");
+            return;
+        }
+        const { entryId, topicId, localDate } = cellData();
+        const amount = window.dttDuration((idle.through - idle.since) / 1000);
+        if (!window.confirm("Add " + amount + " of idle time to this entry?")) return;
+
+        active.pending = true;
+        syncControls();
+        showMessage("");
+        try {
+            const result = await request(dialog.dataset.cellUrl + "/" + entryId + "/idle", "POST",
+                { topicId, localDate, idle });
+            showDuration(result.durationSeconds, result.durationCount);
+            showMessage("Idle time added to this entry.");
+        } catch (error) {
+            showMessage(error.status === 422 ? "Idle time changed. Try again with the current time."
+                : error.status === 404 || error.status === 409 ? "The entry changed or its totals could not be updated."
+                : "Could not confirm the idle time update.", true);
+        } finally {
+            await window.dttIdle.refresh();
+            active.pending = false;
+            syncControls();
+        }
     });
 
     form.addEventListener("submit", event => {

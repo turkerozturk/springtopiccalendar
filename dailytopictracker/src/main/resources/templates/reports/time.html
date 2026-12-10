@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Time statistics</title>
+    <link rel="stylesheet" th:href="@{/webjars/bootstrap/css/bootstrap.min.css}">
+    <link rel="stylesheet" th:href="@{/webjars/font-awesome/css/all.min.css}">
+    <th:block th:replace="~{fragments/entry-colors :: entryColors}"></th:block>
+    <link rel="stylesheet" th:href="@{/css/edit-forms.css}">
+    <link rel="stylesheet" th:href="@{/css/time-statistics.css}">
+    <script defer th:src="@{/webjars/bootstrap/js/bootstrap.bundle.min.js}"></script>
+    <script defer th:src="@{/webjars/chart.js/4.5.0/dist/chart.umd.js}"></script>
+    <script defer th:src="@{/js/time-statistics.js}"></script>
+</head>
+<body class="dtt-edit-page">
+<main class="container time-report py-3">
+    <div th:replace="~{fragments/fragnavigation :: fragnavigation}"></div>
+    <header class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <h1 class="h3 mb-0">Time statistics</h1>
+        <a th:href="@{/entry-filter/upcoming}" class="btn btn-sm btn-outline-secondary">Upcoming tracker</a>
+    </header>
+
+    <form class="dtt-edit-panel border rounded p-3 mb-3" method="get" th:action="@{/reports/time}">
+        <p th:if="${rangeError != null}" role="alert" class="alert alert-danger" th:text="${rangeError}"></p>
+        <div class="d-flex flex-wrap align-items-end gap-2">
+            <label>Start date
+                <input class="form-control form-control-sm" type="date" name="from" th:value="${from}"
+                       min="0001-01-01" max="9999-12-31" required>
+            </label>
+            <label>End date
+                <input class="form-control form-control-sm" type="date" name="through" th:value="${through}"
+                       min="0001-01-01" max="9999-12-31" required>
+            </label>
+            <button class="btn btn-sm btn-primary" type="submit">Apply</button>
+        </div>
+        <details class="mt-2" th:open="${!selectedTags.isEmpty()}">
+            <summary>
+                Tags
+                <span th:if="${!selectedTags.isEmpty()}" class="small text-body-secondary"
+                      th:text="|${selectedTags.size()} selected|"></span>
+            </summary>
+            <p class="small text-body-secondary mb-2">Matches any selected topic tag. Each entry is counted once. Leave empty to include all topics.</p>
+            <div th:unless="${tagOptions.isEmpty()}">
+                <div class="flex-wrap gap-2 mb-2 align-items-center" data-time-tag-tools hidden>
+                    <input type="search" class="form-control form-control-sm w-auto" data-time-tag-search
+                           aria-label="Search tags" placeholder="Find tags" autocomplete="off">
+                    <button class="btn btn-sm btn-outline-secondary" type="button" data-time-tag-clear>Clear tags</button>
+                </div>
+                <fieldset class="time-report-tags border rounded bg-body p-2">
+                    <legend class="visually-hidden">Include tags</legend>
+                    <label th:each="tag : ${tagOptions}" class="d-flex align-items-baseline gap-2 text-break">
+                        <input type="checkbox" name="tag" th:value="${tag}" th:checked="${selectedTags.contains(tag)}">
+                        <span th:text="${tag}"></span>
+                    </label>
+                </fieldset>
+            </div>
+            <p th:if="${tagOptions.isEmpty()}" class="small mb-0">No topic tags are available.</p>
+        </details>
+    </form>
+
+    <th:block th:if="${report != null}">
+        <nav class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3" aria-label="Statistics date range">
+            <a th:if="${previous != null}" class="btn btn-sm btn-outline-secondary" th:href="@{${previous}}" rel="prev"
+               aria-label="Previous date range">&lt;date</a>
+            <strong th:text="|Showing ${@dateDisplay.format(from)} – ${@dateDisplay.format(through)} · ${days} d|"></strong>
+            <a th:if="${next != null}" class="btn btn-sm btn-outline-secondary" th:href="@{${next}}" rel="next"
+               aria-label="Next date range">date&gt;</a>
+        </nav>
+        <p th:if="${report.topics().isEmpty()}" class="border rounded p-3" role="status">No saved time or time additions match this range and tag selection.</p>
+        <th:block th:unless="${report.topics().isEmpty()}">
+            <div class="time-report-charts mb-3" hidden>
+                <section class="border rounded p-3" data-time-chart="seconds" hidden>
+                    <h2 class="h6">Saved duration by topic</h2>
+                    <div class="time-chart-layout">
+                        <div class="time-chart-canvas"><canvas aria-label="Saved duration by topic" role="img"></canvas></div>
+                        <ul class="list-unstyled small mb-0" data-time-legend></ul>
+                    </div>
+                </section>
+                <section class="border rounded p-3" data-time-chart="additions" hidden>
+                    <h2 class="h6">Time additions by topic</h2>
+                    <div class="time-chart-layout">
+                        <div class="time-chart-canvas"><canvas aria-label="Time additions by topic" role="img"></canvas></div>
+                        <ul class="list-unstyled small mb-0" data-time-legend></ul>
+                    </div>
+                </section>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-sm align-middle caption-top" id="time-statistics-table">
+                    <caption>Saved time and time additions</caption>
+                    <thead>
+                    <tr><th scope="col">Topic</th><th scope="col">Category</th>
+                        <th scope="col" class="text-end">Saved duration</th><th scope="col" class="text-end">Time additions</th></tr>
+                    </thead>
+                    <tbody>
+                    <tr th:each="row : ${report.topics()}" th:data-seconds="${row.totals().seconds()}"
+                        th:data-additions="${row.totals().additions()}">
+                        <th scope="row"><a th:href="@{/topics/{id}(id=${row.id()})}" th:text="${row.topic()}"></a></th>
+                        <td th:text="${row.category()}"></td>
+                        <td class="text-end font-monospace" th:text="${row.totals().displayDuration()}"></td>
+                        <td class="text-end" th:text="${row.totals().additions()}"></td>
+                    </tr>
+                    </tbody>
+                    <tfoot class="fw-bold">
+                    <tr><th scope="row" colspan="2">Total</th>
+                        <td class="text-end font-monospace" th:text="${report.totals().displayDuration()}"></td>
+                        <td class="text-end" th:text="${report.totals().additions()}"></td>
+                    </tr>
+                    </tfoot>
+                </table>
+            </div>
+        </th:block>
+    </th:block>
+</main>
+</body>
+</html>

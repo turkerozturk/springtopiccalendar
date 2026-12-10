@@ -14,6 +14,8 @@ import java.util.regex.Pattern;
 @Component
 @RequiredArgsConstructor
 public class TrackerAppearance {
+    private static final String FORM_SURFACE = "ui.tracker.formSurface";
+    private static final String DEFAULT_FORM_SURFACE = "#f3f8ff";
     private static final String PAST_SHADE = "ui.tracker.pastShadePercent";
     private static final String PAST_COLOR = "ui.tracker.pastShadeColor";
     private static final String SCHEDULE_THICKNESS = "ui.tracker.scheduleBorderPx";
@@ -31,6 +33,14 @@ public class TrackerAppearance {
 
     private final SettingHelper settings;
     private final SettingService settingService;
+
+    public String formSurface() {
+        return readColor(FORM_SURFACE, DEFAULT_FORM_SURFACE);
+    }
+
+    public void saveFormSurface(String color, boolean defaults) {
+        settingService.setValue(FORM_SURFACE, defaults ? DEFAULT_FORM_SURFACE : checkedColor(color));
+    }
 
     public int pastShade() {
         return Math.max(0, Math.min(MAX_SHADE, settings.getInt(PAST_SHADE, DEFAULT_SHADE)));
@@ -64,6 +74,10 @@ public class TrackerAppearance {
                     .append(" --dtt-").append(color.id()).append("-tint: color-mix(in srgb, ")
                     .append(color.value()).append(" 50%, white);");
         }
+        String surface = formSurface();
+        css.append(" --dtt-tracker-surface: ").append(surface.equals(DEFAULT_FORM_SURFACE)
+                ? "color-mix(in srgb, #fff 95%, #0d6efd)" : surface).append(';')
+                .append(" --dtt-tracker-surface-ink: ").append(contrastInk(surface)).append(';');
         return css.append(" --dtt-schedule-border: ").append(scheduleThickness()).append("px; }").toString();
     }
 

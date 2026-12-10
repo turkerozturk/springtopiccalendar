@@ -659,11 +659,11 @@ background: radial-gradient(circle, var(--dtt-neutral-tint, var(--dtt-neutral)) 
     <link rel="stylesheet" th:href="@{/css/entity-icons.css}">
     <link rel="stylesheet" th:href="@{/css/tracker-controls.css(v=2)}">
     <link rel="stylesheet" th:href="@{/css/tracker-day-summary.css}">
-    <link rel="stylesheet" th:href="@{/css/tracker-cells.css(v=6)}">
+    <link rel="stylesheet" th:href="@{/css/tracker-cells.css(v=7)}">
     <link rel="stylesheet" th:href="@{/css/tracker-row-stats.css}">
     <link th:if="${selectedList != null}" rel="stylesheet" th:href="@{/css/custom-topic-lists.css}">
 </head>
-<body>
+<body class="dtt-tracker-page">
 <script defer th:src="@{/js/tracker-controls.js}"></script>
 <th:block th:if="${trackerQuickAdd == true}">
     <th:block th:replace="~{fragments/application-tools :: tools}"></th:block>
@@ -2005,7 +2005,7 @@ new source repository URL is https://git.sheetjs.com/sheetjs/sheetjs*/-->
         <button type="submit" value="CLEAR" class="btn btn-sm btn-outline-danger">Move and clear time</button>
     </form>
 </dialog>
-<script defer th:src="@{/js/tracker-cell.js(v=11)}"></script>
+<script defer th:src="@{/js/tracker-cell.js(v=12)}"></script>
 <script defer th:src="@{/js/tracker-move.js}"></script>
 </body>
 </html>

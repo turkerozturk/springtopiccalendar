@@ -1,7 +1,7 @@
 (() => {
     const panel = document.getElementById("dtt-idle");
     if (!panel || window.dttIdle) return;
-    window.dttIdle = true;
+    window.dttIdle = { capture, refresh };
 
     const output = panel.querySelector("[data-idle-time]");
     const add = panel.querySelector("[data-idle-add]");
@@ -16,6 +16,7 @@
     let state;
     let refreshedAt;
     let refreshing = false;
+    let available = false;
     let locallyMuted;
     let audio;
     let reminder;
@@ -29,6 +30,12 @@
     function elapsed() {
         if (state?.since == null) return 0;
         return Math.max(0, Math.floor((state.serverNow - state.since + performance.now() - refreshedAt) / 1000));
+    }
+
+    function capture() {
+        if (state?.since == null || performance.now() - refreshedAt >= 15_000) return null;
+        const seconds = elapsed();
+        return seconds >= 1 ? { since: state.since, through: state.since + seconds * 1000 } : null;
     }
 
     async function refresh() {
@@ -111,6 +118,10 @@
         panel.hidden = !fresh;
         if (fresh) output.textContent = window.dttDuration(seconds);
         add.disabled = !fresh || seconds < 1;
+        if (available !== !add.disabled) {
+            available = !add.disabled;
+            document.dispatchEvent(new Event("dtt-idle-availability"));
+        }
         const overdue = fresh && seconds >= threshold;
         panel.toggleAttribute("data-overdue", overdue);
         const due = overdue && urls.length > 0 && !isMuted();
@@ -131,9 +142,8 @@
     }
 
     add.addEventListener("click", () => {
-        if (add.disabled) return;
-        const since = state.since;
-        window.dttTopicFinder?.open({ since, through: since + elapsed() * 1000 });
+        const claim = capture();
+        if (claim) window.dttTopicFinder?.open(claim);
         update();
     });
     mute.addEventListener("click", () => {

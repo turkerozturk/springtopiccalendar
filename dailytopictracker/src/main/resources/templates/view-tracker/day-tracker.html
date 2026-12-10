@@ -10,10 +10,10 @@
     <link rel="stylesheet" th:href="@{/webjars/font-awesome/css/all.min.css}">
     <link rel="stylesheet" th:href="@{/css/day-tracker.css}">
     <link rel="stylesheet" th:href="@{/css/entity-icons.css}">
-    <link rel="stylesheet" th:href="@{/css/tracker-cells.css(v=5)}">
+    <link rel="stylesheet" th:href="@{/css/tracker-cells.css(v=7)}">
     <th:block th:replace="~{fragments/entry-colors :: entryColors}"></th:block>
 </head>
-<body>
+<body class="dtt-tracker-page">
 <div th:replace="~{fragments/fragnavigation :: fragnavigation}"></div>
 <main class="day-tracker px-2 pb-4 mx-auto">
     <h1 class="h3 text-center">Day Tracker</h1>
@@ -75,7 +75,7 @@
 <script defer th:src="@{/webjars/jquery/3.7.1/jquery.min.js}"></script>
 <script defer th:src="@{/webjars/bootstrap/js/bootstrap.bundle.js}"></script>
 <script defer th:src="@{/webjars/htmx.org/dist/htmx.min.js}"></script>
-<script defer th:src="@{/js/tracker-cell.js(v=11)}"></script>
+<script defer th:src="@{/js/tracker-cell.js(v=12)}"></script>
 <script defer th:src="@{/js/day-tracker.js}"></script>
 
 <th:block th:remove="all">

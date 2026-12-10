@@ -4,6 +4,7 @@ import com.turkerozturk.dtt.component.AppTimeZoneProvider;
 import com.turkerozturk.dtt.entity.Entry;
 import com.turkerozturk.dtt.helper.EntryTimeMove;
 import com.turkerozturk.dtt.service.EntryTimeCredits;
+import com.turkerozturk.dtt.service.IdleClock;
 import com.turkerozturk.dtt.followup.EntryFollowups;
 import com.turkerozturk.dtt.dto.TrackerRowStats;
 import com.turkerozturk.dtt.entity.Note;
@@ -30,6 +31,7 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDate;
+import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
 
@@ -41,6 +43,7 @@ public class TrackerEntryController {
     private final EntryRepository entryRepository;
     private final EntryFollowups followups;
     private final EntryTimeCredits timeCredits;
+    private final IdleClock idleClock;
     private final EntryTimeMove timeMove;
     private final EntryService entryService;
     private final TopicService topicService;
@@ -124,6 +127,21 @@ public class TrackerEntryController {
         return CellEntry.from(saved, stats(saved.getTopic(), request.rangeStart(), request.rangeEnd()),
                 hasUpcomingEntry(saved.getTopic(), request.upcomingFrom()));
     }
+
+    @PostMapping("/{id}/idle")
+    @Transactional
+    public EntryTimeCredits.Totals addIdle(@PathVariable Long id, @RequestBody IdleSave request) {
+        if (request.idle() == null || request.topicId() == null || request.localDate() == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Entry, date and idle interval are required");
+        }
+        // Claim and credit in one transaction. A stale cell or failed credit releases the claim.
+        long seconds = idleClock.claim(request.idle());
+        findCellEntry(id, request.topicId(), request.localDate());
+        timeCredits.credit(id, 0, List.of(), seconds, null);
+        return timeCredits.totals(id);
+    }
+
+    public record IdleSave(Long topicId, LocalDate localDate, IdleClock.Claim idle) {}
 
     @PostMapping("/{id}/countdown")
     @Transactional

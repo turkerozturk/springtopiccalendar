@@ -107,6 +107,13 @@ public class SettingController {
         return "redirect:/settings";
     }
 
+    @PostMapping("/tracker-form-surface")
+    public String setTrackerFormSurface(@RequestParam String color,
+                                        @RequestParam(defaultValue = "false") boolean defaults) {
+        trackerAppearance.saveFormSurface(color, defaults);
+        return "redirect:/settings";
+    }
+
     @PostMapping("/tracker-shading")
     public String setTrackerShading(@RequestParam int percent, @RequestParam(defaultValue = "#000000") String color) {
         trackerAppearance.savePastShade(percent, color);
