@@ -5,9 +5,9 @@
     <script th:if="${@voiceSettings.dictationEnabled()}" defer th:src="@{/js/dictation.js}"></script>
     <th:block th:replace="~{fragments/countdown :: widget}"></th:block>
     <th:block th:replace="~{fragments/idle-clock :: panel}"></th:block>
-    <link rel="stylesheet" th:href="@{/css/topic-finder.css}">
+    <link rel="stylesheet" th:href="@{/css/topic-finder.css(v=2)}">
     <dialog th:replace="~{view-tracker/quick-add :: dialog}"></dialog>
-    <script defer th:src="@{/js/tracker-quick-add.js(v=6)}"></script>
+    <script defer th:src="@{/js/tracker-quick-add.js(v=7)}"></script>
 </th:block>
 
 <button xmlns:th="http://www.thymeleaf.org" th:fragment="finderButton(classes)" type="button"

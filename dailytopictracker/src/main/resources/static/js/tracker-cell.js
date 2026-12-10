@@ -70,9 +70,12 @@
         editor.wrap = lines === 1 ? "off" : "soft";
     }
 
-    function showDuration(seconds) {
-        duration.hidden = seconds == null;
-        duration.textContent = seconds == null ? "" : "Saved duration: " + (window.dttDuration?.(seconds) ?? seconds);
+    function showDuration(seconds, count) {
+        const parts = [];
+        if (seconds != null) parts.push("Saved duration: " + (window.dttDuration?.(seconds) ?? seconds));
+        if (count != null) parts.push("Time additions: " + count);
+        duration.hidden = parts.length === 0;
+        duration.textContent = parts.join(" · ");
     }
 
     function showMessage(text, isError = false) {
@@ -321,7 +324,7 @@
             opened.noteReady = true;
             opened.originalStatus = opened.selectedStatus = entry.status ?? 0;
             fillEditor(entry.content);
-            showDuration(entry.durationSeconds);
+            showDuration(entry.durationSeconds, entry.durationCount);
             opened.originalNote = editor.value;
             window.dttStopwatches?.setEntry({ entryId: entry.id });
             window.dttCountdown?.setEntry({ id: entry.id, topicId, localDate: dateLocal, title: title.textContent,
@@ -360,7 +363,7 @@
         if (active) showMessage(event.detail);
     });
     document.addEventListener("stopwatch-saved", event => {
-        if (String(active?.entryId) === String(event.detail.entryId)) showDuration(event.detail.durationSeconds);
+        if (String(active?.entryId) === String(event.detail.entryId)) showDuration(event.detail.durationSeconds, event.detail.durationCount);
     });
     message.addEventListener("timer-conflict", event => showMessage(event.detail, true));
 
@@ -374,9 +377,9 @@
         }
     });
 
-    document.addEventListener("countdown-saved", ({ detail: { entryId, durationSeconds } }) => {
+    document.addEventListener("countdown-saved", ({ detail: { entryId, durationSeconds, durationCount } }) => {
         if (String(active?.entryId) === String(entryId)) {
-            showDuration(durationSeconds);
+            showDuration(durationSeconds, durationCount);
             showMessage("Time added to this entry.");
         }
     });
@@ -419,6 +422,7 @@
         mutate(async () => {
             const entry = await request(dialog.dataset.cellUrl, "POST", payload);
             paintEdited(opened, entry, entry);
+            showDuration(entry.durationSeconds, entry.durationCount);
             opened.trigger.dispatchEvent(new CustomEvent("tracker-scope-changed", { bubbles: true, detail: entry }));
         }, "Could not save the entry. Your changes are still here.");
     });

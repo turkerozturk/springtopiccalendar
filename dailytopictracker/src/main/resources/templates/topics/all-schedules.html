@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>All crontab schedules</title>
+    <link rel="stylesheet" th:href="@{/webjars/bootstrap/css/bootstrap.min.css}">
+    <link rel="stylesheet" th:href="@{/css/topic-schedules.css(v=2)}">
+</head>
+<body>
+<main class="container pt-3 schedule-page">
+    <div th:replace="~{fragments/fragnavigation :: fragnavigation}"></div>
+    <header class="my-3">
+        <h1 class="h4">All crontab schedules</h1>
+        <p class="small text-body-secondary" th:text="${scheduleZone}"></p>
+        <form class="d-flex flex-wrap gap-2 align-items-end" th:action="@{/schedules}" method="get">
+            <div>
+                <label class="form-label mb-1" for="schedule-query">Find schedules</label>
+                <input class="form-control form-control-sm" id="schedule-query" type="search" name="q" maxlength="120"
+                       placeholder="Name, topic or expression" th:value="${search}">
+            </div>
+            <button class="btn btn-sm btn-primary" type="submit">Search</button>
+            <a class="btn btn-sm btn-outline-secondary" th:if="${!search.isEmpty()}" th:href="@{/schedules}">Clear</a>
+        </form>
+    </header>
+    <p th:if="${catalog.isEmpty()}" class="text-body-secondary">No matching schedules.</p>
+    <div class="table-responsive" th:unless="${catalog.isEmpty()}">
+        <table class="table align-middle">
+            <thead><tr><th>Schedule</th><th>Topic</th><th>Timing</th></tr></thead>
+            <tbody>
+                <tr th:each="row : ${catalog}" th:with="rule=${row.schedule.rule}">
+                    <td class="text-break"><a th:href="@{/topics/{topicId}/schedules(topicId=${rule.topicId},ruleId=${rule.id})}"
+                                              th:text="${rule.name}"></a></td>
+                    <td class="text-break"><a th:href="@{/topics/{id}(id=${rule.topicId})}" th:text="${row.topicName}"></a>
+                        <div class="small text-body-secondary" th:text="${row.categoryName}"></div></td>
+                    <td><div th:replace="~{topics/schedules :: timing(${row.schedule})}"></div></td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+</main>
+</body>
+</html>

@@ -283,7 +283,7 @@ public class TrackerEntryController {
     }
 
     public record CellEntry(Long id, Integer status, String content, boolean hasNote, LocalDate predictionDate,
-                            TrackerRowStats stats, Integer countdownSeconds, String countdownAlarmSound, Boolean stillUpcoming, Long durationSeconds) {
+                            TrackerRowStats stats, Integer countdownSeconds, String countdownAlarmSound, Boolean stillUpcoming, Long durationSeconds, long durationCount) {
         private static CellEntry from(Entry entry, TrackerRowStats stats) {
             return from(entry, stats, null);
         }
@@ -292,7 +292,7 @@ public class TrackerEntryController {
             String content = entry.getNote() == null ? null : entry.getNote().getContent();
             return new CellEntry(entry.getId(), entry.getStatus(), content == null ? "" : content,
                     content != null && !content.isBlank(), entry.getTopic().getPredictionDate(),
-                    stats, entry.getTopic().getCountdownSeconds(), entry.getTopic().getCountdownAlarmSound(), stillUpcoming, entry.getDurationSeconds());
+                    stats, entry.getTopic().getCountdownSeconds(), entry.getTopic().getCountdownAlarmSound(), stillUpcoming, entry.getDurationSeconds(), entry.getDurationCount());
         }
     }
 

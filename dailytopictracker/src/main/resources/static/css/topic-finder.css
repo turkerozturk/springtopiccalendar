@@ -11,3 +11,8 @@
 .tracker-quick-add::backdrop {
     background: rgb(0 0 0 / 35%);
 }
+
+.tracker-quick-add [data-idle-split-rows] {
+    max-block-size: 12rem;
+    overflow: auto;
+}

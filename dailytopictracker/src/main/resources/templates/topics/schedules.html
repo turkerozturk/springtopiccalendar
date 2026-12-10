@@ -6,21 +6,24 @@
     <title>Crontab schedules</title>
     <link rel="stylesheet" th:href="@{/webjars/bootstrap/css/bootstrap.min.css}">
     <link rel="stylesheet" th:href="@{/css/edit-forms.css}">
-    <link rel="stylesheet" th:href="@{/css/topic-schedules.css}">
-    <script defer th:src="@{/js/topic-schedules.js}"></script>
+    <link rel="stylesheet" th:href="@{/css/topic-schedules.css(v=2)}">
+    <script defer th:src="@{/js/topic-schedules.js(v=2)}"></script>
 </head>
 <body class="dtt-edit-page">
-<main class="container py-3 schedule-page">
+<main class="container pt-3 schedule-page">
     <div th:replace="~{fragments/fragnavigation :: fragnavigation}"></div>
     <header class="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-3 mb-3">
         <h1 class="h4 text-break mb-0" th:text="|Crontab schedules · ${topic.name}|">Crontab schedules</h1>
-        <a class="btn btn-sm btn-outline-secondary"
-           th:href="@{${editReturn != null ? editReturn : '/topics/edit/' + topic.id}}">Back to edit topic</a>
+        <div class="d-flex gap-2 flex-wrap">
+            <a class="btn btn-sm btn-outline-secondary" th:href="@{/schedules}">All schedules</a>
+            <a class="btn btn-sm btn-outline-secondary"
+               th:href="@{${editReturn != null ? editReturn : '/topics/edit/' + topic.id}}">Back to edit topic</a>
+        </div>
     </header>
     <p th:if="${feedback != null}" class="alert alert-success" role="status" th:text="${feedback}"></p>
     <div class="row g-3 align-items-start">
-        <div class="col-lg-8">
-            <form id="schedule-editor" class="vstack gap-3 border rounded p-3 dtt-edit-panel" method="post"
+        <div class="col-xl-8">
+            <form id="schedule-editor" class="vstack gap-2 border rounded p-3 dtt-edit-panel" method="post"
                   th:action="@{/topics/{topicId}/schedules(topicId=${topic.id})}"
                   th:data-preview="@{/topics/{topicId}/schedules/preview(topicId=${topic.id})}">
                 <h2 class="h5 mb-0" th:text="${draft.id == 0 ? 'Add schedule' : 'Edit schedule'}"></h2>
@@ -48,9 +51,10 @@
                             <option value="0 9 * * 1">Mondays at 09:00</option>
                             <option value="0 9 1 * *">First of each month at 09:00</option>
                             <option value="0 * * * *">Every hour</option>
+                            <option value="0 0 1 1 *">Yearly on January 1 at midnight</option>
                         </select>
                     </div>
-                    <div data-cron-fields class="vstack gap-2"></div>
+                    <div data-cron-fields class="schedule-fields"></div>
                 </div>
                 <div>
                     <label class="form-label" for="schedule-expression">Crontab expression</label>
@@ -61,7 +65,7 @@
                     <p class="mb-0 form-text" id="schedule-fields-help">Minute, hour, day of month, month, weekday.
                         When both day fields are restricted, either one can match.</p>
                 </div>
-                <section class="bg-body-tertiary border rounded p-3" data-cron-preview hidden aria-labelledby="schedule-preview-title">
+                <section class="bg-body-tertiary border rounded p-2" data-cron-preview hidden aria-labelledby="schedule-preview-title">
                     <h3 class="h6 mb-1" id="schedule-preview-title">Next occurrences</h3>
                     <p class="small mb-1 text-body-secondary" th:text="${scheduleZone}"></p>
                     <p class="small mb-0" data-preview-status role="status"></p>
@@ -74,7 +78,7 @@
                 </div>
             </form>
         </div>
-        <div class="col-lg-4">
+        <div class="col-xl-4">
             <section class="border rounded p-3 dtt-edit-panel" aria-labelledby="saved-schedules-title">
                 <h2 class="h5" id="saved-schedules-title">Saved schedules</h2>
                 <p class="small text-body-secondary">Matching days are marked in the tracker.</p>

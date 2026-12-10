@@ -4,7 +4,7 @@
         th:data-tracker-url="@{/entry-filter/form}"
         th:data-upcoming-url="@{/entry-filter/upcoming}" th:data-list-url="@{/entry-filter/list}"
         th:data-today="${today}" th:data-added="${quickAddedTopic}">
-    <form id="tracker-quick-add-form">
+    <form hx-disable id="tracker-quick-add-form">
         <div class="d-flex justify-content-between align-items-center mb-2">
             <h2 id="tracker-quick-add-title" class="h6 mb-0">Find or add topic</h2>
             <button class="btn-close" type="button" data-quick-add-close aria-label="Close"></button>
@@ -25,6 +25,21 @@
             </select>
             <a th:href="@{/categories}" class="small" data-quick-add-no-categories hidden>Manage categories</a>
         </div>
+        <fieldset class="border rounded p-2 mb-2" data-idle-split hidden>
+            <legend class="float-none w-auto px-1 mb-0 fs-6">
+                <label class="d-inline-flex align-items-center gap-2">
+                    <input class="form-check-input mt-0" type="checkbox" data-idle-split-toggle> Split idle time
+                </label>
+            </legend>
+            <div data-idle-split-plan hidden>
+                <div class="d-flex flex-wrap gap-2 mb-2">
+                    <button type="button" class="btn btn-sm btn-outline-primary" data-idle-split-add>Add selected topic</button>
+                    <button type="button" class="btn btn-sm btn-outline-secondary" data-idle-split-even>Split evenly</button>
+                </div>
+                <ul class="list-unstyled vstack gap-1 mb-1" data-idle-split-rows></ul>
+                <p class="small mb-0" data-idle-split-balance role="status"></p>
+            </div>
+        </fieldset>
         <div class="mb-2">
             <label class="form-label mb-1" for="tracker-quick-add-destination">After adding, show</label>
             <select class="form-select" id="tracker-quick-add-destination">

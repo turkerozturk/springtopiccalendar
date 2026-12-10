@@ -18,26 +18,42 @@ import java.time.format.DateTimeFormatter;
 import java.util.List;
 
 @Controller
-@RequestMapping("/topics/{topicId}/schedules")
 @RequiredArgsConstructor
 public class TopicScheduleController {
+    private static final String TOPIC_SCHEDULES = "/topics/{topicId}/schedules";
     private static final int PREVIEW_COUNT = 5;
     private final TopicScheduleService schedules;
     private final TopicService topics;
     private final AppTimeZoneProvider timeZone;
     private final DateDisplay dateDisplay;
 
-    @GetMapping
+    @GetMapping("/schedules")
+    public String all(@RequestParam(defaultValue = "") String q, Model model) {
+        String search = q.strip();
+        if (search.length() > 120) throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
+        model.addAttribute("search", search);
+        model.addAttribute("catalog", schedules.catalog(search));
+        model.addAttribute("scheduleZone", timeZone.getZoneId().getId());
+        return "topics/all-schedules";
+    }
+
+    private static String defaultName(Topic topic) {
+        String label = java.util.Objects.toString(topic.getName(), "Topic").replaceAll("\s+", " ").strip();
+        String suffix = " (#" + topic.getId() + ")";
+        return label.substring(0, Math.min(label.length(), TopicScheduleService.MAX_NAME_LENGTH - suffix.length())) + suffix;
+    }
+
+    @GetMapping(TOPIC_SCHEDULES)
     public String show(@PathVariable long topicId, @RequestParam(required = false) Long ruleId,
                        @RequestParam(required = false) String editReturn, Model model) {
         var topic = topic(topicId);
-        var rule = ruleId == null ? new TopicScheduleService.Rule(0, topicId, "", "0 9 * * *", true)
+        var rule = ruleId == null ? new TopicScheduleService.Rule(0, topicId, defaultName(topic), "* * * * *", true)
                 : schedules.find(topicId, ruleId).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
         populate(model, topic, rule, PageReturnPath.topicEditBack(editReturn, topicId));
         return "topics/schedules";
     }
 
-    @PostMapping
+    @PostMapping(TOPIC_SCHEDULES)
     public String save(@PathVariable long topicId, @RequestParam(defaultValue = "0") long ruleId,
                        @RequestParam String name, @RequestParam String expression,
                        @RequestParam(defaultValue = "false") boolean enabled, @RequestParam(required = false) String editReturn,
@@ -57,7 +73,7 @@ public class TopicScheduleController {
         return redirectToSchedules(topicId, back, redirect);
     }
 
-    @PostMapping("/{ruleId}/delete")
+    @PostMapping(TOPIC_SCHEDULES + "/{ruleId}/delete")
     public String delete(@PathVariable long topicId, @PathVariable long ruleId,
                          @RequestParam(required = false) String editReturn, RedirectAttributes redirect) {
         String back = PageReturnPath.topicEditBack(editReturn, topicId);
@@ -66,7 +82,7 @@ public class TopicScheduleController {
         return redirectToSchedules(topicId, back, redirect);
     }
 
-    @GetMapping("/preview")
+    @GetMapping(TOPIC_SCHEDULES + "/preview")
     @ResponseBody
     public ResponseEntity<Preview> preview(@PathVariable long topicId, @RequestParam String expression) {
         topic(topicId);

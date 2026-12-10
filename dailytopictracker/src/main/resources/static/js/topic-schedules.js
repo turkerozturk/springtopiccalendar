@@ -34,29 +34,37 @@
         const values = Array.from({ length: max - min + 1 }, (_, i) => i + min);
         const label = n => labels?.[n - min] ?? String(n);
         const contains = value => /^\d+$/.test(value) && values.includes(Number(value));
-        const field = create("fieldset", "rounded border p-2");
-        const legend = create("legend", "fs-6 fw-semibold float-none w-auto px-1 mb-0", name);
-        const modes = create("select", "form-select form-select-sm w-auto");
+        const field = create("fieldset", "schedule-field rounded border p-1");
+        const legend = create("legend", "small fw-semibold float-none w-auto px-1 mb-0", name);
+        const modes = create("select", "form-select form-select-sm");
         modes.setAttribute("aria-label", name + " mode");
-        for (const [value, text] of Object.entries({ any: "Any", select: "Selected values", step: "Every N",
+        for (const [value, text] of Object.entries({ any: "Any (*)", select: "Selected values", step: "Every N",
             range: "Range", custom: "Custom field" })) {
             modes.add(new Option(text, value));
         }
 
         const checks = create("div", "schedule-values mt-2");
+        const wildcard = create("button", "btn btn-sm schedule-value", "*");
+        wildcard.type = "button";
+        wildcard.setAttribute("aria-label", "Any " + name.toLowerCase());
+        wildcard.addEventListener("click", () => {
+            boxes.forEach(input => { input.checked = false; });
+            updateExpression();
+        });
+        checks.append(wildcard);
         const boxes = values.map(value => {
             const input = create("input", "btn-check");
             input.type = "checkbox";
             input.id = "cron-" + name.toLowerCase().replaceAll(" ", "-") + "-" + value;
             input.value = String(value);
-            const button = create("label", "btn btn-sm btn-outline-primary", label(value));
+            const button = create("label", "btn btn-sm schedule-value", label(value));
             button.htmlFor = input.id;
             checks.append(input, button);
             return input;
         });
         const step = numberSelect(name + " step", Array.from({ length: values.length }, (_, i) => i + 1));
         step.classList.add("mt-2");
-        const range = create("div", "flex-wrap align-items-center gap-2 mt-2");
+        const range = create("div", "flex-wrap align-items-center gap-1 mt-2");
         const start = numberSelect(name + " range start", values, label);
         const end = numberSelect(name + " range end", values, label);
         range.append(start, create("span", "small", "to"), end);
@@ -77,6 +85,7 @@
             const exact = token.split(",");
             if (token === "*") {
                 modes.value = "any";
+                boxes.forEach(input => { input.checked = false; });
             } else if (every && Number(every[1]) >= 1 && Number(every[1]) <= values.length) {
                 modes.value = "step";
                 step.value = String(Number(every[1]));
@@ -96,15 +105,18 @@
 
         function val() {
             switch (modes.value) {
-                case "select": return boxes.filter(input => input.checked).map(input => input.value).join(",");
+                case "select": {
+                    const selected = boxes.filter(input => input.checked).map(input => input.value);
+                    wildcard.setAttribute("aria-pressed", String(selected.length === 0));
+                    return selected.join(",") || "*";
+                }
                 case "step": return "*/" + step.value;
                 case "range": return start.value + "-" + end.value;
-                case "custom": return custom.value.trim();
+                case "custom": return custom.value.trim() || "*";
                 default: return "*";
             }
         }
 
-        boxes[0].checked = true;
         end.value = String(max);
         step.value = "2";
         field.append(legend, modes, checks, step, range, custom);

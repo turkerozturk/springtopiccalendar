@@ -34,8 +34,13 @@ public class UpcomingTrackerSettings {
         return value >= 0 && value <= MAX_DAYS ? value : DEFAULT_DAYS;
     }
 
+    public int pageSize() {
+        return Math.max(1, Math.min(100, settings.getInt("tracker.upcoming.pageSize", 100)));
+    }
+
     @Transactional
-    public void save(boolean enabled, int days, boolean schedules, int scheduleDays) {
+    public void save(boolean enabled, int days, boolean schedules, int scheduleDays, int size) {
+        if (pageSize() != size) writer.setValue("tracker.upcoming.pageSize", Integer.toString(size));
         if (enabled() != enabled) writer.setValue(ENABLED, Boolean.toString(enabled));
         if (days() != days) writer.setValue(DAYS, Integer.toString(days));
         if (schedulesEnabled() != schedules) writer.setValue("tracker.upcoming.includeSchedules", Boolean.toString(schedules));

@@ -7,6 +7,15 @@
     const categories = form.querySelector("#tracker-quick-add-category");
     const destination = form.querySelector("#tracker-quick-add-destination");
     const idleCaption = form.querySelector("[data-idle-claim]");
+    const splitSection = form.querySelector("[data-idle-split]");
+    const splitToggle = form.querySelector("[data-idle-split-toggle]");
+    const splitPlan = form.querySelector("[data-idle-split-plan]");
+    const splitRows = form.querySelector("[data-idle-split-rows]");
+    const splitAdd = form.querySelector("[data-idle-split-add]");
+    const splitEven = form.querySelector("[data-idle-split-even]");
+    const splitBalance = form.querySelector("[data-idle-split-balance]");
+    let allocations = [];
+    let amountsEdited = false;
     const newTopic = form.querySelector("[data-quick-add-new]");
     const emptyCategories = form.querySelector("[data-quick-add-no-categories]");
     const matches = form.querySelector("[data-quick-add-matches]");
@@ -28,12 +37,124 @@
         try { return JSON.parse(sessionStorage.getItem(draftKey)); } catch { return null; }
     }
 
-    function updateActions() {
-        go.disabled = busy || !selectedOption;
-        submit.disabled = busy || !(selectedOption || (canCreate && categories.value));
-        submit.textContent = idleClaim ? (selectedOption ? "Add time to today’s entry" : "Create topic & add time")
-            : canCreate && !selectedOption ? "Create topic & add for today" : "Add for today";
+    const captured = () => idleClaim ? (idleClaim.through - idleClaim.since) / 1000 : 0;
+    const allocated = () => allocations.reduce((sum, row) => sum + row.seconds, 0);
+    const splitMode = () => idleClaim && splitToggle.checked;
+
+    function selection() {
+        return {
+            topicId: selectedOption ? Number(selectedOption.dataset.topicId) : null,
+            name: name.value.trim(), categoryId: Number(categories.value) || null
+        };
     }
+
+    function updateActions() {
+        const hasTopic = selectedOption || (canCreate && categories.value);
+        go.disabled = busy || !selectedOption || Boolean(splitMode());
+        splitPlan.hidden = !splitMode();
+        splitToggle.disabled = busy || captured() < 2;
+        splitAdd.disabled = busy || !hasTopic || allocations.length >= Math.min(20, captured());
+        splitEven.disabled = busy || allocations.length < 2;
+        if (splitMode()) {
+            const left = captured() - allocated();
+            const valid = allocations.length >= 2 && left === 0 && allocations.every(row => row.seconds > 0);
+            submit.disabled = busy || !valid;
+            submit.textContent = "Save split";
+            splitBalance.textContent = left === 0 ? "All captured time allocated"
+                : window.dttDuration(Math.abs(left)) + (left > 0 ? " left to allocate" : " over the captured time");
+        } else {
+            submit.disabled = busy || !hasTopic;
+            submit.textContent = idleClaim ? (selectedOption ? "Add time to today’s entry" : "Create topic & add time")
+                : canCreate && !selectedOption ? "Create topic & add for today" : "Add for today";
+        }
+        splitRows.querySelectorAll("input, button").forEach(control => { control.disabled = busy || !splitMode(); });
+    }
+
+    function splitEvenly() {
+        if (!allocations.length) return;
+        const seconds = Math.floor(captured() / allocations.length);
+        const extra = captured() % allocations.length;
+        allocations.forEach((row, index) => { row.seconds = seconds + (index < extra ? 1 : 0); });
+    }
+
+    function renderAllocations() {
+        splitRows.replaceChildren(...allocations.map(row => {
+            const item = document.createElement("li");
+            item.className = "border rounded p-2";
+            const label = document.createElement("label");
+            label.className = "d-flex flex-wrap gap-2 justify-content-between align-items-center";
+            const title = document.createElement("span");
+            title.className = "text-break";
+            title.textContent = row.label;
+            const amount = document.createElement("input");
+            amount.type = "number";
+            amount.min = "1";
+            amount.step = "1";
+            amount.className = "form-control form-control-sm w-auto";
+            amount.style.maxWidth = "7rem";
+            amount.value = row.seconds || "";
+            amount.setAttribute("aria-label", "Seconds for " + row.label);
+            amount.addEventListener("input", () => {
+                const value = amount.valueAsNumber;
+                row.seconds = Number.isSafeInteger(value) && value > 0 ? value : 0;
+                amountsEdited = true;
+                updateActions();
+            });
+            label.append(title, amount, document.createTextNode(" s"));
+            const actions = document.createElement("div");
+            actions.className = "d-flex gap-2 mt-1";
+            for (const [text, action] of [
+                ["Use remaining", () => {
+                    row.seconds = Math.max(0, captured() - allocated() + row.seconds);
+                    amountsEdited = true;
+                    amount.value = row.seconds || "";
+                    updateActions();
+                }],
+                ["Remove", () => {
+                    allocations = allocations.filter(value => value !== row);
+                    if (!amountsEdited) splitEvenly();
+                    name.focus();
+                    renderAllocations();
+                }]
+            ]) {
+                const button = document.createElement("button");
+                button.type = "button";
+                button.className = "btn btn-sm btn-outline-secondary";
+                button.textContent = text;
+                button.addEventListener("click", action);
+                actions.append(button);
+            }
+            item.append(label, actions);
+            return item;
+        }));
+        updateActions();
+    }
+
+    function queueTopic() {
+        if (splitAdd.disabled) return;
+        const part = selection();
+        const duplicate = allocations.some(row => part.topicId != null ? row.topicId === part.topicId
+            : row.topicId == null && row.name.toLocaleLowerCase() === part.name.toLocaleLowerCase());
+        if (duplicate) {
+            status.textContent = "This topic is already in the split.";
+            return;
+        }
+        allocations.push({ ...part, label: selectedOption?.textContent ?? part.name,
+            seconds: Math.max(0, captured() - allocated()) });
+        if (!amountsEdited) splitEvenly();
+        name.value = "";
+        name.dispatchEvent(new Event("input"));
+        name.focus();
+        renderAllocations();
+    }
+
+    splitToggle.addEventListener("change", updateActions);
+    splitAdd.addEventListener("click", queueTopic);
+    splitEven.addEventListener("click", () => {
+        amountsEdited = false;
+        splitEvenly();
+        renderAllocations();
+    });
 
     async function loadCategories(signal) {
         if (categoriesLoaded) return;
@@ -141,8 +262,15 @@
         if (dialog.open || document.querySelector("dialog[open], .modal.show, .offcanvas.show")) return;
         savedChoice = draft();
         idleClaim = claim ?? savedChoice?.idle ?? null;
+        const recoveredSplit = idleClaim && savedChoice?.idle?.since === idleClaim.since
+            && savedChoice.idle.through === idleClaim.through && savedChoice.allocations?.length;
+        splitToggle.checked = Boolean(recoveredSplit);
+        allocations = recoveredSplit ? savedChoice.allocations : [];
+        amountsEdited = Boolean(recoveredSplit);
+        splitSection.hidden = !idleClaim;
+        renderAllocations();
         dialog.querySelector("#tracker-quick-add-keyboard").textContent = idleClaim
-            ? "Use the Up or Down arrow to select a result. Enter adds idle time to today’s entry."
+            ? "Use the Up or Down arrow to select a result. In a split, Enter queues the topic."
             : "Use the Up or Down arrow to select a result. Enter opens its category tracker.";
         idleCaption.hidden = !idleClaim;
         if (idleClaim) {
@@ -178,6 +306,9 @@
     });
     dialog.addEventListener("close", () => {
         idleClaim = null;
+        allocations = [];
+        amountsEdited = false;
+        renderAllocations();
         form.reset();
         clearSearch();
         status.textContent = "";
@@ -201,9 +332,10 @@
         if (event.isComposing || event.keyCode === 229 || busy ||
             event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
 
-        if (event.key === "Enter" && selectedOption) {
+        if (event.key === "Enter" && (selectedOption || splitMode())) {
             event.preventDefault();
-            if (idleClaim) form.requestSubmit(submit);
+            if (splitMode()) queueTopic();
+            else if (idleClaim) form.requestSubmit(submit);
             else go.click();
         } else if ((event.key === "ArrowDown" || event.key === "ArrowUp") && matches.childElementCount) {
             event.preventDefault();
@@ -228,6 +360,7 @@
     form.addEventListener("submit", async event => {
         event.preventDefault();
         if (submit.disabled) return;
+        const isSplit = Boolean(splitMode());
         busy = true;
         name.disabled = true;
         categories.disabled = true;
@@ -238,18 +371,21 @@
         status.textContent = "Adding…";
 
         try {
-            const response = await window.dttSession.write(endpoint, {
+            const response = await window.dttSession.write(endpoint + (isSplit ? "/split" : ""), {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({
-                    topicId: selectedOption ? Number(selectedOption.dataset.topicId) : null,
-                    name: name.value.trim(), categoryId: Number(categories.value) || null,
-                    listId, idle: idleClaim
-                })
+                body: JSON.stringify(isSplit ? { listId, idle: idleClaim, allocations: allocations.map(
+                    ({ topicId, name, categoryId, seconds }) => ({ topicId, name, categoryId, seconds })) }
+                    : { ...selection(), listId, idle: idleClaim })
             });
             if (response.status === 422) {
                 status.textContent = "Idle time changed. Close this dialog and use + to select the current time.";
                 try { sessionStorage.removeItem(draftKey); } catch {}
+                return;
+            }
+            if (isSplit && !response.ok) {
+                const problem = await response.json();
+                status.textContent = problem.message ?? "Could not save the split.";
                 return;
             }
             if (response.status === 409) {
@@ -268,10 +404,12 @@
             if (listId) next.searchParams.set("listId", listId);
             if (target === "category") next.searchParams.set("focusTopicId", result.topicId);
             next.searchParams.set("addedTopic", result.topicId);
-            if (!result.entryCreated) next.searchParams.set("existingToday", "1");
+            if (!isSplit && !result.entryCreated) next.searchParams.set("existingToday", "1");
             else next.searchParams.delete("existingToday");
             if (result.creditedSeconds) next.searchParams.set("creditedSeconds", result.creditedSeconds);
             else next.searchParams.delete("creditedSeconds");
+            if (isSplit) next.searchParams.set("allocatedEntries", result.allocatedEntries);
+            else next.searchParams.delete("allocatedEntries");
             location.assign(next);
             return;
         } catch (error) {
@@ -279,7 +417,7 @@
                 try {
                     sessionStorage.setItem(draftKey, JSON.stringify({
                         name: name.value, category: categories.value, topic: selectedOption?.dataset.topicId,
-                        destination: target, idle: idleClaim
+                        destination: target, idle: idleClaim, allocations: isSplit ? allocations : null
                     }));
                 } catch {}
                 window.dttSession.notice(error);
@@ -301,12 +439,14 @@
         const current = new URL(location.href);
         const result = document.getElementById("tracker-quick-add-result");
         const credited = Number(current.searchParams.get("creditedSeconds"));
-        result.textContent = credited > 0 ? window.dttDuration(credited) + " added to today’s entry."
+        const allocatedEntries = Number(current.searchParams.get("allocatedEntries"));
+        result.textContent = allocatedEntries > 1 ? window.dttDuration(credited) + " split across " + allocatedEntries + " entries."
+            : credited > 0 ? window.dttDuration(credited) + " added to today’s entry."
             : current.searchParams.has("existingToday") ? "Today's existing entry was kept." : "Not marked entry added for today.";
         result.hidden = false;
         cell?.classList.add("tracker-quick-added");
         requestAnimationFrame(() => (cell ?? row)?.scrollIntoView({ block: "nearest", inline: "center" }));
-        for (const key of ["addedTopic", "existingToday", "creditedSeconds"]) current.searchParams.delete(key);
+        for (const key of ["addedTopic", "existingToday", "creditedSeconds", "allocatedEntries"]) current.searchParams.delete(key);
         history.replaceState(history.state, "", current);
     }
 })();

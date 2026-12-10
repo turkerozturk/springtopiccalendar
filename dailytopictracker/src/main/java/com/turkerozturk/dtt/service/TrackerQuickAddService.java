@@ -15,6 +15,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 
@@ -81,6 +82,39 @@ public class TrackerQuickAddService {
     public Result add(Long topicId, String name, Long categoryId, Long listId, IdleClock.Claim idle) {
         long credited = idle == null ? 0 : idleClock.claim(idle);
         if (listId != null) lists.require(listId);
+        return addForDay(topicId, name, categoryId, listId, credited, LocalDate.now(clock.getZoneId()));
+    }
+
+    @Transactional
+    public SplitResult split(IdleClock.Claim idle, Long listId, List<Allocation> allocations) {
+        if (idle == null || allocations == null || allocations.size() < 2 || allocations.size() > 20) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Choose 2 to 20 topics for this split.");
+        }
+        long credited = idleClock.claim(idle);
+        long remainder = credited;
+        for (Allocation part : allocations) {
+            if (part == null || part.seconds() < 1 || part.seconds() > remainder) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Split amounts must add up to the captured idle time.");
+            }
+            remainder -= part.seconds();
+        }
+        if (remainder != 0) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Allocate the entire captured idle time.");
+        if (listId != null) lists.require(listId);
+
+        var day = LocalDate.now(clock.getZoneId());
+        var topicIds = new HashSet<Long>();
+        long firstTopicId = 0;
+        for (Allocation part : allocations) {
+            Result result = addForDay(part.topicId(), part.name(), part.categoryId(), listId, part.seconds(), day);
+            if (!topicIds.add(result.topicId())) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT, "Choose each topic only once.");
+            }
+            if (firstTopicId == 0) firstTopicId = result.topicId();
+        }
+        return new SplitResult(firstTopicId, credited, allocations.size());
+    }
+
+    private Result addForDay(Long topicId, String name, Long categoryId, Long listId, long credited, LocalDate today) {
         Topic topic;
         if (topicId != null) {
             topic = topics.findById(topicId).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
@@ -99,7 +133,6 @@ public class TrackerQuickAddService {
         if (listId != null) lists.add(listId, List.of(topic.getId()));
 
         var zone = clock.getZoneId();
-        LocalDate today = LocalDate.now(zone);
         long start = today.atStartOfDay(zone).toInstant().toEpochMilli();
         long end = today.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli();
         Entry entry = entries.findByTopicIdAndDateInterval(topic.getId(), start, end - 1).stream().findFirst().orElse(null);
@@ -134,5 +167,7 @@ public class TrackerQuickAddService {
     public record Match(long id, String name, String category, boolean exact) {}
     public record CategoryChoice(long id, String name, String group) {}
     public record ListChoice(long id, String name) {}
+    public record Allocation(Long topicId, String name, Long categoryId, long seconds) {}
+    public record SplitResult(long topicId, long creditedSeconds, int allocatedEntries) {}
     public record Result(long topicId, boolean entryCreated, long creditedSeconds) {}
 }

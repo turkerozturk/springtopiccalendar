@@ -10,6 +10,8 @@ import java.time.LocalDate;
 import java.time.ZonedDateTime;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Comparator;
+import java.util.Locale;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -45,6 +47,29 @@ public class TopicScheduleService {
         var now = ZonedDateTime.now(timeZone.getZoneId());
         return forTopic(topic).stream()
                 .map(rule -> new Summary(rule, rule.enabled() ? CronSchedule.parse(rule.expression()).next(now) : null))
+                .toList();
+    }
+
+    public record CatalogRow(String topicName, String categoryName, Summary schedule) {}
+
+    public List<CatalogRow> catalog(String search) {
+        var now = ZonedDateTime.now(timeZone.getZoneId());
+        String query = search.toLowerCase(Locale.ROOT);
+        Map<String, Optional<ZonedDateTime>> next = new HashMap<>();
+        return jdbc.query("""
+                SELECT r.*, t.name AS topic_name, c.name AS category_name FROM crontab r
+                JOIN topics t ON t.id = r.topic_id JOIN categories c ON c.id = t.category_id
+                ORDER BY t.name COLLATE NOCASE, r.id
+                """, Map.of(), (rs, i) -> {
+                    Rule rule = RULE_ROW.mapRow(rs, i);
+                    var occurrence = rule.enabled() ? next.computeIfAbsent(rule.expression(),
+                            expression -> Optional.ofNullable(CronSchedule.parse(expression).next(now))).orElse(null) : null;
+                    return new CatalogRow(rs.getString("topic_name"), rs.getString("category_name"), new Summary(rule, occurrence));
+                }).stream()
+                .filter(row -> query.isEmpty() || String.join(" ", row.topicName(), row.categoryName(),
+                        row.schedule().rule().name(), row.schedule().rule().expression()).toLowerCase(Locale.ROOT).contains(query))
+                .sorted(Comparator.comparing((CatalogRow row) -> !row.schedule().rule().enabled())
+                        .thenComparing(row -> row.schedule().next(), Comparator.nullsLast(Comparator.naturalOrder())))
                 .toList();
     }
 

@@ -114,7 +114,7 @@ public class EntryFilterController {
     private int nextRangeDays;
 
     @PostMapping("/upcoming")
-    public String applyUpcoming(@RequestParam(defaultValue = "30") int size,
+    public String applyUpcoming(@RequestParam(required = false) Integer size,
                                 @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
                                 @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate shownRangeStart,
                                 @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate referenceDate,
@@ -136,9 +136,10 @@ public class EntryFilterController {
         if (referenceDate != null && (referenceDate.getYear() < 1 || referenceDate.getYear() > 9999)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid reference date");
         }
-        upcomingSettings.save(includePredictions, predictionDays, includeSchedules, scheduleDays);
+        int pageSize = size == null ? upcomingSettings.pageSize() : Math.max(1, Math.min(100, size));
+        upcomingSettings.save(includePredictions, predictionDays, includeSchedules, scheduleDays, pageSize);
         var url = UriComponentsBuilder.fromPath("/entry-filter/upcoming")
-                .queryParam("size", Math.max(1, Math.min(100, size))).queryParam("tags", 1);
+                .queryParam("size", pageSize).queryParam("tags", 1);
         if (from != null) url.queryParam("from", from);
         if (referenceDate != null) url.queryParam("referenceDate", referenceDate);
         for (String key : List.of("includeTag", "excludeTag")) {
@@ -150,7 +151,7 @@ public class EntryFilterController {
     @GetMapping("/{view:upcoming|all-topics|list}")
     public String browseTopics(@PathVariable String view, Model model,
                                @RequestParam(defaultValue = "1") int page,
-                               @RequestParam(defaultValue = "30") int size,
+                               @RequestParam(name = "size", required = false) Integer requestedSize,
                                @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
                                @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate referenceDate,
                                @RequestParam(required = false) Long listId,
@@ -158,6 +159,7 @@ public class EntryFilterController {
                                @RequestParam(defaultValue = "false") boolean upcomingOnly,
                                @RequestParam(defaultValue = "false") boolean useProfile,
                                @RequestParam MultiValueMap<String, String> query) {
+        int size = requestedSize == null ? (view.equals("upcoming") ? upcomingSettings.pageSize() : 30) : requestedSize;
         boolean listView = view.equals("list");
         if (listView && listId == null) {
             return customLists.firstRootId().map(id -> "redirect:/entry-filter/list?listId=" + id)

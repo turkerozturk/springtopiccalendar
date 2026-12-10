@@ -1454,6 +1454,7 @@ background: radial-gradient(circle, var(--dtt-neutral-tint, var(--dtt-neutral)) 
     </table>
 
     </div> <!--/* end of table-wrapper */-->
+    <div th:if="${!pivotData.topicList.isEmpty()}" style="min-height: max(10rem, 65vh);" aria-hidden="true"></div>
     </div>
 
         <!--/* Eger hic topic yoksa bilgilendirici mesaj goster*/-->
@@ -2003,7 +2004,7 @@ new source repository URL is https://git.sheetjs.com/sheetjs/sheetjs*/-->
         <button type="submit" value="CLEAR" class="btn btn-sm btn-outline-danger">Move and clear time</button>
     </form>
 </dialog>
-<script defer th:src="@{/js/tracker-cell.js(v=10)}"></script>
+<script defer th:src="@{/js/tracker-cell.js(v=11)}"></script>
 <script defer th:src="@{/js/tracker-move.js}"></script>
 </body>
 </html>

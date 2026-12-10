@@ -11,6 +11,9 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
+import java.util.Map;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.server.ResponseStatusException;
 
 @RestController
 @RequestMapping("/entry-filter/quick-add")
@@ -37,6 +40,18 @@ public class TrackerQuickAddController {
     public TrackerQuickAddService.Result add(@RequestBody Selection selection) {
         return quickAdd.add(selection.topicId(), selection.name(), selection.categoryId(), selection.listId(), selection.idle());
     }
+
+    @PostMapping("/split")
+    public ResponseEntity<?> split(@RequestBody Split selection) {
+        try {
+            return ResponseEntity.ok(quickAdd.split(selection.idle(), selection.listId(), selection.allocations()));
+        } catch (ResponseStatusException error) {
+            return ResponseEntity.status(error.getStatusCode())
+                    .body(Map.of("message", error.getReason() == null ? "A selected topic or list is unavailable." : error.getReason()));
+        }
+    }
+
+    public record Split(IdleClock.Claim idle, Long listId, List<TrackerQuickAddService.Allocation> allocations) {}
 
     public record Selection(Long topicId, String name, Long categoryId, Long listId, IdleClock.Claim idle) {}
 }

@@ -1,16 +1,46 @@
 .schedule-page {
-    max-width: 70rem;
+    max-width: 78rem;
+    padding-block-end: calc(5rem + env(safe-area-inset-bottom, 0px));
+}
+
+.schedule-fields {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: .35rem;
+    align-items: start;
+}
+
+@media (min-width: 768px) {
+    .schedule-fields {
+        grid-template-columns: repeat(5, minmax(0, 1fr));
+    }
+}
+
+.schedule-field {
+    min-width: 0;
 }
 
 .schedule-values {
     display: flex;
     flex-wrap: wrap;
-    gap: .35rem;
-    max-block-size: 9rem;
+    gap: .18rem;
+    max-block-size: 7rem;
     overflow: auto;
-    padding: .2rem;
+    padding: .12rem;
 }
 
-.schedule-values label {
-    min-width: 3rem;
+.schedule-values .schedule-value {
+    min-width: 1.55rem;
+    padding: .12rem .24rem;
+    border-color: var(--bs-border-color);
+    line-height: 1.2;
+    font-size: .78rem;
+}
+
+.schedule-values .btn-check:checked + .schedule-value,
+.schedule-values .schedule-value[aria-pressed="true"] {
+    color: #151515;
+    background: #cfe2ff;
+    border-color: #557bb6;
+    font-weight: 700;
 }
