@@ -453,7 +453,7 @@
         }
         moving = true;
         try {
-            const result = await request(dialog.dataset.cellUrl + "/move", "POST", {
+            const payload = {
                 entryId: source.dataset.entryId,
                 sourceTopicId: source.dataset.topicId,
                 sourceDate: source.dataset.dateLocal,
@@ -461,7 +461,23 @@
                 targetDate: target.dataset.dateLocal,
                 upcomingFrom: container.dataset.trackerUpcomingFrom,
                 ...rangeData()
-            });
+            };
+            const send = () => request(dialog.dataset.cellUrl + "/move", "POST", payload);
+            let result;
+            try {
+                result = await send();
+            } catch (error) {
+                if (error.status !== 428) throw error;
+                const choice = document.getElementById("tracker-move-time");
+                if (!choice) throw error;
+                choice.returnValue = "cancel";
+                choice.showModal();
+                const policy = await new Promise(resolve =>
+                    choice.addEventListener("close", () => resolve(choice.returnValue), { once: true }));
+                if (policy === "cancel") return;
+                payload.timePolicy = policy;
+                result = await send();
+            }
             paintCell(source, null, result.source.predictionDate, result.source.stats, false);
             paintCell(target, result.target, result.target.predictionDate, result.target.stats, false);
             if (source.closest("tr") !== target.closest("tr")) notifyRow(source, result.source.stats);
@@ -471,6 +487,7 @@
         } catch (error) {
             const message = error.status === 422
                 ? "The move would put a follow-up before its source. Move the related entry first or remove the link."
+                : error.status === 423 ? "Stop the entry’s timer before moving it."
                 : error.status === 409 ? "The target is occupied or the source changed. Refresh the tracker and try again."
                 : "Could not confirm the move. Refresh the tracker before retrying.";
             announce(message, true);

@@ -111,6 +111,18 @@
             <a class="btn btn-sm btn-outline-secondary" th:href="@{/alarm-sounds}">Manage alarm sounds</a>
         </form>
 
+        <form class="d-flex flex-wrap align-items-end gap-2 my-3" th:action="@{/settings/entry-time-move}" method="post">
+            <div>
+                <label for="entry-time-move" class="form-label mb-1">Recorded time when moving an entry</label>
+                <select id="entry-time-move" name="policy" class="form-select form-select-sm">
+                    <option value="ASK" th:selected="${@entryTimeMove.policy().name() == 'ASK'}">Ask before moving recorded time</option>
+                    <option value="KEEP" th:selected="${@entryTimeMove.policy().name() == 'KEEP'}">Move duration and count with the entry</option>
+                    <option value="CLEAR" th:selected="${@entryTimeMove.policy().name() == 'CLEAR'}">Clear duration and count on move</option>
+                </select>
+            </div>
+            <button class="btn btn-sm btn-outline-primary" type="submit">Save</button>
+        </form>
+
         <form class="my-3" th:action="@{/settings/attachments}" method="post">
             <fieldset>
                 <legend class="fs-6 fw-semibold">Attachment storage</legend>

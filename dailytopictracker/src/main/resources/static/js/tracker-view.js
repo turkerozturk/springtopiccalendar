@@ -35,7 +35,8 @@
     const dayColumns = {
         "last-done": ".right-frozen-last-done",
         "first-warn": ".right-frozen-first-warn",
-        upcoming: ".right-frozen-upcoming"
+        upcoming: ".right-frozen-upcoming",
+        schedule: ".right-frozen-schedule"
     };
     let collator;
     try {

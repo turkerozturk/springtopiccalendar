@@ -123,12 +123,22 @@
                 <input class="form-check-input mt-0" type="checkbox" name="includePredictions" value="true"
                        th:checked="${trackerPredictionEnd != null}"> Include predicted topics
             </label>
-            <label for="tracker-prediction-days">Days after today</label>
+            <label for="tracker-prediction-days">Days after reference date</label>
             <input class="form-control form-control-sm tracker-topic-size" id="tracker-prediction-days"
                    name="predictionDays" type="number" min="0" th:max="${trackerPredictionMaxDays}" required
                    th:value="${trackerPredictionDays}">
             <span class="small text-body-secondary" th:if="${trackerPredictionEnd != null}"
                   th:text="|Through ${@dateDisplay.format(trackerPredictionEnd)}|"></span>
+        </div>
+        <div th:if="${trackerMode == 'upcoming'}" class="d-flex flex-wrap align-items-center gap-2 w-100">
+            <label class="d-flex gap-1 align-items-center">
+                <input class="form-check-input mt-0" type="checkbox" name="includeSchedules" value="true"
+                       th:checked="${trackerIncludeSchedules}"> Include scheduled topics
+            </label>
+            <label for="tracker-schedule-days">Schedule days after reference date</label>
+            <input class="form-control form-control-sm tracker-topic-size" id="tracker-schedule-days"
+                   name="scheduleDays" type="number" min="0" th:max="${trackerPredictionMaxDays}" required
+                   th:value="${trackerScheduleDays}">
         </div>
         <div th:if="${selectedList != null}" class="d-flex flex-wrap gap-3 w-100">
             <label><input type="checkbox" name="upcomingOnly" value="true" th:checked="${listUpcomingOnly}"> Upcoming only</label>
@@ -137,7 +147,7 @@
     </form>
     <p th:if="${trackerReferenceDate != null}" class="tracker-date-help small text-body-secondary mb-2">
         <span id="tracker-reference-hint" th:text="${selectedList == null ?
-            'Entries start at the reference date. Predictions start today.' :
+            'Entries, predictions and schedules use the reference date.' :
             'Upcoming only matches topics with an entry on or after the reference date.'}"></span>
         <span id="tracker-start-hint">Leave Start date empty to show the reference week.</span>
     </p>
@@ -162,6 +172,7 @@
         <option value="last-done">Last Done Day</option>
         <option value="first-warn">First Warn Day</option>
         <option value="upcoming">Upcoming Note Day</option>
+        <option value="schedule">Next Schedule Day</option>
         <option value="category" th:if="${filterDto.categoryId == null}">Category</option>
     </select>
     <button type="button" id="tracker-sort-direction" class="btn btn-sm btn-outline-secondary"
@@ -178,6 +189,7 @@
             <label><input type="checkbox" data-tracker-heading="last-done" checked> Last Done Day</label>
             <label><input type="checkbox" data-tracker-heading="first-warn" checked> First Warn Day</label>
             <label><input type="checkbox" data-tracker-heading="upcoming" checked> Upcoming Note Day</label>
+            <label><input type="checkbox" data-tracker-heading="schedule" checked> Next Schedule Day</label>
         </fieldset>
     </details>
 </div>

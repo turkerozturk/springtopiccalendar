@@ -24,7 +24,8 @@
             const { trackerPredictionStart: predictionStart, trackerPredictionEnd: predictionEnd } = table.dataset;
             const includedPrediction = predictionEnd && predictionDate &&
                 predictionDate >= predictionStart && predictionDate <= predictionEnd;
-            if (stillUpcoming === false && !includedPrediction) window.location.reload();
+            const includedSchedule = event.target.closest("tr")?.dataset.includedSchedule === "true";
+            if (stillUpcoming === false && !includedPrediction && !includedSchedule) window.location.reload();
         });
     }
 

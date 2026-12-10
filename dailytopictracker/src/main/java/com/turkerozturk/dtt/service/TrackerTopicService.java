@@ -37,7 +37,7 @@ public class TrackerTopicService {
 
     @Transactional(readOnly = true)
     public Page<Topic> browse(Long listId, Long profileId, Long entryFrom, Long predictionFrom, Long predictionThrough,
-                              List<String> include, List<String> exclude,
+                              List<Long> scheduleIds, List<String> include, List<String> exclude,
                               int pageIndex, int size) {
         var filter = new StringBuilder(" FROM topics t WHERE 1=1");
         var params = new MapSqlParameterSource();
@@ -61,6 +61,11 @@ public class TrackerTopicService {
             if (predictionThrough != null) {
                 filter.append(" OR t.prediction_date_millis_ymd BETWEEN :predictionFrom AND :predictionThrough");
                 params.addValue("predictionFrom", predictionFrom).addValue("predictionThrough", predictionThrough);
+            }
+            if (!scheduleIds.isEmpty()) {
+                // One parameter keeps the filter below SQLite's bind limit even for very large topic lists.
+                filter.append(" OR t.id IN (SELECT value FROM json_each(:scheduleIds))");
+                params.addValue("scheduleIds", scheduleIds.toString());
             }
             filter.append(")");
         }

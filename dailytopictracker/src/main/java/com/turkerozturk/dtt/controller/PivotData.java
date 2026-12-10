@@ -48,19 +48,21 @@ public class PivotData {
     private Map<Long, Map<LocalDate, List<EntryDto>>> pivotMapDto;
     private Map<Long, Integer> topicEntryCount;
     private Map<Long, Map<LocalDate, String>> scheduledDays;
+    private Map<Long, LocalDate> nextScheduleDays;
     private Map<Long, Integer> status1Counts;  // Her topic için toplam status=1 sayısı
 
     public PivotData(List<LocalDate> dateRange,
                      List<Topic> topicList,
                      Map<Long, Map<LocalDate, List<Entry>>> pivotMap,
                      Map<Long, Integer> topicEntryCount,
-                     Map<Long, Map<LocalDate, String>> scheduledDays) {
+                     Map<Long, Map<LocalDate, String>> scheduledDays, Map<Long, LocalDate> nextScheduleDays) {
         this.dateRange = dateRange;
         this.topicList = topicList;
         //this.pivotMap = pivotMap;
         this.pivotMapDto = getPivotMapDto(pivotMap);
         this.topicEntryCount = topicEntryCount;
         this.scheduledDays = scheduledDays;
+        this.nextScheduleDays = nextScheduleDays;
         this.status1Counts = calculateStatus1Counts(pivotMap);
     }
 

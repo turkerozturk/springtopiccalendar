@@ -52,7 +52,7 @@ public class EntryTimerController {
         if (request.runId() == null || request.seconds() < 1 || request.seconds() > CountdownSettings.MAX_SECONDS) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
         }
-        return Map.of("deadline", stopwatches.reserveCountdown(request.runId(), request.seconds()));
+        return Map.of("deadline", stopwatches.reserveCountdown(request.runId(), request.seconds(), request.entryId()));
     }
 
     @DeleteMapping("/entry-timers/countdown/{runId}")
@@ -62,5 +62,5 @@ public class EntryTimerController {
     }
 
     public record Start(UUID runId, long entryId) {}
-    public record Countdown(UUID runId, int seconds) {}
+    public record Countdown(UUID runId, int seconds, Long entryId) {}
 }

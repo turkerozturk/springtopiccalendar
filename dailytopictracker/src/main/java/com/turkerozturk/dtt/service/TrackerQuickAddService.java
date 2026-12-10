@@ -113,6 +113,7 @@ public class TrackerQuickAddService {
         if (credited > 0) {
             try {
                 entry.setDurationSeconds(Math.addExact(entry.getDurationSeconds() == null ? 0 : entry.getDurationSeconds(), credited));
+                entry.setDurationCount(Math.incrementExact(entry.getDurationCount()));
             } catch (ArithmeticException overflow) {
                 throw new ResponseStatusException(HttpStatus.CONFLICT, "Entry duration would exceed its maximum");
             }

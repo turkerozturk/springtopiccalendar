@@ -31,6 +31,7 @@ import com.turkerozturk.dtt.helper.DateDisplay;
 import com.turkerozturk.dtt.attachments.AttachmentSettings;
 import com.turkerozturk.dtt.helper.EntityIcons;
 import com.turkerozturk.dtt.helper.TrackerAppearance;
+import com.turkerozturk.dtt.helper.EntryTimeMove;
 import com.turkerozturk.dtt.service.SettingService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -50,6 +51,7 @@ public class SettingController {
     private final SettingService settingService;
     private final SettingHelper settingHelper;
     private final TrackerAppearance trackerAppearance;
+    private final EntryTimeMove entryTimeMove;
     private final CountdownSettings countdownSettings;
     private final DateDisplay dateDisplay;
     private final AttachmentSettings attachmentSettings;
@@ -96,6 +98,12 @@ public class SettingController {
                                           @RequestParam(defaultValue = "false") boolean showTags) {
         settingService.setValue(TopicTreeController.SHOW_DATE, Boolean.toString(showLastEntryDate));
         settingService.setValue(TopicTreeController.SHOW_TAGS, Boolean.toString(showTags));
+        return "redirect:/settings";
+    }
+
+    @PostMapping("/entry-time-move")
+    public String setEntryTimeMove(@RequestParam EntryTimeMove.Policy policy) {
+        entryTimeMove.save(policy);
         return "redirect:/settings";
     }
 

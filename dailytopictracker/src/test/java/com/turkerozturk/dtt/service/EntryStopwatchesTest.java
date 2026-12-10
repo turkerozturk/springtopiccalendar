@@ -22,14 +22,16 @@ class EntryStopwatchesTest {
         Flyway.configure().dataSource(source).load().migrate();
         var db = new JdbcTemplate(source);
         var tx = new TransactionTemplate(new DataSourceTransactionManager(source));
-        var timers = new EntryStopwatches(db);
+        var timers = new EntryStopwatches(db, new EntryTimeCredits(db, new com.turkerozturk.dtt.component.AppTimeZoneProvider() {
+            @Override public java.time.ZoneId getZoneId() { return java.time.ZoneOffset.UTC; }
+        }, null));
         db.update("INSERT INTO category_groups(id,name,priority,background_color) VALUES (1,'Group',0,'#ffffff')");
         db.update("INSERT INTO categories(id,name,category_group_number) VALUES (1,'Category',1)");
         db.update("INSERT INTO topics(id,name,category_id) VALUES (1,'One',1),(2,'Two',1)");
         db.update("INSERT INTO entries(id,topic_id,date_millis_ymd,status) VALUES (1,1,1,0),(2,1,2,0),(3,2,1,0)");
 
         var countdown = UUID.randomUUID();
-        tx.execute(status -> timers.reserveCountdown(countdown, 60));
+        tx.execute(status -> timers.reserveCountdown(countdown, 60, null));
         assertThrows(ResponseStatusException.class, () -> tx.execute(status -> timers.start(1, UUID.randomUUID())));
         timers.releaseCountdown(countdown);
         var first = UUID.randomUUID();
@@ -38,7 +40,7 @@ class EntryStopwatchesTest {
         assertThrows(ResponseStatusException.class, () -> tx.execute(status -> timers.start(2, UUID.randomUUID())));
         tx.execute(status -> timers.start(3, other));
         assertEquals(2, timers.running().size());
-        assertThrows(ResponseStatusException.class, () -> tx.execute(status -> timers.reserveCountdown(countdown, 60)));
+        assertThrows(ResponseStatusException.class, () -> tx.execute(status -> timers.reserveCountdown(countdown, 60, null)));
 
         db.update("UPDATE entry_stopwatches SET credited_at = credited_at - 61000");
         tx.executeWithoutResult(status -> timers.checkpoint());

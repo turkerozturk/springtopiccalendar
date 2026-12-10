@@ -414,6 +414,7 @@ background: radial-gradient(circle, var(--dtt-neutral-tint, var(--dtt-neutral)) 
         #pivot-table[data-compact-headings~="prediction"] { --tracker-prediction-width: 35px; }
         #pivot-table[data-compact-headings~="last-done"] { --tracker-last-done-width: 42px; }
         #pivot-table[data-compact-headings~="first-warn"] { --tracker-first-warn-width: 42px; }
+        #pivot-table[data-compact-headings~="schedule"] { --tracker-schedule-width: 42px; }
         #pivot-table[data-compact-headings~="upcoming"] { --tracker-upcoming-width: 42px; }
 
         .scrollbar-top::-webkit-scrollbar {
@@ -532,6 +533,15 @@ background: radial-gradient(circle, var(--dtt-neutral-tint, var(--dtt-neutral)) 
           right: 100px; /* sütun genişliğine göre ayarla */
           z-index: 2;
         }
+
+        #pivot-table .right-frozen-schedule {
+          min-width: var(--tracker-schedule-width, 75px);
+          text-align: center;
+          font-variant-numeric: tabular-nums;
+        }
+        #pivot-table .tracker-schedule-day { background: var(--dtt-schedule, #f7c8e7); }
+        #pivot-table[data-show-schedules="false"] .tracker-schedule-day { background: transparent; }
+        #pivot-table[data-show-schedules="false"] .tracker-schedule-day > span { visibility: hidden; }
 
         /* sağdan 6. sütun */
         #pivot-table .right-frozen-weekly {
@@ -1049,6 +1059,7 @@ background: radial-gradient(circle, var(--dtt-neutral-tint, var(--dtt-neutral)) 
 
             <col class="right-frozen-first-warn hidden-col">
             <col class="right-frozen-upcoming">
+            <col class="right-frozen-schedule">
             <col class="right-frozen-weekly">
 
             <col class="right-frozen-entries">
@@ -1237,6 +1248,13 @@ background: radial-gradient(circle, var(--dtt-neutral-tint, var(--dtt-neutral)) 
                 </button>
             </th>
 
+            <th class="right-frozen-schedule tracker-schedule-day" scope="col">
+                <button type="button" class="tracker-sort-button" data-tracker-sort="schedule" data-compact-label="S"
+                        aria-label="Sort by Next Schedule Day" title="Days from today to the next matching schedule date">
+                    <span class="tracker-heading">Next<br>Schedule<br>(day)</span>
+                </button>
+            </th>
+
             <th class="right-frozen-weekly prevent-select text-center" style="vertical-align: middle;" title="Weekly Calendar View">📅</th>
 
             <th class="right-frozen-entries prevent-select text-center" style="vertical-align: middle;" title="List Entries">☰</th>
@@ -1257,7 +1275,7 @@ background: radial-gradient(circle, var(--dtt-neutral-tint, var(--dtt-neutral)) 
         <!--/* Eger en az bir topic varsa */-->
         <!--/* Her topic için bir satır */-->
         <tr th:each="topic, iStat : ${pivotData.topicList}"
-            th:attr="data-tracker-topic=${topic.name},data-tracker-pinned=${topic.pinned},data-tracker-topic-id=${topic.id},data-tracker-category-id=${topic.category.id}"
+            th:attr="data-tracker-topic=${topic.name},data-tracker-pinned=${topic.pinned},data-tracker-topic-id=${topic.id},data-tracker-category-id=${topic.category.id},data-included-schedule=${trackerScheduleTopicIds != null and trackerScheduleTopicIds.contains(topic.id)}"
             th:with="topicIcon=${entityIconsEnabled == true ? @entityIcons.find(topic.iconKey) : null}">
 
             <!--/* ilk sütun Topic adı (sütun sırasını değiştirme veya scriptin bozulmaması için orayı güncelle) */-->
@@ -1390,6 +1408,13 @@ background: radial-gradient(circle, var(--dtt-neutral-tint, var(--dtt-neutral)) 
                 <td th:replace="~{view-tracker/row-stats :: day('neutral', ${stats.neutral}, 'right-frozen-upcoming', 'upcoming-note')}"></td>
             </th:block>
 
+            <td class="right-frozen-schedule" th:with="day=${pivotData.nextScheduleDays.get(topic.id)},
+                 offset=${day == null ? null : T(java.time.temporal.ChronoUnit).DAYS.between(today, day)}"
+                th:classappend="${day == null ? '' : 'tracker-schedule-day'}"
+                th:data-tracker-day="${offset}" th:title="${day == null ? null : @dateDisplay.format(day)}">
+                <span class="tracker-day-number" th:if="${offset != null}" th:text="${offset}"></span>
+            </td>
+
             <td class="right-frozen-weekly prevent-select">
 
                 <a
@@ -1434,7 +1459,7 @@ background: radial-gradient(circle, var(--dtt-neutral-tint, var(--dtt-neutral)) 
         <!--/* Eger hic topic yoksa bilgilendirici mesaj goster*/-->
         <p th:if="${trackerMode != null and trackerPage.empty}" class="alert alert-light text-center">
             <span th:if="${trackerMode == 'upcoming'}"
-                  th:text="|No topics with entries on or after ${trackerReferenceDate} match the current filters.|"></span>
+                  th:text="|No topics match the filters for reference date ${@dateDisplay.format(trackerReferenceDate)}.|"></span>
             <span th:if="${trackerMode == 'all-topics'}">No topics match the current filters.</span>
             <span th:if="${trackerMode == 'list'}">No topics in this list match the current filters.</span>
         </p>
@@ -1757,6 +1782,7 @@ $(document).ready(function () {
       "right-frozen-last-done",
       "right-frozen-first-warn",
       "right-frozen-upcoming",
+      "right-frozen-schedule",
       "right-frozen-weekly",
       "right-frozen-entries",
       "right-frozen-pin",
@@ -1956,9 +1982,9 @@ new source repository URL is https://git.sheetjs.com/sheetjs/sheetjs*/-->
 <script defer th:src="@{/js/tracker-weight.js}"></script>
 
 <script th:if="${trackerMode != null}" defer th:src="@{/js/topic-tag-filter.js}"></script>
-<script th:if="${trackerMode != null}" defer th:src="@{/js/tracker-topic-views.js(v=2)}"></script>
+<script th:if="${trackerMode != null}" defer th:src="@{/js/tracker-topic-views.js(v=3)}"></script>
 <script th:if="${selectedList != null}" defer th:src="@{/js/custom-list-tracker.js}"></script>
-<script defer th:src="@{/js/tracker-view.js(v=4)}"></script>
+<script defer th:src="@{/js/tracker-view.js(v=5)}"></script>
 <p id="tracker-move-status" class="tracker-move-status" role="status" hidden></p>
 <dialog id="tracker-move-alert" class="tracker-move-alert" aria-labelledby="tracker-move-alert-title"
         aria-describedby="tracker-move-alert-message">
@@ -1968,7 +1994,16 @@ new source repository URL is https://git.sheetjs.com/sheetjs/sheetjs*/-->
         <button type="submit" class="btn btn-primary btn-sm" autofocus>OK</button>
     </form>
 </dialog>
-<script defer th:src="@{/js/tracker-cell.js(v=9)}"></script>
+<dialog id="tracker-move-time" class="tracker-move-alert" aria-labelledby="tracker-move-time-title">
+    <h2 class="h6" id="tracker-move-time-title">Move recorded time?</h2>
+    <p>This entry has a duration or time-additions count.</p>
+    <form method="dialog" class="d-flex flex-wrap gap-2 justify-content-end">
+        <button type="submit" value="cancel" class="btn btn-sm btn-secondary" autofocus>Cancel</button>
+        <button type="submit" value="KEEP" class="btn btn-sm btn-primary">Move with time</button>
+        <button type="submit" value="CLEAR" class="btn btn-sm btn-outline-danger">Move and clear time</button>
+    </form>
+</dialog>
+<script defer th:src="@{/js/tracker-cell.js(v=10)}"></script>
 <script defer th:src="@{/js/tracker-move.js}"></script>
 </body>
 </html>

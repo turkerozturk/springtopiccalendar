@@ -121,9 +121,12 @@ public class EntryFilterController {
                                 @RequestParam(defaultValue = "0") int referenceStep,
                                 @RequestParam(defaultValue = "false") boolean includePredictions,
                                 @RequestParam int predictionDays,
+                                @RequestParam(defaultValue = "false") boolean includeSchedules,
+                                @RequestParam(defaultValue = "30") int scheduleDays,
                                 @RequestParam MultiValueMap<String, String> query) {
-        if (Math.abs((long) referenceStep) > 1 || predictionDays < 0 || predictionDays > UpcomingTrackerSettings.MAX_DAYS) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid prediction window or reference step");
+        if (Math.abs((long) referenceStep) > 1 || predictionDays < 0 || predictionDays > UpcomingTrackerSettings.MAX_DAYS
+                || scheduleDays < 0 || scheduleDays > UpcomingTrackerSettings.MAX_DAYS) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid upcoming window or reference step");
         }
         if (referenceStep != 0) {
             LocalDate base = referenceDate == null ? LocalDate.now(timeZoneProvider.getZoneId()) : referenceDate;
@@ -133,7 +136,7 @@ public class EntryFilterController {
         if (referenceDate != null && (referenceDate.getYear() < 1 || referenceDate.getYear() > 9999)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid reference date");
         }
-        upcomingSettings.save(includePredictions, predictionDays);
+        upcomingSettings.save(includePredictions, predictionDays, includeSchedules, scheduleDays);
         var url = UriComponentsBuilder.fromPath("/entry-filter/upcoming")
                 .queryParam("size", Math.max(1, Math.min(100, size))).queryParam("tags", 1);
         if (from != null) url.queryParam("from", from);
@@ -186,13 +189,18 @@ public class EntryFilterController {
         Long entryFrom = upcoming ? reference.atStartOfDay(zone).toInstant().toEpochMilli() : null;
         int predictionDays = listView || !upcoming ? 0 : upcomingSettings.days();
         boolean includePredictions = !listView && upcoming && upcomingSettings.enabled();
-        LocalDate predictionStart = includePredictions ? today : null;
+        LocalDate predictionStart = includePredictions ? reference : null;
         LocalDate predictionEnd = predictionStart == null ? null : predictionStart.plusDays(predictionDays);
         if (predictionEnd != null && predictionEnd.isAfter(LAST_DATE)) predictionEnd = LAST_DATE;
         Long predictionFrom = predictionStart == null ? null : predictionStart.atStartOfDay(zone).toInstant().toEpochMilli();
         Long predictionThrough = predictionEnd == null ? null : predictionEnd.atStartOfDay(zone).toInstant().toEpochMilli();
+        boolean includeSchedules = !listView && upcoming && upcomingSettings.schedulesEnabled();
+        int scheduleDays = upcomingSettings.scheduleDays();
+        LocalDate scheduleEnd = reference.plusDays(scheduleDays);
+        List<Long> scheduleIds = includeSchedules ? schedules.nextDays(null, reference).entrySet().stream()
+                .filter(entry -> !entry.getValue().isAfter(scheduleEnd)).map(Map.Entry::getKey).toList() : List.of();
         var topics = trackerTopics.browse(listView ? listId : null, profile == null ? null : profile.getId(), entryFrom,
-                predictionFrom, predictionThrough, include, exclude,
+                predictionFrom, predictionThrough, scheduleIds, include, exclude,
                 Math.max(1, page) - 1, Math.max(1, Math.min(100, size)));
 
         List<Topic> rows = new ArrayList<>(topics.getContent());
@@ -275,6 +283,9 @@ public class EntryFilterController {
         model.addAttribute("trackerPredictionStart", predictionStart);
         model.addAttribute("trackerPredictionEnd", predictionEnd);
         model.addAttribute("trackerPredictionDays", predictionDays);
+        model.addAttribute("trackerIncludeSchedules", includeSchedules);
+        model.addAttribute("trackerScheduleTopicIds", new HashSet<>(scheduleIds));
+        model.addAttribute("trackerScheduleDays", scheduleDays);
         model.addAttribute("trackerPredictionMaxDays", UpcomingTrackerSettings.MAX_DAYS);
         model.addAttribute("trackerRangeStart", referenceControls ? from : start);
         model.addAttribute("trackerMaxRangeStart", lastStart);
@@ -832,9 +843,10 @@ public class EntryFilterController {
 
         // --- 5) sorted topic list for the UI ---
         var scheduledDays = schedules.matchingDays(topicMap.keySet(), dateRange);
+        var nextScheduleDays = schedules.nextDays(topicMap.keySet(), java.time.ZonedDateTime.now(timeZoneProvider.getZoneId()));
         List<Topic> topicList = new ArrayList<>(topicMap.values());
         if (keepTopicOrder) {
-            return new PivotData(dateRange, topicList, pivotMap, topicEntryCount, scheduledDays);
+            return new PivotData(dateRange, topicList, pivotMap, topicEntryCount, scheduledDays, nextScheduleDays);
         }
 
         // 1) Locale nesnesi
@@ -866,7 +878,7 @@ public class EntryFilterController {
 
 
 
-        return new PivotData(dateRange, sortedTopics, pivotMap, topicEntryCount, scheduledDays);
+        return new PivotData(dateRange, sortedTopics, pivotMap, topicEntryCount, scheduledDays, nextScheduleDays);
     }
 
 

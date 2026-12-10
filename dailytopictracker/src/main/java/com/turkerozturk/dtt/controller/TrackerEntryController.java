@@ -2,6 +2,8 @@ package com.turkerozturk.dtt.controller;
 
 import com.turkerozturk.dtt.component.AppTimeZoneProvider;
 import com.turkerozturk.dtt.entity.Entry;
+import com.turkerozturk.dtt.helper.EntryTimeMove;
+import com.turkerozturk.dtt.service.EntryTimeCredits;
 import com.turkerozturk.dtt.followup.EntryFollowups;
 import com.turkerozturk.dtt.dto.TrackerRowStats;
 import com.turkerozturk.dtt.entity.Note;
@@ -38,6 +40,8 @@ public class TrackerEntryController {
 
     private final EntryRepository entryRepository;
     private final EntryFollowups followups;
+    private final EntryTimeCredits timeCredits;
+    private final EntryTimeMove timeMove;
     private final EntryService entryService;
     private final TopicService topicService;
     private final AppTimeZoneProvider timeZoneProvider;
@@ -132,19 +136,37 @@ public class TrackerEntryController {
         boolean newSave = entryRepository.claimCountdownSave(request.runId().toString(), id) != 0;
         Entry entry = findCellEntry(id, request.topicId(), request.localDate());
         if (newSave) {
-            long previous = entry.getDurationSeconds() == null ? 0 : entry.getDurationSeconds();
-            try {
-                entry.setDurationSeconds(Math.addExact(previous, request.seconds()));
-            } catch (ArithmeticException overflow) {
-                throw new ResponseStatusException(HttpStatus.CONFLICT, "Entry duration would exceed its maximum");
-            }
-            entryRepository.saveAndFlush(entry);
+            var intervals = request.intervals() == null ? java.util.List.<EntryTimeCredits.Interval>of() : request.intervals();
+            validateIntervals(intervals, request.seconds());
+            long started = intervals.isEmpty() ? 0 : intervals.get(0).start();
+            timeCredits.credit(entry.getId(), started, intervals, request.seconds(), null);
         }
-        return new CountdownResult(entry.getId(), entry.getDurationSeconds());
+        var totals = timeCredits.totals(entry.getId());
+        return new CountdownResult(entry.getId(), totals.durationSeconds(), totals.durationCount());
     }
 
-    public record CountdownResult(Long entryId, Long durationSeconds) {}
-    public record CountdownSave(UUID runId, Long topicId, LocalDate localDate, int seconds) {}
+    private static void validateIntervals(java.util.List<EntryTimeCredits.Interval> intervals, int seconds) {
+        if (intervals.isEmpty()) return; // Pending countdowns from earlier versions are attached to the original entry.
+        long latest = System.currentTimeMillis() + 5_000;
+        long previousEnd = 0;
+        long milliseconds = 0;
+        for (var segment : intervals) {
+            if (segment == null || segment.start() < previousEnd || segment.end() <= segment.start() || segment.end() > latest
+                    || segment.end() - segment.start() >= (seconds + 1L) * 1000) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid countdown interval");
+            }
+            milliseconds += segment.end() - segment.start();
+            if (milliseconds >= (seconds + 1L) * 1000) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid countdown total");
+            }
+            previousEnd = segment.end();
+        }
+        if (milliseconds / 1000 != seconds) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid countdown total");
+    }
+
+    public record CountdownResult(Long entryId, Long durationSeconds, long durationCount) {}
+    public record CountdownSave(UUID runId, Long topicId, LocalDate localDate, int seconds,
+                                java.util.List<EntryTimeCredits.Interval> intervals) {}
 
     @PostMapping("/move")
     @Transactional
@@ -174,6 +196,20 @@ public class TrackerEntryController {
 
         String problem = followups.moveProblem(entry.getId(), request.targetDate(), null);
         if (problem != null) throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY, problem);
+        if (timeMove.active(entry.getId())) {
+            throw new ResponseStatusException(HttpStatus.LOCKED, "Stop the entry’s timer before moving it.");
+        }
+        var policy = timeMove.policy();
+        if (policy == EntryTimeMove.Policy.ASK && timeMove.hasTime(entry)) {
+            if (request.timePolicy() == null || request.timePolicy() == EntryTimeMove.Policy.ASK) {
+                throw new ResponseStatusException(HttpStatus.PRECONDITION_REQUIRED, "Choose how to move the recorded time.");
+            }
+            policy = request.timePolicy();
+        }
+        if (policy == EntryTimeMove.Policy.CLEAR) {
+            entry.setDurationSeconds(null);
+            entry.setDurationCount(0);
+        }
         entry.setTopic(target);
         entry.setDateMillisYmd(start);
         try {
@@ -238,7 +274,7 @@ public class TrackerEntryController {
     }
 
     public record CellMove(Long entryId, Long sourceTopicId, LocalDate sourceDate, Long targetTopicId,
-                           LocalDate targetDate, LocalDate rangeStart, LocalDate rangeEnd, LocalDate upcomingFrom) {}
+                           LocalDate targetDate, LocalDate rangeStart, LocalDate rangeEnd, LocalDate upcomingFrom, EntryTimeMove.Policy timePolicy) {}
 
     public record MovedCellEntry(DeletedCellEntry source, CellEntry target, boolean hasFollowups) {}
 

@@ -25,9 +25,21 @@ public class UpcomingTrackerSettings {
         return value >= 0 && value <= MAX_DAYS ? value : DEFAULT_DAYS;
     }
 
+    public boolean schedulesEnabled() {
+        return settings.getBoolean("tracker.upcoming.includeSchedules", true);
+    }
+
+    public int scheduleDays() {
+        int value = settings.getInt("tracker.upcoming.scheduleDays", DEFAULT_DAYS);
+        return value >= 0 && value <= MAX_DAYS ? value : DEFAULT_DAYS;
+    }
+
     @Transactional
-    public void save(boolean enabled, int days) {
+    public void save(boolean enabled, int days, boolean schedules, int scheduleDays) {
         if (enabled() != enabled) writer.setValue(ENABLED, Boolean.toString(enabled));
         if (days() != days) writer.setValue(DAYS, Integer.toString(days));
+        if (schedulesEnabled() != schedules) writer.setValue("tracker.upcoming.includeSchedules", Boolean.toString(schedules));
+        if (scheduleDays() != scheduleDays) writer.setValue("tracker.upcoming.scheduleDays", Integer.toString(scheduleDays));
+
     }
 }

@@ -14,9 +14,10 @@ import org.springframework.web.server.ResponseStatusException;
 @RequiredArgsConstructor
 public class EntryStopwatches {
     private final JdbcTemplate db;
+    private final EntryTimeCredits credits;
 
     public record Running(String runId, long entryId, long topicId, String topicName, long startedAt) {}
-    public record Stopped(Long entryId, Long durationSeconds) {}
+    public record Stopped(Long entryId, Long durationSeconds, long durationCount) {}
 
     public List<Running> running() {
         return db.query("""
@@ -27,15 +28,16 @@ public class EntryStopwatches {
     }
 
     @Transactional
-    public long reserveCountdown(UUID runId, int seconds) {
+    public long reserveCountdown(UUID runId, int seconds, Long entryId) {
         long now = System.currentTimeMillis();
         long deadline = now + seconds * 1000L;
         int saved = db.update("""
-                INSERT INTO countdown_reservation(id, run_id, expires_at)
-                SELECT 1, ?, ? WHERE NOT EXISTS (SELECT 1 FROM entry_stopwatches)
-                ON CONFLICT(id) DO UPDATE SET run_id = excluded.run_id, expires_at = excluded.expires_at
+                INSERT INTO countdown_reservation(id, run_id, expires_at, entry_id)
+                SELECT 1, ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM entry_stopwatches)
+                AND (? IS NULL OR EXISTS (SELECT 1 FROM entries WHERE id = ?))
+                ON CONFLICT(id) DO UPDATE SET run_id = excluded.run_id, expires_at = excluded.expires_at, entry_id = excluded.entry_id
                 WHERE countdown_reservation.expires_at <= ? OR countdown_reservation.run_id = excluded.run_id
-                """, runId.toString(), deadline, now);
+                """, runId.toString(), deadline, entryId, entryId, entryId, now);
         if (saved == 0) throw new ResponseStatusException(HttpStatus.CONFLICT, "A timer is already running.");
         return deadline;
     }
@@ -64,11 +66,11 @@ public class EntryStopwatches {
         long now = System.currentTimeMillis();
         credit(now, runId.toString());
         var totals = db.query("""
-                SELECT e.id, e.duration_seconds FROM entries e JOIN entry_stopwatches s ON s.entry_id = e.id
+                SELECT e.id, e.duration_seconds, e.duration_count FROM entries e JOIN entry_stopwatches s ON s.entry_id = e.id
                 WHERE s.run_id = ?
-                """, (rs, row) -> new Stopped(rs.getLong(1), rs.getObject(2) == null ? null : rs.getLong(2)), runId.toString());
+                """, (rs, row) -> new Stopped(rs.getLong(1), rs.getObject(2) == null ? null : rs.getLong(2), rs.getLong(3)), runId.toString());
         db.update("DELETE FROM entry_stopwatches WHERE run_id = ?", runId.toString());
-        return totals.isEmpty() ? new Stopped(null, null) : totals.get(0);
+        return totals.isEmpty() ? new Stopped(null, null, 0) : totals.get(0);
     }
 
     @Scheduled(fixedDelay = 60_000)
@@ -77,15 +79,22 @@ public class EntryStopwatches {
         credit(System.currentTimeMillis(), null);
     }
 
+    private record Pending(String run, long entry, long start, long through) {}
+
     private void credit(long now, String runId) {
-        db.update("""
-                UPDATE entries AS e SET duration_seconds = MIN(9223372036854775807, COALESCE(e.duration_seconds, 0)
-                    + (? - (SELECT credited_at FROM entry_stopwatches WHERE entry_id = e.id)) / 1000)
-                WHERE id IN (SELECT entry_id FROM entry_stopwatches WHERE (? IS NULL OR run_id = ?) AND credited_at <= ?)
-                """, now, runId, runId, now - 1000);
-        db.update("""
-                UPDATE entry_stopwatches SET credited_at = credited_at + ((? - credited_at) / 1000) * 1000
-                WHERE (? IS NULL OR run_id = ?) AND credited_at <= ?
-                """, now, runId, runId, now - 1000);
+        var pending = db.query("""
+                SELECT run_id,entry_id,started_at,credited_at FROM entry_stopwatches
+                WHERE (? IS NULL OR run_id=?) AND credited_at<=?
+                """, (rs, i) -> new Pending(rs.getString(1), rs.getLong(2), rs.getLong(3), rs.getLong(4)),
+                runId, runId, now - 1000);
+        for (var timer : pending) {
+            long seconds = (now - timer.through()) / 1000;
+            long end = timer.through() + seconds * 1000;
+            // Claim the checkpoint before crediting it so concurrent stop/checkpoint calls cannot duplicate time.
+            if (db.update("UPDATE entry_stopwatches SET credited_at=? WHERE run_id=? AND credited_at=?",
+                    end, timer.run(), timer.through()) != 1) continue;
+            credits.credit(timer.entry(), timer.start(), List.of(new EntryTimeCredits.Interval(timer.through(), end)),
+                    seconds, timer.run());
+        }
     }
 }

@@ -186,11 +186,22 @@
         </div>
 
         <div class="mb-3">
-            <input type="hidden" name="durationOriginal" th:value="${entry.durationSeconds}">
+            <input type="hidden" name="durationOriginal" th:value="${timeDraft == true ? savedDurationOriginal : entry.durationSeconds}">
             <label for="durationSeconds" class="form-label mb-1">Duration (seconds)</label>
             <input type="number" th:field="*{durationSeconds}" class="form-control form-control-sm w-auto"
                    min="0" step="1" inputmode="numeric" aria-describedby="entry-duration-help">
             <div id="entry-duration-help" class="form-text">Total time for this entry. Timers add to this value.</div>
+            <input type="hidden" name="durationCountOriginal" th:value="${timeDraft == true ? savedDurationCountOriginal : entry.durationCount}">
+            <label for="durationCount" class="form-label mt-2 mb-1">Time additions</label>
+            <input type="number" th:field="*{durationCount}" class="form-control form-control-sm w-auto" min="0" step="1" required>
+            <div th:if="${moveTimeRequired == true}" class="alert alert-warning mt-2">
+                <label for="move-time-policy" class="form-label">Recorded time on move</label>
+                <select id="move-time-policy" name="moveTimePolicy" class="form-select" required>
+                    <option value="">Choose an option</option>
+                    <option value="KEEP">Move duration and count with the entry</option>
+                    <option value="CLEAR">Move the entry and clear duration and count</option>
+                </select>
+            </div>
             <button type="button" class="btn btn-sm btn-outline-primary mt-2" th:if="${entry.id != null}"
                     data-entry-stopwatch th:data-entry-id="${entry.id}">Start stopwatch</button>
             <span class="small" data-entry-stopwatch-message role="status"></span>

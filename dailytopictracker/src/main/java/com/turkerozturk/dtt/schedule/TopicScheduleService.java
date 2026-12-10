@@ -14,6 +14,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.Consumer;
 
 @Service
 @RequiredArgsConstructor
@@ -80,6 +81,30 @@ public class TopicScheduleService {
             after = cron.next(after);
             if (after == null) break;
             result.add(after);
+        }
+        return result;
+    }
+
+    public Map<Long, LocalDate> nextDays(Collection<Long> topicIds, LocalDate from) {
+        return nextDays(topicIds, from.atStartOfDay(timeZone.getZoneId()).minusNanos(1));
+    }
+
+    public Map<Long, LocalDate> nextDays(Collection<Long> topicIds, ZonedDateTime after) {
+        var result = new HashMap<Long, LocalDate>();
+        var cache = new HashMap<String, Optional<LocalDate>>();
+        Consumer<Rule> collect = rule -> cache.computeIfAbsent(rule.expression(), expression ->
+                Optional.ofNullable(CronSchedule.parse(expression).next(after))
+                        .map(ZonedDateTime::toLocalDate).filter(day -> day.getYear() <= 9999))
+                .ifPresent(day -> result.merge(rule.topicId(), day, (first, second) -> first.isBefore(second) ? first : second));
+        if (topicIds == null) {
+            jdbc.query("SELECT * FROM crontab WHERE enabled = 1", Map.of(), RULE_ROW).forEach(collect);
+        } else {
+            var ids = List.copyOf(topicIds);
+            for (int startIndex = 0; startIndex < ids.size(); startIndex += QUERY_BATCH_SIZE) {
+                var batch = ids.subList(startIndex, Math.min(ids.size(), startIndex + QUERY_BATCH_SIZE));
+                jdbc.query("SELECT * FROM crontab WHERE enabled = 1 AND topic_id IN (:topics)",
+                        Map.of("topics", batch), RULE_ROW).forEach(collect);
+            }
         }
         return result;
     }

@@ -57,6 +57,7 @@ import com.turkerozturk.dtt.repository.EntryRepository;
 import com.turkerozturk.dtt.service.EntryService;
 import com.turkerozturk.dtt.service.EntryEventService;
 import com.turkerozturk.dtt.followup.EntryFollowups;
+import com.turkerozturk.dtt.helper.EntryTimeMove;
 import com.turkerozturk.dtt.service.FilterService;
 import com.turkerozturk.dtt.service.TopicService;
 
@@ -94,13 +95,14 @@ public class EntryController {
     private final MarkdownService markdownService;
     private final EntryEventService entryEvents;
     private final EntryFollowups followups;
+    private final EntryTimeMove timeMove;
 
     @Value("${week.start.day:MONDAY}")
     private String startDayOfWeek;
 
 
     public EntryController(AppTimeZoneProvider timeZoneProvider, EntryRepository entryRepository, FilterService entryService, EntryService entryService1, TopicService topicService, CategoryRepository categoryRepository, CategoryGroupRepository categoryGroupRepository, CategoryService categoryService, MarkdownService markdownService,
-                           CategoryProfileService profileService, EntryEventService entryEvents, EntryFollowups followups) {
+                           CategoryProfileService profileService, EntryEventService entryEvents, EntryFollowups followups, EntryTimeMove timeMove) {
         this.timeZoneProvider = timeZoneProvider;
         this.entryRepository = entryRepository;
         this.filterService = entryService;
@@ -113,6 +115,7 @@ public class EntryController {
         this.markdownService = markdownService;
         this.entryEvents = entryEvents;
         this.followups = followups;
+        this.timeMove = timeMove;
     }
 
     @GetMapping
@@ -1371,6 +1374,8 @@ public class EntryController {
                             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
                             LocalDate legacyEntryDate,
                             @RequestParam(required = false) Long durationOriginal,
+                            @RequestParam(required = false) Long durationCountOriginal,
+                            @RequestParam(required = false) EntryTimeMove.Policy moveTimePolicy,
                             @RequestParam(required = false) List<Long> linkEntryIds,
                             @RequestParam(required = false) List<Long> unlinkEventIds,
                             @ModelAttribute("historyFilter") TopicHistoryFilter historyFilter,
@@ -1379,7 +1384,7 @@ public class EntryController {
                             Model model,
                             HttpServletRequest request) {
 
-        if (formEntry.getDurationSeconds() != null && formEntry.getDurationSeconds() < 0) {
+        if (formEntry.getDurationCount() < 0 || formEntry.getDurationSeconds() != null && formEntry.getDurationSeconds() < 0) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Duration cannot be negative");
         }
         String returnPage = request.getParameter("returnPage");
@@ -1464,6 +1469,9 @@ public class EntryController {
             }
 
             // c) Artık güvenle kaydedebiliriz
+            if (formEntry.getDurationCount() == 0 && formEntry.getDurationSeconds() != null && formEntry.getDurationSeconds() > 0) {
+                formEntry.setDurationCount(1);
+            }
             entryRepository.save(formEntry);
 
             topicService.updateTopicStatus(topicId);
@@ -1484,8 +1492,21 @@ public class EntryController {
                     : Instant.ofEpochMilli(dateMillisYmd).atZone(timeZoneProvider.getZoneId()).toLocalDate();
             String moveProblem = Objects.equals(dbEntry.getDate(), destinationDate) ? null
                     : followups.moveProblem(dbEntry.getId(), destinationDate, unlinkEventIds);
+            boolean moving = !Objects.equals(dbEntry.getTopic().getId(), topicId)
+                    || !Objects.equals(dbEntry.getDate(), destinationDate);
+            var policy = moving ? timeMove.policy() : EntryTimeMove.Policy.KEEP;
+            if (moving && timeMove.active(dbEntry.getId())) moveProblem = "Stop the entry’s timer before moving it.";
+            if (policy == EntryTimeMove.Policy.ASK && timeMove.hasTime(dbEntry)) {
+                if (moveTimePolicy == null || moveTimePolicy == EntryTimeMove.Policy.ASK) {
+                    model.addAttribute("moveTimeRequired", true);
+                    if (moveProblem == null) moveProblem = "Choose how to move the recorded time and save again.";
+                } else policy = moveTimePolicy;
+            }
             Optional<Entry> existing = entryRepository.findByTopicIdAndDateMillisYmd(topicId, dateMillisYmd);
             if (moveProblem != null || (existing.isPresent() && !existing.get().getId().equals(formEntry.getId()))) {
+                model.addAttribute("timeDraft", true);
+                model.addAttribute("savedDurationOriginal", durationOriginal);
+                model.addAttribute("savedDurationCountOriginal", durationCountOriginal);
                 addEntryLinkDraft(model, formEntry, linkEntryIds, unlinkEventIds);
                 model.addAttribute("errorMessage", moveProblem != null ? moveProblem
                         : "There is already an entry for this topic on this date! Select a different topic or date or edit the existing entry.");
@@ -1505,9 +1526,22 @@ public class EntryController {
             dbEntry.setTopic(formEntry.getTopic());
             dbEntry.setDateMillisYmd(formEntry.getDateMillisYmd());
             dbEntry.setStatus(formEntry.getStatus());
-            if (request.getParameter("durationSeconds") != null && (request.getParameter("durationOriginal") == null
-                    || !Objects.equals(durationOriginal, formEntry.getDurationSeconds()))) {
-                dbEntry.setDurationSeconds(formEntry.getDurationSeconds());
+            if (policy == EntryTimeMove.Policy.CLEAR) {
+                dbEntry.setDurationSeconds(null);
+                dbEntry.setDurationCount(0);
+            } else {
+                boolean manualCount = request.getParameter("durationCount") != null
+                        && !Objects.equals(durationCountOriginal, formEntry.getDurationCount());
+                if (request.getParameter("durationSeconds") != null && (request.getParameter("durationOriginal") == null
+                        || !Objects.equals(durationOriginal, formEntry.getDurationSeconds()))) {
+                    if (!manualCount && Objects.requireNonNullElse(formEntry.getDurationSeconds(), 0L)
+                            > Objects.requireNonNullElse(dbEntry.getDurationSeconds(), 0L)
+                            && dbEntry.getDurationCount() < Long.MAX_VALUE) {
+                        dbEntry.setDurationCount(dbEntry.getDurationCount() + 1);
+                    }
+                    dbEntry.setDurationSeconds(formEntry.getDurationSeconds());
+                }
+                if (manualCount) dbEntry.setDurationCount(formEntry.getDurationCount());
             }
 
             // c) Note güncelle

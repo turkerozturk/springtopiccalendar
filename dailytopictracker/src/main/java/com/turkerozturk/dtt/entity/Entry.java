@@ -58,6 +58,9 @@ public class Entry {
     @Column(name = "duration_seconds")
     private Long durationSeconds;
 
+    @Column(name = "duration_count", nullable = false)
+    private long durationCount;
+
     @OneToOne(mappedBy = "entry", cascade = CascadeType.ALL, orphanRemoval = true)
     @PrimaryKeyJoinColumn
     private Note note;

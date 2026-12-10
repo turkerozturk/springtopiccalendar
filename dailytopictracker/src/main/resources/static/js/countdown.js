@@ -438,6 +438,13 @@
         render();
     }
 
+    function finishSegment(timer, left) {
+        if (!timer.intervals || timer.phase !== "running") return timer.intervals;
+        const start = timer.deadline - timer.remainingMs;
+        const end = timer.deadline - left;
+        return end > start ? [...timer.intervals, { start, end }] : timer.intervals;
+    }
+
     function tick() {
         if (state?.phase !== "running" || remaining(state) > 0) {
             if (state) render();
@@ -447,7 +454,7 @@
         const stored = storageAvailable ? readState() : state;
         if (storageAvailable) state = stored;
         if (state?.runId === previousRun && state.phase === "running" && remaining(state) === 0) {
-            storeState({ ...state, phase: "finished", remainingMs: 0, deadline: null, cueStartedAt: null });
+            storeState({ ...state, phase: "finished", remainingMs: 0, intervals: finishSegment(state, 0), deadline: null, cueStartedAt: null });
         }
         // A passive tab can mark the timer finished. Playback remains with the sound owner.
         syncAudio(previousRun);
@@ -481,7 +488,7 @@
             }
             const offset = cueOffset(state);
             stopSequence();
-            storeState({ ...state, remainingMs: left, deadline: null, phase: "paused", cueOffset: offset, cueStartedAt: null });
+            storeState({ ...state, remainingMs: left, intervals: finishSegment(state, left), deadline: null, phase: "paused", cueOffset: offset, cueStartedAt: null });
             void release(state);
             return;
         }
@@ -500,7 +507,7 @@
             }
             const response = await window.dttSession.write(widget.dataset.timersUrl + "/countdown", {
                 method: "POST", headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ runId: reservationId, seconds: Math.ceil(durationMs / 1000) })
+                body: JSON.stringify({ runId: reservationId, entryId: Number(previous?.id ?? entry.id), seconds: Math.ceil(durationMs / 1000) })
             });
             if (response.status === 409) {
                 errorMessage = "Stop all active stopwatches or the other countdown first.";
@@ -511,7 +518,7 @@
             if (!response.ok) throw new Error();
             const { deadline } = await response.json();
             document.dispatchEvent(new Event("dtt-timer-changed"));
-            storeState({ ...(previous ?? { ...entry, runId: id, durationMs, remainingMs: durationMs,
+            storeState({ ...(previous ?? { ...entry, runId: id, durationMs, remainingMs: durationMs, intervals: [],
                 cueStage: "START", cueOffset: 0 }), reservationId, phase: "running", deadline: deadline - (Math.ceil(durationMs / 1000) * 1000 - durationMs) });
             void enableSound();
         } catch (error) {
@@ -537,7 +544,7 @@
             const response = await window.dttSession.write(widget.dataset.cellUrl + "/" + timer.id + "/countdown", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ runId: timer.runId, topicId: timer.topicId, localDate: timer.localDate, seconds })
+                body: JSON.stringify({ runId: timer.runId, topicId: timer.topicId, localDate: timer.localDate, seconds, intervals: timer.intervals })
             });
             if (!response.ok) {
                 errorMessage = response.status === 404 || response.status === 409
@@ -565,7 +572,8 @@
             tick();
             if (state?.phase === "running" || state?.phase === "paused") {
                 stopSequence();
-                storeState({ ...state, phase: "stopped", remainingMs: remaining(state), deadline: null });
+                const left = remaining(state);
+                storeState({ ...state, phase: "stopped", remainingMs: left, intervals: finishSegment(state, left), deadline: null });
                 void release(state);
             }
         });

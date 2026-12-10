@@ -105,12 +105,6 @@
             ++refreshVersion;
             if (timer) {
                 running = running.filter(value => value.runId !== timer.runId);
-                if (String(result.entryId) === editorButton?.dataset.entryId) {
-                    const { durationSeconds, durationOriginal } = editorButton.form.elements;
-                    if (durationSeconds.value === durationOriginal.value) {
-                        durationSeconds.value = durationOriginal.value = result.durationSeconds ?? "";
-                    }
-                }
                 document.dispatchEvent(new CustomEvent("stopwatch-saved", { detail: result }));
             } else {
                 running = [...running.filter(value => value.runId !== result.runId), result];
@@ -139,6 +133,18 @@
         if (target) void change(target.entryId, running.find(timer => String(timer.entryId) === String(target.entryId)));
     }
 
+    function refreshEditor({ detail }) {
+        if (String(detail.entryId) !== editorButton?.dataset.entryId) return;
+        const fields = editorButton.form.elements;
+        for (const [value, original] of [["durationSeconds", "durationOriginal"], ["durationCount", "durationCountOriginal"]]) {
+            if (fields[value] && fields[value].value === fields[original].value) {
+                fields[value].value = fields[original].value = detail[value] ?? "";
+            }
+        }
+    }
+
+    document.addEventListener("stopwatch-saved", refreshEditor);
+    document.addEventListener("countdown-saved", refreshEditor);
     cellButton?.addEventListener("click", () => toggle(entry));
     editorButton?.addEventListener("click", () => toggle(editorButton.dataset));
     if (channel) channel.onmessage = refresh;
