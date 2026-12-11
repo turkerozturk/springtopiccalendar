@@ -51,7 +51,8 @@
         const matching = rows.filter(row => row[metric] > 0n)
             .sort((a, b) => a[metric] === b[metric] ? 0 : a[metric] > b[metric] ? -1 : 1);
         if (!matching.length) continue;
-        const entries = matching.slice(0, 12);
+        const limit = Number(panel.parentElement.dataset.topicLimit);
+        const entries = limit > 0 ? matching.slice(0, limit) : matching;
         if (matching.length > entries.length) {
             const rest = matching.slice(entries.length);
             entries.push({

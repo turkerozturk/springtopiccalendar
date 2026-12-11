@@ -597,6 +597,14 @@ background: radial-gradient(circle, var(--dtt-neutral-tint, var(--dtt-neutral)) 
           text-align: center;
         }
 
+        #pivot-table .right-frozen-attachments {
+          min-width: 1.75rem;
+          padding-inline: .15rem;
+          background: white;
+          text-align: center;
+          font-variant-numeric: tabular-nums;
+        }
+
         #pivot-table .right-frozen-weight {
           min-width: 3.75rem;
           padding-inline: .25rem;
@@ -1068,6 +1076,7 @@ background: radial-gradient(circle, var(--dtt-neutral-tint, var(--dtt-neutral)) 
             <col class="right-frozen-pin">
             <col class="right-frozen-edit">
             <col class="right-frozen-weight">
+            <col class="right-frozen-attachments">
 
 
         </colgroup>
@@ -1262,6 +1271,9 @@ background: radial-gradient(circle, var(--dtt-neutral-tint, var(--dtt-neutral)) 
 
             <th class="right-frozen-edit prevent-select text-center" style="vertical-align: middle;" title="Edit Topic">✎</th>
             <th class="right-frozen-weight" scope="col">Weight</th>
+            <th class="right-frozen-attachments" scope="col" title="Attachments" aria-label="Attachments">
+                <i class="fa-solid fa-paperclip" aria-hidden="true"></i>
+            </th>
 
 
         </tr>
@@ -1446,6 +1458,13 @@ background: radial-gradient(circle, var(--dtt-neutral-tint, var(--dtt-neutral)) 
                         th:aria-label="|Edit weight for ${topic.name}|"
                         th:data-weight-url="@{/topics/{id}/weight(id=${topic.id})}"
                         th:data-topic-name="${topic.name}" th:text="${topic.weight}">0</button>
+            </td>
+
+            <td class="right-frozen-attachments" th:with="fileCount=${pivotData.topicAttachmentCounts.get(topic.id)}">
+                <a th:if="${fileCount != null}" th:href="@{/attachments/topic/{id}(id=${topic.id})}"
+                   th:data-topic-dialog-url="@{/attachments/topic/{id}/links(id=${topic.id})}"
+                   data-topic-dialog-title="Topic attachments" aria-haspopup="dialog"
+                   th:aria-label="|${fileCount} attachments for ${topic.name}|" th:text="${fileCount}"></a>
             </td>
 
         </tr>
@@ -1789,7 +1808,8 @@ $(document).ready(function () {
       "right-frozen-entries",
       "right-frozen-pin",
       "right-frozen-edit",
-      "right-frozen-weight"
+      "right-frozen-weight",
+      "right-frozen-attachments"
     ];
 
        let currentIndex = 2; // 2 yani 3uncu sutun, last done sutunu en once gelir sayfa yuklendiginde.
@@ -2005,7 +2025,7 @@ new source repository URL is https://git.sheetjs.com/sheetjs/sheetjs*/-->
         <button type="submit" value="CLEAR" class="btn btn-sm btn-outline-danger">Move and clear time</button>
     </form>
 </dialog>
-<script defer th:src="@{/js/tracker-cell.js(v=12)}"></script>
+<script defer th:src="@{/js/tracker-cell.js(v=13)}"></script>
 <script defer th:src="@{/js/tracker-move.js}"></script>
 </body>
 </html>

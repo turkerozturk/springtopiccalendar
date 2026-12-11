@@ -20,6 +20,9 @@
  */
 package com.turkerozturk.dtt.controller;
 
+import com.turkerozturk.dtt.attachments.AttachmentOwner;
+import com.turkerozturk.dtt.attachments.AttachmentStorage;
+
 import com.turkerozturk.dtt.entity.CategoryGroup;
 import com.turkerozturk.dtt.helper.DateDisplay;
 import com.turkerozturk.dtt.helper.UpcomingTrackerSettings;
@@ -85,13 +88,14 @@ public class EntryFilterController {
     private final UpcomingTrackerSettings upcomingSettings;
     private final DateDisplay dateDisplay;
     private final TopicScheduleService schedules;
+    private final AttachmentStorage attachments;
 
     public EntryFilterController(AppTimeZoneProvider timeZoneProvider,
                                  TopicService topicService,
                                  FilterService filterService, CategoryService categoryService,
                                  CategoryProfileService profiles, TopicTagService tags, TrackerTopicService trackerTopics,
                                  CustomTopicListService customLists, UpcomingTrackerSettings upcomingSettings, DateDisplay dateDisplay,
-                                 TopicScheduleService schedules) {
+                                 TopicScheduleService schedules, AttachmentStorage attachments) {
         this.timeZoneProvider = timeZoneProvider;
         this.topicService = topicService;
         this.filterService = filterService;
@@ -103,6 +107,7 @@ public class EntryFilterController {
         this.upcomingSettings = upcomingSettings;
         this.dateDisplay = dateDisplay;
         this.schedules = schedules;
+        this.attachments = attachments;
     }
 
     @Value("${week.start.day:MONDAY}")
@@ -921,8 +926,9 @@ public class EntryFilterController {
         var scheduledDays = schedules.matchingDays(topicMap.keySet(), dateRange);
         var nextScheduleDays = schedules.nextDays(topicMap.keySet(), java.time.ZonedDateTime.now(timeZoneProvider.getZoneId()));
         List<Topic> topicList = new ArrayList<>(topicMap.values());
+        var attachmentCounts = attachments.counts(AttachmentOwner.TOPIC, topicMap.keySet());
         if (keepTopicOrder) {
-            return new PivotData(dateRange, topicList, pivotMap, topicEntryCount, scheduledDays, nextScheduleDays);
+            return new PivotData(dateRange, topicList, pivotMap, topicEntryCount, scheduledDays, nextScheduleDays, attachmentCounts);
         }
 
         // 1) Locale nesnesi
@@ -954,7 +960,7 @@ public class EntryFilterController {
 
 
 
-        return new PivotData(dateRange, sortedTopics, pivotMap, topicEntryCount, scheduledDays, nextScheduleDays);
+        return new PivotData(dateRange, sortedTopics, pivotMap, topicEntryCount, scheduledDays, nextScheduleDays, attachmentCounts);
     }
 
 

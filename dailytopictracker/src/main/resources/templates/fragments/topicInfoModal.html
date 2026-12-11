@@ -1,6 +1,7 @@
 <div th:fragment="topicInfoModal" xmlns:th="http://www.thymeleaf.org" th:remove="tag">
-    <link rel="stylesheet" th:href="@{/css/topic-overview.css}">
+    <link rel="stylesheet" th:href="@{/css/topic-overview.css(v=2)}">
     <script defer th:src="@{/js/topic-overview.js}"></script>
+    <th:block th:replace="~{fragments/topic-action-dialog :: dialog}"></th:block>
     <div class="modal fade" id="topicInfoModal" tabindex="-1" aria-hidden="true" aria-labelledby="topic-info-heading">
         <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-lg modal-fullscreen-sm-down">
             <div class="modal-content">

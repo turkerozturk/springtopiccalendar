@@ -37,13 +37,17 @@ public class EntryTimeStatistics {
     public record Report(List<TopicTime> topics, Totals totals) {}
 
     @Transactional(readOnly = true)
-    public Report between(LocalDate start, LocalDate end, List<String> tags) {
+    public Report between(LocalDate start, LocalDate end, List<String> tags, boolean includeAllTopics) {
         var zone = clock.getZoneId();
         var sql = new StringBuilder("""
                 SELECT t.id, t.name, c.name, e.duration_seconds, e.duration_count
-                FROM entries e JOIN topics t ON t.id = e.topic_id JOIN categories c ON c.id = t.category_id
-                WHERE e.date_millis_ymd >= :start AND e.date_millis_ymd < :end
-                  AND (e.duration_seconds > 0 OR e.duration_count > 0)
+                FROM topics t JOIN categories c ON c.id = t.category_id
+                """);
+        sql.append(includeAllTopics ? " LEFT JOIN entries e " : " JOIN entries e ");
+        sql.append("""
+                ON e.topic_id = t.id AND e.date_millis_ymd >= :start AND e.date_millis_ymd < :end
+                AND (e.duration_seconds > 0 OR e.duration_count > 0)
+                WHERE 1 = 1
                 """);
         var params = new MapSqlParameterSource("start", start.atStartOfDay(zone).toInstant().toEpochMilli())
                 .addValue("end", end.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli());

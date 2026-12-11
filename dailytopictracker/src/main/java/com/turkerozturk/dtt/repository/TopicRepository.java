@@ -33,6 +33,9 @@ import java.util.Optional;
 
 public interface TopicRepository extends JpaRepository<Topic, Long> {
 
+    @Query("SELECT COALESCE(t.name, '') FROM Topic t WHERE t.id = :id")
+    Optional<String> findNameById(@Param("id") long id);
+
     @Modifying
     @Query("UPDATE Topic t SET t.weight = :weight WHERE t.id = :id")
     int updateWeight(@Param("id") long id, @Param("weight") int weight);

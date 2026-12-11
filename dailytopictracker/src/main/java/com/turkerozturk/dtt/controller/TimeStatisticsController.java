@@ -1,6 +1,7 @@
 package com.turkerozturk.dtt.controller;
 
 import com.turkerozturk.dtt.component.AppTimeZoneProvider;
+import com.turkerozturk.dtt.helper.TimeReportSettings;
 import com.turkerozturk.dtt.service.EntryTimeStatistics;
 import com.turkerozturk.dtt.service.TopicTagService;
 import lombok.RequiredArgsConstructor;
@@ -29,6 +30,7 @@ public class TimeStatisticsController {
     private final AppTimeZoneProvider clock;
     private final EntryTimeStatistics statistics;
     private final TopicTagService topicTags;
+    private final TimeReportSettings settings;
 
     @GetMapping(PATH)
     public String page(@RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
@@ -51,7 +53,9 @@ public class TimeStatisticsController {
         }
 
         long days = ChronoUnit.DAYS.between(start, end) + 1;
-        model.addAttribute("report", statistics.between(start, end, tags));
+        int limit = settings.chartTopicLimit();
+        model.addAttribute("chartTopicLimit", limit);
+        model.addAttribute("report", statistics.between(start, end, tags, limit == 0));
         model.addAttribute("days", days);
         if (!start.minusDays(days).isBefore(EARLIEST)) {
             model.addAttribute("previous", link(start.minusDays(days), end.minusDays(days), tags));

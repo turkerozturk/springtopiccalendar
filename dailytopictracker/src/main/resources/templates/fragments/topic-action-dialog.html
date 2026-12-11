@@ -1,0 +1,11 @@
+<th:block xmlns:th="http://www.thymeleaf.org" th:fragment="dialog">
+    <dialog id="topic-action-dialog" class="border rounded shadow p-3" aria-labelledby="topic-action-title" hx-disable>
+        <div class="d-flex align-items-start justify-content-between gap-3 mb-2">
+            <h2 id="topic-action-title" class="h5 mb-0">Topic actions</h2>
+            <button type="button" class="btn-close" data-topic-dialog-close aria-label="Close"></button>
+        </div>
+        <div data-topic-dialog-body></div>
+        <p class="small mb-0 mt-2" role="status" data-topic-dialog-status></p>
+    </dialog>
+    <script defer th:src="@{/js/topic-action-dialog.js}"></script>
+</th:block>

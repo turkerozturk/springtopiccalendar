@@ -1,0 +1,23 @@
+<div xmlns:th="http://www.thymeleaf.org" th:fragment="dialogContent" data-topic-dialog-content>
+    <p class="fw-semibold text-break" th:text="${ownerTitle}"></p>
+    <div th:replace="~{attachments/links :: fileLinks(${owner.key()}, ${ownerId}, ${page}, true)}"></div>
+</div>
+
+<section xmlns:th="http://www.thymeleaf.org" th:fragment="fileLinks(kind, ownerId, page, inDialog)"
+         class="border-top mt-3 pt-2" aria-label="Attachments">
+    <h3 class="h6"><i class="fa-solid fa-paperclip" aria-hidden="true"></i> Attachments</h3>
+    <p th:if="${page.files().isEmpty()}" class="small mb-2">No attachments.</p>
+    <ul th:unless="${page.files().isEmpty()}" class="list-unstyled mb-2">
+        <li th:each="file : ${page.files()}" class="text-break mb-1">
+            <a th:href="@{/attachments/file/{id}(id=${file.id()})}" target="_blank" rel="noopener"
+               th:text="${file.filename()}" title="Open attachment viewer in a new tab"></a>
+        </li>
+    </ul>
+    <div class="d-flex flex-wrap align-items-center gap-2 small">
+        <a th:if="${page.older() != null and inDialog}"
+           th:href="@{/attachments/{kind}/{id}/links(kind=${kind},id=${ownerId},before=${page.older()})}"
+           data-topic-dialog-page>Older files</a>
+        <a th:href="@{/attachments/{kind}/{id}(kind=${kind},id=${ownerId})}" target="_blank" rel="noopener"
+           th:text="${page.older() != null and !inDialog ? 'View all and manage attachments' : 'Manage attachments'}"></a>
+    </div>
+</section>

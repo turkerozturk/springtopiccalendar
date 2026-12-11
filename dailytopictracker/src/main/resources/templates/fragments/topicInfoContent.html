@@ -12,8 +12,11 @@
             <h2 class="h4 mb-2 text-break" id="topic-overview-title">
                 <span th:replace="~{fragments/entity-icons :: icon(${topic.iconKey})}"></span>
                 <span th:text="${topic.name}"></span>
+                <i th:unless="${topicAttachments.files().isEmpty()}" class="fa-solid fa-paperclip small"
+                   title="Has attachments" role="img" aria-label="Has attachments"></i>
             </h2>
-            <ul th:if="${!topicTags.isEmpty()}" class="list-unstyled d-flex flex-wrap gap-1 mb-0" aria-label="Tags">
+            <ul th:hidden="${topicTags.isEmpty()}" class="topic-overview-tags list-unstyled flex-wrap gap-1 mb-0"
+                th:data-topic-tag-list="${topic.id}" aria-label="Tags">
                 <li th:each="tag : ${topicTags}" class="badge text-bg-light border text-wrap text-break" th:text="${tag}"></li>
             </ul>
         </div>
@@ -26,7 +29,15 @@
            th:href="@{/entries/new(topicId=${topic.id},returnPage=${entryReturnPage},categoryId=${topic.category.id},browseReturn=${trackerReturn})}">Add entry</a>
         <a class="btn btn-outline-secondary" th:href="@{/topics/{id}(id=${topic.id})}">Topic details</a>
         <a class="btn btn-outline-secondary" th:href="@{/entries(topicId=${topic.id})}">Entries</a>
+        <a class="btn btn-outline-secondary"
+           th:href="@{/attachments/topic/{id}(id=${topic.id})}"><i class="fa-solid fa-paperclip" aria-hidden="true"></i> Attachments</a>
+        <a class="btn btn-outline-secondary" th:href="@{/topics/edit/{id}(id=${topic.id},listReturn=${trackerReturn})}"
+           th:data-topic-dialog-url="@{/topics/{id}/quick-tags(id=${topic.id})}"
+           data-topic-dialog-title="Edit topic tags" aria-haspopup="dialog">Tags</a>
     </nav>
+    <div th:unless="${topicAttachments.files().isEmpty()}">
+        <div th:replace="~{attachments/links :: fileLinks('topic', ${topic.id}, ${topicAttachments}, false)}"></div>
+    </div>
 
     <dl class="topic-overview-facts my-3">
         <div><dt>Entries</dt><dd th:text="${entryCount}"></dd></div>

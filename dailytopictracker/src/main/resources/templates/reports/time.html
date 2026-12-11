@@ -11,7 +11,7 @@
     <link rel="stylesheet" th:href="@{/css/time-statistics.css}">
     <script defer th:src="@{/webjars/bootstrap/js/bootstrap.bundle.min.js}"></script>
     <script defer th:src="@{/webjars/chart.js/4.5.0/dist/chart.umd.js}"></script>
-    <script defer th:src="@{/js/time-statistics.js}"></script>
+    <script defer th:src="@{/js/time-statistics.js(v=2)}"></script>
 </head>
 <body class="dtt-edit-page">
 <main class="container time-report py-3">
@@ -68,8 +68,14 @@
                aria-label="Next date range">date&gt;</a>
         </nav>
         <p th:if="${report.topics().isEmpty()}" class="border rounded p-3" role="status">No saved time or time additions match this range and tag selection.</p>
+        <p class="small text-body-secondary mb-2">
+            <span th:if="${chartTopicLimit > 0}"
+                  th:text="|Each pie shows up to ${chartTopicLimit} topics, ranked by its own metric. Remaining positive values are grouped under Other topics.|"></span>
+            <span th:if="${chartTopicLimit == 0}">All matching topics are listed in the table. Pie charts show positive values.</span>
+            <a th:href="@{/settings#timeReportLimit}">Chart settings</a>
+        </p>
         <th:block th:unless="${report.topics().isEmpty()}">
-            <div class="time-report-charts mb-3" hidden>
+            <div class="time-report-charts mb-3" th:data-topic-limit="${chartTopicLimit}" hidden>
                 <section class="border rounded p-3" data-time-chart="seconds" hidden>
                     <h2 class="h6">Saved duration by topic</h2>
                     <div class="time-chart-layout">

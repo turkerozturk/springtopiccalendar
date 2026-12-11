@@ -53,6 +53,17 @@
             <button type="submit" class="btn btn-sm btn-outline-primary">Save</button>
         </form>
 
+        <form id="timeReportLimit" class="d-flex flex-wrap align-items-end gap-2 my-3"
+              th:action="@{/settings/time-report}" method="post">
+            <div>
+                <label class="form-label mb-1" for="chart-topic-limit">Time statistics · Topics per pie chart</label>
+                <input class="form-control form-control-sm" id="chart-topic-limit" name="chartTopicLimit"
+                       type="number" min="0" max="2147483647" th:value="${@timeReportSettings.chartTopicLimit()}" required>
+            </div>
+            <button type="submit" class="btn btn-sm btn-outline-primary">Save chart limit</button>
+            <p class="small text-body-secondary w-100 mb-0">Default is 12. Use 0 to show all topics, including topics with no saved time or additions in the selected dates.</p>
+        </form>
+
         <form class="d-flex flex-wrap align-items-end gap-2 my-3" th:action="@{/settings/tracker-form-surface}" method="post">
             <div>
                 <label class="form-label mb-1" for="tracker-form-color">Tracker form and dialog background</label>

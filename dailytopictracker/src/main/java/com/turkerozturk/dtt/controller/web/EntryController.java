@@ -20,6 +20,9 @@
  */
 package com.turkerozturk.dtt.controller.web;
 
+import com.turkerozturk.dtt.attachments.AttachmentOwner;
+import com.turkerozturk.dtt.attachments.AttachmentStorage;
+
 
 import com.turkerozturk.dtt.component.MarkdownService;
 import com.turkerozturk.dtt.dto.notefieldstructures.NoteFieldStructure;
@@ -96,13 +99,14 @@ public class EntryController {
     private final EntryEventService entryEvents;
     private final EntryFollowups followups;
     private final EntryTimeMove timeMove;
+    private final AttachmentStorage attachments;
 
     @Value("${week.start.day:MONDAY}")
     private String startDayOfWeek;
 
 
     public EntryController(AppTimeZoneProvider timeZoneProvider, EntryRepository entryRepository, FilterService entryService, EntryService entryService1, TopicService topicService, CategoryRepository categoryRepository, CategoryGroupRepository categoryGroupRepository, CategoryService categoryService, MarkdownService markdownService,
-                           CategoryProfileService profileService, EntryEventService entryEvents, EntryFollowups followups, EntryTimeMove timeMove) {
+                           CategoryProfileService profileService, EntryEventService entryEvents, EntryFollowups followups, EntryTimeMove timeMove, AttachmentStorage attachments) {
         this.timeZoneProvider = timeZoneProvider;
         this.entryRepository = entryRepository;
         this.filterService = entryService;
@@ -116,6 +120,7 @@ public class EntryController {
         this.entryEvents = entryEvents;
         this.followups = followups;
         this.timeMove = timeMove;
+        this.attachments = attachments;
     }
 
     @GetMapping
@@ -1799,6 +1804,7 @@ public class EntryController {
         model.addAttribute("noteHtml", entry.getNote() == null ? "" : markdownService.render(entry.getNote().getContent()));
         model.addAttribute("relatedEvents", entryEvents.relatedToEntry(id));
         model.addAttribute("detailEntry", entry);
+        model.addAttribute("entryAttachments", attachments.links(AttachmentOwner.ENTRY, id, Long.MAX_VALUE));
         model.addAttribute("entryTopicId", entry.getTopic().getId());
         return "entries/entry-related :: noteDetails";
     }

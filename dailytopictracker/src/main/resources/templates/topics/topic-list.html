@@ -144,11 +144,18 @@
                    (categories.isEmpty() and activeCategoryProfileName != null ? 'No categories in the active profile.' :
                    (categories.isEmpty() ? 'Create a category before adding topics.' : 'No topics match these filters.'))}"></p>
         <ul th:if="${topicsPage.hasContent()}" class="list-group list-group-flush">
-            <li th:each="topic : ${topicsPage.content}" th:id="'topic-' + ${topic.id}"
+            <li th:each="topic : ${topicsPage.content}" th:id="'topic-' + ${topic.id}" th:with="fileCount=${topicAttachmentCounts.get(topic.id)}"
                 class="topic-row list-group-item px-2 py-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
                 <div class="topic-identity">
                     <a class="topic-title fw-semibold"
                        th:href="@{/topics/{id}(id=${topic.id},listCategoryId=${selectedCategoryId},listReturn=${listReturn})}"><i th:replace="~{fragments/entity-icons :: icon(${topic.iconKey})}"></i><span th:text="${topic.name}">Topic</span></a>
+                    <a th:if="${fileCount != null}" class="small ms-1 text-nowrap"
+                       th:href="@{/attachments/topic/{id}(id=${topic.id})}"
+                       th:data-topic-dialog-url="@{/attachments/topic/{id}/links(id=${topic.id})}"
+                       data-topic-dialog-title="Topic attachments" aria-haspopup="dialog"
+                       th:aria-label="|${fileCount} attachments for ${topic.name}|">
+                        <i class="fa-solid fa-paperclip" aria-hidden="true"></i><span th:text="${fileCount}"></span>
+                    </a>
                     <div class="small text-body-secondary">
                         <span th:text="${topic.categoryName}"></span>
                         <span th:text="| · #${topic.id}|"></span>
@@ -161,10 +168,17 @@
                        th:href="@{/entries/new(topicId=${topic.id},returnPage='topicList',listCategoryId=${selectedCategoryId},
                                               listReturn=${listReturn})}">Add entry</a>
                     <a class="btn btn-sm btn-outline-secondary" th:href="@{/entries(topicId=${topic.id})}">Entries</a>
+                    <a class="btn btn-sm btn-outline-secondary"
+                       th:href="@{/attachments/topic/{id}(id=${topic.id})}"
+                       th:data-topic-dialog-url="@{/attachments/topic/{id}/links(id=${topic.id})}"
+                       data-topic-dialog-title="Topic attachments" aria-haspopup="dialog">Attachments</a>
                     <button type="button" class="btn btn-sm btn-outline-secondary"
                             th:attr="hx-get=@{/topics/info/{id}(id=${topic.id})}"
                             hx-target="#topicInfoContent" hx-sync="#topicInfoContent:replace"
                             data-bs-toggle="modal" data-bs-target="#topicInfoModal">Overview</button>
+                    <a class="btn btn-sm btn-outline-secondary" th:href="@{/topics/edit/{id}(id=${topic.id},listReturn=${listReturn})}"
+                       th:data-topic-dialog-url="@{/topics/{id}/quick-tags(id=${topic.id})}"
+                       data-topic-dialog-title="Edit topic tags" aria-haspopup="dialog">Tags</a>
                     <a class="btn btn-sm btn-outline-secondary"
                        th:href="@{/entries/weekly-calendar(topicId=${topic.id})}"
                        th:attr="hx-get=@{/entries/weekly-calendar(topicId=${topic.id},fragment='true')}"

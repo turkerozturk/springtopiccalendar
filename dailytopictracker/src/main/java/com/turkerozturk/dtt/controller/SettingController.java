@@ -31,6 +31,7 @@ import com.turkerozturk.dtt.helper.DateDisplay;
 import com.turkerozturk.dtt.attachments.AttachmentSettings;
 import com.turkerozturk.dtt.helper.EntityIcons;
 import com.turkerozturk.dtt.helper.TrackerAppearance;
+import com.turkerozturk.dtt.helper.TimeReportSettings;
 import com.turkerozturk.dtt.helper.EntryTimeMove;
 import com.turkerozturk.dtt.service.SettingService;
 import lombok.RequiredArgsConstructor;
@@ -51,6 +52,7 @@ public class SettingController {
     private final SettingService settingService;
     private final SettingHelper settingHelper;
     private final TrackerAppearance trackerAppearance;
+    private final TimeReportSettings timeReportSettings;
     private final EntryTimeMove entryTimeMove;
     private final CountdownSettings countdownSettings;
     private final DateDisplay dateDisplay;
@@ -105,6 +107,12 @@ public class SettingController {
     public String setEntryTimeMove(@RequestParam EntryTimeMove.Policy policy) {
         entryTimeMove.save(policy);
         return "redirect:/settings";
+    }
+
+    @PostMapping("/time-report")
+    public String setTimeReport(@RequestParam int chartTopicLimit) {
+        timeReportSettings.saveChartTopicLimit(chartTopicLimit);
+        return "redirect:/settings#timeReportLimit";
     }
 
     @PostMapping("/tracker-form-surface")

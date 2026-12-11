@@ -65,7 +65,9 @@
             </form>
             <div class="d-flex flex-wrap justify-content-center gap-2 mt-2">
                 <a id="tracker-cell-history" class="btn btn-sm btn-outline-secondary" hidden>Entry history</a>
-                <a id="tracker-cell-attachments" class="btn btn-sm btn-outline-secondary" hidden>Attachments</a>
+                <a id="tracker-cell-attachments" class="btn btn-sm btn-outline-secondary" hidden>
+                    <i class="fa-solid fa-paperclip" aria-hidden="true"></i> Attachments<span data-cell-attachment-count></span>
+                </a>
             </div>
             <nav th:if="${dayTracker == true}" class="day-tracker-dialog-links border-top pt-2 mt-3"
                  aria-label="Related pages">

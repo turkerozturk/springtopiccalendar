@@ -19,6 +19,7 @@
     const edit = dialog.querySelector(".edit-btn");
     const historyLink = document.getElementById("tracker-cell-history");
     const attachmentLink = document.getElementById("tracker-cell-attachments");
+    const attachmentCount = attachmentLink.querySelector("[data-cell-attachment-count]");
     const preview = dialog.querySelector(".note-read-btn");
     const statusButtons = dialog.querySelectorAll(".status-btn");
     const csrfName = document.querySelector('meta[name="_csrf_header"]').content;
@@ -310,6 +311,7 @@
         });
         fillEditor("");
         showDuration(null);
+        attachmentCount.textContent = "";
         showMessage(opened.noteReady ? "" : "Loading note…");
         syncControls();
         modal.show();
@@ -329,6 +331,7 @@
             opened.originalStatus = opened.selectedStatus = entry.status ?? 0;
             fillEditor(entry.content);
             showDuration(entry.durationSeconds, entry.durationCount);
+            attachmentCount.textContent = entry.attachmentCount > 0 ? " (" + entry.attachmentCount + ")" : "";
             opened.originalNote = editor.value;
             window.dttStopwatches?.setEntry({ entryId: entry.id });
             window.dttCountdown?.setEntry({ id: entry.id, topicId, localDate: dateLocal, title: title.textContent,

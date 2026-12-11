@@ -17,12 +17,18 @@
            th:href="@{/entry-filter/form(focusTopicId=${entryTopicId})}">Category tracker</a>
         <a class="btn btn-sm btn-outline-secondary" th:href="@{/entries(topicId=${entryTopicId})}">Topic entries</a>
         <a class="btn btn-sm btn-outline-secondary" th:href="@{/entries/edit/{id}(id=${detailEntry.id},returnPage='entries',topicId=${entryTopicId})}">Edit entry</a>
+        <a class="btn btn-sm btn-outline-secondary" th:href="@{/attachments/entry/{id}(id=${detailEntry.id})}">
+            <i class="fa-solid fa-paperclip" aria-hidden="true"></i> Attachments
+        </a>
     </nav>
     <section class="border rounded p-3 bg-body-tertiary" aria-label="Note">
         <h3 class="h6">Note</h3>
         <p th:if="${noteHtml.isBlank()}" class="text-body-secondary mb-0">No note for this entry.</p>
         <div class="entry-note-markdown text-break" th:utext="${noteHtml}"></div>
     </section>
+    <div th:unless="${entryAttachments.files().isEmpty()}">
+        <div th:replace="~{attachments/links :: fileLinks('entry', ${detailEntry.id}, ${entryAttachments}, false)}"></div>
+    </div>
     <div th:replace="~{entries/entry-related :: related(${relatedEvents}, ${entryTopicId}, false)}"></div>
 </th:block>
 
@@ -39,7 +45,7 @@
             <span class="small text-body-secondary"
                   th:with="ownId=${editable ? entry.id : detailEntry.id}"
                   th:text="${event.source == 'follow_up' ? (event.followupSource == ownId ? ' · Follow-up entry' : ' · Follow-up source') :
-                            (event.source == 'manual' ? ' · Manual link' : ' · Event ' + event.id)}"</span>
+                            (event.source == 'manual' ? ' · Manual link' : ' · Event ' + event.id)}"></span>
             <label th:if="${editable and (event.source == 'manual' or event.source == 'follow_up')}" class="small ms-2">
                 <input type="checkbox" name="unlinkEventIds" th:value="${event.id}"
                        th:checked="${pendingUnlinks != null and pendingUnlinks.contains(event.id)}">

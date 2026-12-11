@@ -19,8 +19,11 @@ import java.nio.file.Path;
 import java.security.DigestOutputStream;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.util.Collection;
+import java.util.HashMap;
 import java.util.HexFormat;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.regex.Pattern;
 
@@ -65,6 +68,33 @@ public class AttachmentStorage {
                 ORDER BY id DESC LIMIT ?
                 """, ROW, owner.key(), ownerId, before, PAGE_SIZE + 1);
     }
+
+    public Map<Long, Long> counts(AttachmentOwner owner, Collection<Long> ownerIds) {
+        if (ownerIds.isEmpty()) return Map.of();
+        return jdbc.query("""
+                SELECT owner_id, COUNT(*) FROM attachments
+                WHERE owner_kind = ? AND owner_id IN (SELECT value FROM json_each(?))
+                GROUP BY owner_id
+                """, rows -> {
+            var counts = new HashMap<Long, Long>();
+            while (rows.next()) counts.put(rows.getLong(1), rows.getLong(2));
+            return counts;
+        }, owner.key(), ownerIds.toString());
+    }
+
+    public long count(AttachmentOwner owner, long ownerId) {
+        return jdbc.queryForObject("SELECT COUNT(*) FROM attachments WHERE owner_kind = ? AND owner_id = ?",
+                Long.class, owner.key(), ownerId);
+    }
+
+    public LinkPage links(AttachmentOwner owner, long ownerId, long before) {
+        var files = list(owner, ownerId, before);
+        if (files.size() <= PAGE_SIZE) return new LinkPage(files, null);
+        var visible = files.subList(0, PAGE_SIZE);
+        return new LinkPage(visible, visible.get(visible.size() - 1).id());
+    }
+
+    public record LinkPage(List<Attachment> files, Long older) {}
 
     public int pageSize() { return PAGE_SIZE; }
 

@@ -36,3 +36,17 @@
 @media (max-width: 575.98px) {
     .topic-overview-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+.topic-overview-tags:not([hidden]) {
+    display: flex;
+}
+
+#topic-action-dialog {
+    width: min(30rem, calc(100% - 1.5rem));
+    max-height: min(85vh, 42rem);
+    overflow: auto;
+}
+
+#topic-action-dialog::backdrop {
+    background: rgb(0 0 0 / 45%);
+}

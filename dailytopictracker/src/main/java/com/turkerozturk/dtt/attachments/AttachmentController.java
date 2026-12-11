@@ -52,6 +52,17 @@ public class AttachmentController {
         return "attachments/index";
     }
 
+    @GetMapping("/{kind}/{ownerId}/links")
+    public String links(@PathVariable String kind, @PathVariable long ownerId,
+                        @RequestParam(defaultValue = "9223372036854775807") long before, Model model) {
+        var owner = AttachmentOwner.parse(kind);
+        model.addAttribute("ownerTitle", storage.ownerTitle(owner, ownerId));
+        model.addAttribute("owner", owner);
+        model.addAttribute("ownerId", ownerId);
+        model.addAttribute("page", storage.links(owner, ownerId, before));
+        return "attachments/links :: dialogContent";
+    }
+
     @PostMapping(value = "/{kind}/{ownerId}/file", consumes = MediaType.APPLICATION_OCTET_STREAM_VALUE)
     @ResponseBody
     @ResponseStatus(HttpStatus.CREATED)

@@ -20,6 +20,9 @@
  */
 package com.turkerozturk.dtt.controller.web;
 
+import com.turkerozturk.dtt.attachments.AttachmentOwner;
+import com.turkerozturk.dtt.attachments.AttachmentStorage;
+
 import com.turkerozturk.dtt.component.AppTimeZoneProvider;
 import com.turkerozturk.dtt.component.MarkdownService;
 import com.turkerozturk.dtt.component.ParserRegistryLoader;
@@ -79,11 +82,12 @@ public class TopicWebController {
     private final AlarmSoundService alarmSounds;
     private final TopicTagService topicTags;
     private final EntryFollowups followups;
+    private final AttachmentStorage attachments;
 
     public TopicWebController(AppTimeZoneProvider timeZoneProvider, TopicDetailsService topicDetailsService,
                               MarkdownService markdownService, TopicListService topicListService,
                               CategoryProfileService profileService, TopicTagService topicTags, EntityIcons icons,
-                              AlarmSoundService alarmSounds, EntryFollowups followups) {
+                              AlarmSoundService alarmSounds, EntryFollowups followups, AttachmentStorage attachments) {
         this.timeZoneProvider = timeZoneProvider;
         this.topicDetailsService = topicDetailsService;
         this.markdownService = markdownService;
@@ -93,6 +97,7 @@ public class TopicWebController {
         this.alarmSounds = alarmSounds;
         this.followups = followups;
         this.topicTags = topicTags;
+        this.attachments = attachments;
     }
 
     @PostMapping("/{id}/weight")
@@ -150,6 +155,8 @@ public class TopicWebController {
         model.addAttribute("selectedCategoryId", selectedCategoryId);
         model.addAttribute("sortOptions", TopicListCriteria.Sort.values());
         model.addAttribute("topicsPage", topics);
+        model.addAttribute("topicAttachmentCounts", attachments.counts(AttachmentOwner.TOPIC,
+                topics.getContent().stream().map(TopicListService.TopicRow::id).toList()));
         model.addAttribute("listReturn", listReturn);
         model.addAttribute("previousPath", topics.hasPrevious() ? criteria.path(selectedCategoryId, topics.getNumber() - 1) : null);
         model.addAttribute("nextPath", topics.hasNext() ? criteria.path(selectedCategoryId, topics.getNumber() + 1) : null);

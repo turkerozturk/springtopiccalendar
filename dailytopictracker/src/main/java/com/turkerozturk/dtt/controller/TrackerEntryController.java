@@ -1,5 +1,8 @@
 package com.turkerozturk.dtt.controller;
 
+import com.turkerozturk.dtt.attachments.AttachmentOwner;
+import com.turkerozturk.dtt.attachments.AttachmentStorage;
+
 import com.turkerozturk.dtt.component.AppTimeZoneProvider;
 import com.turkerozturk.dtt.entity.Entry;
 import com.turkerozturk.dtt.helper.EntryTimeMove;
@@ -44,6 +47,7 @@ public class TrackerEntryController {
     private final EntryFollowups followups;
     private final EntryTimeCredits timeCredits;
     private final IdleClock idleClock;
+    private final AttachmentStorage attachments;
     private final EntryTimeMove timeMove;
     private final EntryService entryService;
     private final TopicService topicService;
@@ -52,7 +56,7 @@ public class TrackerEntryController {
     @GetMapping("/{id}")
     @Transactional(readOnly = true)
     public CellEntry read(@PathVariable Long id) {
-        return CellEntry.from(findEntry(id), null);
+        return readCell(findEntry(id));
     }
 
     @GetMapping("/marker")
@@ -75,8 +79,12 @@ public class TrackerEntryController {
         var order = status == 1 ? Sort.Direction.DESC : Sort.Direction.ASC;
         var page = PageRequest.of(0, 1, Sort.by(order, "dateMillisYmd", "id"));
         return entryRepository.findByTopicIdAndStatusAndDateMillisYmdBetween(topicId, status, start, end - 1, page)
-                .stream().findFirst().map(entry -> CellEntry.from(entry, null))
+                .stream().findFirst().map(this::readCell)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "This tracker entry has changed"));
+    }
+
+    private CellEntry readCell(Entry entry) {
+        return CellEntry.from(entry, null, null, attachments.count(AttachmentOwner.ENTRY, entry.getId()));
     }
 
     @PostMapping
@@ -301,16 +309,20 @@ public class TrackerEntryController {
     }
 
     public record CellEntry(Long id, Integer status, String content, boolean hasNote, LocalDate predictionDate,
-                            TrackerRowStats stats, Integer countdownSeconds, String countdownAlarmSound, Boolean stillUpcoming, Long durationSeconds, long durationCount) {
+                            TrackerRowStats stats, Integer countdownSeconds, String countdownAlarmSound, Boolean stillUpcoming, Long durationSeconds, long durationCount, long attachmentCount) {
         private static CellEntry from(Entry entry, TrackerRowStats stats) {
             return from(entry, stats, null);
         }
 
         private static CellEntry from(Entry entry, TrackerRowStats stats, Boolean stillUpcoming) {
+            return from(entry, stats, stillUpcoming, 0);
+        }
+
+        private static CellEntry from(Entry entry, TrackerRowStats stats, Boolean stillUpcoming, long attachmentCount) {
             String content = entry.getNote() == null ? null : entry.getNote().getContent();
             return new CellEntry(entry.getId(), entry.getStatus(), content == null ? "" : content,
                     content != null && !content.isBlank(), entry.getTopic().getPredictionDate(),
-                    stats, entry.getTopic().getCountdownSeconds(), entry.getTopic().getCountdownAlarmSound(), stillUpcoming, entry.getDurationSeconds(), entry.getDurationCount());
+                    stats, entry.getTopic().getCountdownSeconds(), entry.getTopic().getCountdownAlarmSound(), stillUpcoming, entry.getDurationSeconds(), entry.getDurationCount(), attachmentCount);
         }
     }
 

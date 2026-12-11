@@ -1,0 +1,7 @@
+<form xmlns:th="http://www.thymeleaf.org" th:fragment="editor" data-topic-dialog-content
+      th:data-edit-tags="${topicId}" method="post" th:action="@{/topics/{id}/quick-tags(id=${topicId})}">
+    <p class="fw-semibold text-break" th:text="${topicName}"></p>
+    <label for="quick-tag-lines" class="form-label">Tags, one per line</label>
+    <textarea id="quick-tag-lines" class="form-control" name="tagLines" rows="6" th:text="${tagLines}"></textarea>
+    <button class="btn btn-primary btn-sm mt-2" type="submit">Save tags</button>
+</form>
