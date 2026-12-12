@@ -1,6 +1,7 @@
 package com.turkerozturk.dtt.controller;
 
 import com.turkerozturk.dtt.helper.CountdownSettings;
+import com.turkerozturk.dtt.helper.TimerDaySettings;
 import com.turkerozturk.dtt.service.EntryStopwatches;
 import com.turkerozturk.dtt.service.IdleClock;
 import java.util.Map;
@@ -19,6 +20,7 @@ import org.springframework.web.server.ResponseStatusException;
 public class EntryTimerController {
     private final EntryStopwatches stopwatches;
     private final IdleClock idleClock;
+    private final TimerDaySettings days;
 
     @GetMapping("/entry-timers/idle")
     public ResponseEntity<IdleClock.State> idle() {
@@ -39,7 +41,7 @@ public class EntryTimerController {
     @PostMapping("/entry-timers/stopwatch")
     public EntryStopwatches.Running start(@RequestBody Start request) {
         if (request.runId() == null || request.entryId() < 1) throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
-        return stopwatches.start(request.entryId(), request.runId());
+        return stopwatches.start(request.entryId(), request.runId(), days.cutoff());
     }
 
     @DeleteMapping("/entry-timers/stopwatch/{runId}")

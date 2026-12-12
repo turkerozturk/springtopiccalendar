@@ -342,7 +342,7 @@ public class TopicWebController {
         model.addAttribute("categories", categoryDTOList);
 
         model.addAttribute("topic", topic);
-        model.addAttribute("tagLines", String.join("\n", topicTags.tagsForTopic(id)));
+        model.addAttribute("topicTags", topicTags.tagsForTopic(id));
 
         // basla
         List<Entry> entries = topic.getActivities();

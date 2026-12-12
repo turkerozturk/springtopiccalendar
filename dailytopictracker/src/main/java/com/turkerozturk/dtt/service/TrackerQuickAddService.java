@@ -2,6 +2,7 @@ package com.turkerozturk.dtt.service;
 
 import com.turkerozturk.dtt.component.AppTimeZoneProvider;
 import com.turkerozturk.dtt.entity.Entry;
+import com.turkerozturk.dtt.helper.TimerDaySettings;
 import com.turkerozturk.dtt.entity.Topic;
 import com.turkerozturk.dtt.repository.CategoryRepository;
 import com.turkerozturk.dtt.repository.EntryRepository;
@@ -31,10 +32,12 @@ public class TrackerQuickAddService {
     private final JdbcTemplate jdbc;
     private final Locale locale;
     private final IdleClock idleClock;
+    private final EntryTimeCredits timeCredits;
+    private final TimerDaySettings days;
 
     public TrackerQuickAddService(TopicListService catalog, TopicRepository topics, CategoryRepository categories,
                                   EntryRepository entries, TopicService topicService, CustomTopicListService lists,
-                                  AppTimeZoneProvider clock, JdbcTemplate jdbc, IdleClock idleClock, @Value("${app.locale:en}") String language) {
+                                  AppTimeZoneProvider clock, JdbcTemplate jdbc, IdleClock idleClock, EntryTimeCredits timeCredits, TimerDaySettings days, @Value("${app.locale:en}") String language) {
         this.catalog = catalog;
         this.topics = topics;
         this.categories = categories;
@@ -44,6 +47,8 @@ public class TrackerQuickAddService {
         this.clock = clock;
         this.jdbc = jdbc;
         this.idleClock = idleClock;
+        this.timeCredits = timeCredits;
+        this.days = days;
         this.locale = Locale.forLanguageTag(language);
     }
 
@@ -82,7 +87,14 @@ public class TrackerQuickAddService {
     public Result add(Long topicId, String name, Long categoryId, Long listId, IdleClock.Claim idle) {
         long credited = idle == null ? 0 : idleClock.claim(idle);
         if (listId != null) lists.require(listId);
-        return addForDay(topicId, name, categoryId, listId, credited, LocalDate.now(clock.getZoneId()));
+        Topic topic = selectTopic(topicId, name, categoryId, listId);
+        if (idle == null) return addForDay(topic, 0, LocalDate.now(clock.getZoneId()));
+        var boundary = days.current();
+        var parts = timeCredits.idleParts(idle, boundary);
+        var lastDate = parts.keySet().stream().max(LocalDate::compareTo).orElseThrow();
+        boolean created = findEntry(topic.getId(), lastDate) == null;
+        timeCredits.creditDays(topic.getId(), parts, boundary);
+        return new Result(topic.getId(), created, credited, lastDate, List.copyOf(parts.keySet()));
     }
 
     @Transactional
@@ -91,6 +103,10 @@ public class TrackerQuickAddService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Choose 2 to 20 topics for this split.");
         }
         long credited = idleClock.claim(idle);
+        var boundary = days.current();
+        if (boundary.crosses(idle.since(), idle.through())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Idle time spans multiple days. Allocate it to one topic.");
+        }
         long remainder = credited;
         for (Allocation part : allocations) {
             if (part == null || part.seconds() < 1 || part.seconds() > remainder) {
@@ -101,11 +117,12 @@ public class TrackerQuickAddService {
         if (remainder != 0) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Allocate the entire captured idle time.");
         if (listId != null) lists.require(listId);
 
-        var day = LocalDate.now(clock.getZoneId());
+        var day = boundary.date(idle.since());
         var topicIds = new HashSet<Long>();
         var addedTopics = new ArrayList<Long>();
         for (Allocation part : allocations) {
-            Result result = addForDay(part.topicId(), part.name(), part.categoryId(), listId, part.seconds(), day);
+            Topic topic = selectTopic(part.topicId(), part.name(), part.categoryId(), listId);
+            Result result = addForDay(topic, part.seconds(), day);
             if (!topicIds.add(result.topicId())) {
                 throw new ResponseStatusException(HttpStatus.CONFLICT, "Choose each topic only once.");
             }
@@ -114,7 +131,7 @@ public class TrackerQuickAddService {
         return new SplitResult(addedTopics.get(0), credited, allocations.size(), List.copyOf(addedTopics), day);
     }
 
-    private Result addForDay(Long topicId, String name, Long categoryId, Long listId, long credited, LocalDate today) {
+    private Topic selectTopic(Long topicId, String name, Long categoryId, Long listId) {
         Topic topic;
         if (topicId != null) {
             topic = topics.findById(topicId).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
@@ -132,15 +149,23 @@ public class TrackerQuickAddService {
         }
         if (listId != null) lists.add(listId, List.of(topic.getId()));
 
+        return topic;
+    }
+
+    private Entry findEntry(long topicId, LocalDate date) {
         var zone = clock.getZoneId();
-        long start = today.atStartOfDay(zone).toInstant().toEpochMilli();
-        long end = today.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli();
-        Entry entry = entries.findByTopicIdAndDateInterval(topic.getId(), start, end - 1).stream().findFirst().orElse(null);
+        long start = date.atStartOfDay(zone).toInstant().toEpochMilli();
+        long end = date.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli();
+        return entries.findByTopicIdAndDateInterval(topicId, start, end - 1).stream().findFirst().orElse(null);
+    }
+
+    private Result addForDay(Topic topic, long credited, LocalDate date) {
+        Entry entry = findEntry(topic.getId(), date);
         boolean created = entry == null;
         if (created) {
             entry = new Entry();
             entry.setTopic(topic);
-            entry.setDateMillisYmd(start);
+            entry.setDateMillisYmd(date.atStartOfDay(clock.getZoneId()).toInstant().toEpochMilli());
             entry.setStatus(0);
         }
         if (credited > 0) {
@@ -153,7 +178,7 @@ public class TrackerQuickAddService {
         }
         if (created || credited > 0) entries.saveAndFlush(entry);
         if (created) topicService.updateTopicStatus(topic.getId());
-        return new Result(topic.getId(), created, credited);
+        return new Result(topic.getId(), created, credited, date, List.of(date));
     }
 
     private static String validName(String input) {
@@ -170,5 +195,5 @@ public class TrackerQuickAddService {
     public record Allocation(Long topicId, String name, Long categoryId, long seconds) {}
     public record SplitResult(long topicId, long creditedSeconds, int allocatedEntries,
                               List<Long> topicIds, LocalDate date) {}
-    public record Result(long topicId, boolean entryCreated, long creditedSeconds) {}
+    public record Result(long topicId, boolean entryCreated, long creditedSeconds, LocalDate date, List<LocalDate> creditDates) {}
 }

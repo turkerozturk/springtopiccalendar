@@ -3,7 +3,7 @@
         th:data-url="@{/entry-filter/quick-add}" th:data-list-id="${selectedList?.id}"
         th:data-tracker-url="@{/entry-filter/form}"
         th:data-upcoming-url="@{/entry-filter/upcoming}" th:data-list-url="@{/entry-filter/list}"
-        th:data-today="${today}" th:data-added="${quickAddedTopic}">
+        th:data-today="${today}" th:data-added-date="${quickAddedDate}" th:data-added="${quickAddedTopic}">
     <form hx-disable id="tracker-quick-add-form">
         <div class="d-flex justify-content-between align-items-center mb-2">
             <h2 id="tracker-quick-add-title" class="h6 mb-0">Find or add topic</h2>

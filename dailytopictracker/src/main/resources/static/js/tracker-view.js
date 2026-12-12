@@ -134,6 +134,10 @@
                 return row.querySelector(".left-frozen-category")?.textContent.trim();
             case "done":
                 return Number(row.querySelector("[data-tracker-done-count]").textContent);
+            case "weight":
+                return Number(row.querySelector(".tracker-weight-trigger").textContent);
+            case "attachments":
+                return Number(row.querySelector("[data-attachment-count]").dataset.attachmentCount);
             case "prediction": {
                 const prediction = row.querySelector(".right-frozen-prediction").dataset.trackerPrediction;
                 // Undefined predictions sort between today (0) and the next in-range day (1).
@@ -145,6 +149,10 @@
             }
         }
     }
+
+    table.addEventListener("tracker-weight-saved", () => {
+        if (sortField.value === "weight") applySort();
+    });
 
     function applySort() {
         const field = sortField.value;

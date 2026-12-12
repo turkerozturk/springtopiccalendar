@@ -27,6 +27,7 @@
 
     <script defer th:src="@{/js/entry-link-picker.js}"></script>
     <script defer th:src="@{/js/display-date.js}"></script>
+    <script defer th:src="@{/js/entry-duration-preview.js}"></script>
     <th:block th:replace="~{fragments/entry-colors :: entryColors}"></th:block>
     <style>
         .entry-form-page { max-width: 65rem; }
@@ -188,8 +189,12 @@
         <div class="mb-3">
             <input type="hidden" name="durationOriginal" th:value="${timeDraft == true ? savedDurationOriginal : entry.durationSeconds}">
             <label for="durationSeconds" class="form-label mb-1">Duration (seconds)</label>
-            <input type="number" th:field="*{durationSeconds}" class="form-control form-control-sm w-auto"
-                   min="0" step="1" inputmode="numeric" aria-describedby="entry-duration-help">
+            <div class="d-flex flex-wrap align-items-center gap-2">
+                <input type="number" th:field="*{durationSeconds}" class="form-control form-control-sm w-auto"
+                       min="0" step="1" inputmode="numeric" aria-describedby="entry-duration-help">
+                <output id="entry-duration-preview" for="durationSeconds" aria-label="Duration (hours, minutes, seconds)"
+                        class="small font-monospace"></output>
+            </div>
             <div id="entry-duration-help" class="form-text">Total time for this entry. Timers add to this value.</div>
             <input type="hidden" name="durationCountOriginal" th:value="${timeDraft == true ? savedDurationCountOriginal : entry.durationCount}">
             <label for="durationCount" class="form-label mt-2 mb-1">Time additions</label>
