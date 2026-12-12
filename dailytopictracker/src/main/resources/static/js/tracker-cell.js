@@ -433,16 +433,17 @@
         }
         const { entryId, topicId, localDate } = cellData();
         const amount = window.dttDuration((idle.through - idle.since) / 1000);
-        if (!window.confirm("Add " + amount + " of idle time to this entry?")) return;
+        const target = idle.acrossDays ? " across the days it covers for this topic?" : " to this entry?";
+        if (!window.confirm("Add " + amount + " of idle time" + target)) return;
 
         active.pending = true;
         syncControls();
         showMessage("");
         try {
             const result = await request(dialog.dataset.cellUrl + "/" + entryId + "/idle", "POST",
-                { topicId, localDate, idle });
+                { topicId, localDate, idle: { since: idle.since, through: idle.through } });
             showDuration(result.durationSeconds, result.durationCount);
-            showMessage("Idle time added to this entry.");
+            showMessage(idle.acrossDays ? "Idle time added across its dates. Refresh to see all entries." : "Idle time added to this entry.");
         } catch (error) {
             showMessage(error.status === 422 ? "Idle time changed. Try again with the current time."
                 : error.status === 404 || error.status === 409 ? "The entry changed or its totals could not be updated."

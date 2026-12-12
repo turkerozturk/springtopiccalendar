@@ -1,5 +1,6 @@
 package com.turkerozturk.dtt.service;
 
+import com.turkerozturk.dtt.helper.TimerDaySettings;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -10,17 +11,20 @@ import org.springframework.web.server.ResponseStatusException;
 @RequiredArgsConstructor
 public class IdleClock {
     private final JdbcTemplate jdbc;
+    private final TimerDaySettings days;
 
-    public record State(Long since, long serverNow) {}
+    public record State(Long since, long serverNow, Long nextBoundary) {}
     public record Claim(long since, long through) {}
 
     public State state() {
         long now = System.currentTimeMillis();
-        return jdbc.queryForObject("""
+        Long since = jdbc.queryForObject("""
                 SELECT CASE WHEN idle_since <= ? AND NOT EXISTS(SELECT 1 FROM entry_stopwatches)
                        THEN idle_since END AS idle_since
                 FROM idle_clock WHERE id = 1
-                """, (rs, i) -> new State(rs.getObject(1) == null ? null : rs.getLong(1), now), now);
+                """, (rs, i) -> rs.getObject(1) == null ? null : rs.getLong(1), now);
+        var period = days.current();
+        return new State(since, now, since == null ? null : period.start(period.date(since).plusDays(1)));
     }
 
     // Claim the exact interval the user saw. Called inside the same transaction as the entry write.

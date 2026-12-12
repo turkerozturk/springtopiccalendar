@@ -35,7 +35,8 @@
     function capture() {
         if (state?.since == null || performance.now() - refreshedAt >= 15_000) return null;
         const seconds = elapsed();
-        return seconds >= 1 ? { since: state.since, through: state.since + seconds * 1000 } : null;
+        const through = state.since + seconds * 1000;
+        return seconds >= 1 ? { since: state.since, through, acrossDays: through > state.nextBoundary } : null;
     }
 
     async function refresh() {

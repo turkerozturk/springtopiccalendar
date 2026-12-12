@@ -41,6 +41,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Controller;
 import org.springframework.transaction.annotation.Transactional;
 import com.turkerozturk.dtt.helper.SettingHelper;
+import com.turkerozturk.dtt.helper.TimerDaySettings;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.*;
 
@@ -54,6 +55,7 @@ public class SettingController {
     private final TrackerAppearance trackerAppearance;
     private final TimeReportSettings timeReportSettings;
     private final EntryTimeMove entryTimeMove;
+    private final TimerDaySettings timerDaySettings;
     private final CountdownSettings countdownSettings;
     private final DateDisplay dateDisplay;
     private final AttachmentSettings attachmentSettings;
@@ -136,6 +138,12 @@ public class SettingController {
                                  @RequestParam(defaultValue = "false") boolean defaults) {
         trackerAppearance.saveStatusColors(neutral, done, warning, prediction, schedule, scheduleThickness, defaults);
         return "redirect:/settings";
+    }
+
+    @PostMapping("/timer-day-boundary")
+    public String setTimerDayBoundary(@RequestParam String cutoff) {
+        timerDaySettings.save(cutoff);
+        return "redirect:/settings#timer-day-boundary";
     }
 
     @PostMapping("/countdown")

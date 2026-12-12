@@ -22,9 +22,8 @@ class EntryStopwatchesTest {
         Flyway.configure().dataSource(source).load().migrate();
         var db = new JdbcTemplate(source);
         var tx = new TransactionTemplate(new DataSourceTransactionManager(source));
-        var timers = new EntryStopwatches(db, new EntryTimeCredits(db, new com.turkerozturk.dtt.component.AppTimeZoneProvider() {
-            @Override public java.time.ZoneId getZoneId() { return java.time.ZoneOffset.UTC; }
-        }, null));
+        var days = EntryTimeCreditsTest.settings(java.time.ZoneOffset.UTC, "00:00");
+        var timers = new EntryStopwatches(db, new EntryTimeCredits(db, days, null), days);
         db.update("INSERT INTO category_groups(id,name,priority,background_color) VALUES (1,'Group',0,'#ffffff')");
         db.update("INSERT INTO categories(id,name,category_group_number) VALUES (1,'Category',1)");
         db.update("INSERT INTO topics(id,name,category_id) VALUES (1,'One',1),(2,'Two',1)");
@@ -32,17 +31,17 @@ class EntryStopwatchesTest {
 
         var countdown = UUID.randomUUID();
         tx.execute(status -> timers.reserveCountdown(countdown, 60, null));
-        assertThrows(ResponseStatusException.class, () -> tx.execute(status -> timers.start(1, UUID.randomUUID())));
+        assertThrows(ResponseStatusException.class, () -> tx.execute(status -> timers.start(1, UUID.randomUUID(), days.cutoff())));
         timers.releaseCountdown(countdown);
         var first = UUID.randomUUID();
         var other = UUID.randomUUID();
-        tx.execute(status -> timers.start(1, first));
-        assertThrows(ResponseStatusException.class, () -> tx.execute(status -> timers.start(2, UUID.randomUUID())));
-        tx.execute(status -> timers.start(3, other));
+        tx.execute(status -> timers.start(1, first, days.cutoff()));
+        assertThrows(ResponseStatusException.class, () -> tx.execute(status -> timers.start(2, UUID.randomUUID(), days.cutoff())));
+        tx.execute(status -> timers.start(3, other, days.cutoff()));
         assertEquals(2, timers.running().size());
         assertThrows(ResponseStatusException.class, () -> tx.execute(status -> timers.reserveCountdown(countdown, 60, null)));
 
-        db.update("UPDATE entry_stopwatches SET credited_at = credited_at - 61000");
+        db.update("UPDATE entry_stopwatches SET credited_at = credited_at - 61000, started_at = started_at - 61000");
         tx.executeWithoutResult(status -> timers.checkpoint());
         Long firstTotal = db.queryForObject("SELECT duration_seconds FROM entries WHERE id = 1", Long.class);
         assertTrue(firstTotal >= 61);

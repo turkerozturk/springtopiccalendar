@@ -34,7 +34,6 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDate;
-import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
 
@@ -145,7 +144,7 @@ public class TrackerEntryController {
         // Claim and credit in one transaction. A stale cell or failed credit releases the claim.
         long seconds = idleClock.claim(request.idle());
         findCellEntry(id, request.topicId(), request.localDate());
-        timeCredits.credit(id, 0, List.of(), seconds, null);
+        timeCredits.creditIdle(id, request.topicId(), request.idle(), seconds);
         return timeCredits.totals(id);
     }
 

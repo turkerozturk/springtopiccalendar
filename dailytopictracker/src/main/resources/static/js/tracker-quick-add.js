@@ -39,7 +39,7 @@
 
     const captured = () => idleClaim ? (idleClaim.through - idleClaim.since) / 1000 : 0;
     const allocated = () => allocations.reduce((sum, row) => sum + row.seconds, 0);
-    const splitMode = () => idleClaim && splitToggle.checked;
+    const splitMode = () => idleClaim && !idleClaim.acrossDays && splitToggle.checked;
 
     function selection() {
         return {
@@ -52,7 +52,7 @@
         const hasTopic = selectedOption || (canCreate && categories.value);
         go.disabled = busy || !selectedOption || Boolean(splitMode());
         splitPlan.hidden = !splitMode();
-        splitToggle.disabled = busy || captured() < 2;
+        splitToggle.disabled = busy || idleClaim?.acrossDays || captured() < 2;
         splitAdd.disabled = busy || !hasTopic || allocations.length >= Math.min(20, captured());
         splitEven.disabled = busy || allocations.length < 2;
         if (splitMode()) {
@@ -64,7 +64,7 @@
                 : window.dttDuration(Math.abs(left)) + (left > 0 ? " left to allocate" : " over the captured time");
         } else {
             submit.disabled = busy || !hasTopic;
-            submit.textContent = idleClaim ? (selectedOption ? "Add time to today’s entry" : "Create topic & add time")
+            submit.textContent = idleClaim ? (selectedOption ? "Add idle time" : "Create topic & add time")
                 : canCreate && !selectedOption ? "Create topic & add for today" : "Add for today";
         }
         splitRows.querySelectorAll("input, button").forEach(control => { control.disabled = busy || !splitMode(); });
@@ -264,7 +264,7 @@
         idleClaim = claim ?? savedChoice?.idle ?? null;
         const recoveredSplit = idleClaim && savedChoice?.idle?.since === idleClaim.since
             && savedChoice.idle.through === idleClaim.through && savedChoice.allocations?.length;
-        splitToggle.checked = Boolean(recoveredSplit);
+        splitToggle.checked = Boolean(recoveredSplit && !idleClaim.acrossDays);
         allocations = recoveredSplit ? savedChoice.allocations : [];
         amountsEdited = Boolean(recoveredSplit);
         splitSection.hidden = !idleClaim;
@@ -275,7 +275,8 @@
         idleCaption.hidden = !idleClaim;
         if (idleClaim) {
             const seconds = (idleClaim.through - idleClaim.since) / 1000;
-            idleCaption.textContent = "Idle time to add · " + window.dttDuration(seconds);
+            idleCaption.textContent = "Idle time to add · " + window.dttDuration(seconds)
+                + (idleClaim.acrossDays ? " · Multiple days. Choose one topic." : "");
         }
         dialog.showModal();
         updateActions();
@@ -371,12 +372,13 @@
         status.textContent = "Adding…";
 
         try {
+            const idle = idleClaim ? { since: idleClaim.since, through: idleClaim.through } : null;
             const response = await window.dttSession.write(endpoint + (isSplit ? "/split" : ""), {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify(isSplit ? { listId, idle: idleClaim, allocations: allocations.map(
+                body: JSON.stringify(isSplit ? { listId, idle, allocations: allocations.map(
                     ({ topicId, name, categoryId, seconds }) => ({ topicId, name, categoryId, seconds })) }
-                    : { ...selection(), listId, idle: idleClaim })
+                    : { ...selection(), listId, idle })
             });
             if (response.status === 422) {
                 status.textContent = "Idle time changed. Close this dialog and use + to select the current time.";
@@ -402,7 +404,11 @@
                 : listId ? dialog.dataset.listUrl : target === "category" ? dialog.dataset.trackerUrl : upcoming,
                 location.href);
             if (listId) next.searchParams.set("listId", listId);
-            if (target === "category") next.searchParams.set("focusTopicId", result.topicId);
+            if (target === "category") {
+                next.searchParams.set("focusTopicId", result.topicId);
+                if (idleClaim) next.searchParams.set("focusDate", result.date);
+            }
+            if (idleClaim) next.searchParams.set("addedDate", result.date);
             next.searchParams.set("addedTopic", result.topicId);
             if (!isSplit && !result.entryCreated) next.searchParams.set("existingToday", "1");
             else next.searchParams.delete("existingToday");
@@ -413,6 +419,11 @@
                 window.dttTrackerHighlights.remember(result.topicIds
                     .filter(topicId => topicId !== result.topicId).map(topicId => ({ topicId, date: result.date })));
             } else next.searchParams.delete("allocatedEntries");
+            if (result.creditDates?.length > 1) {
+                next.searchParams.set("creditedDays", result.creditDates.length);
+                window.dttTrackerHighlights.remember(result.creditDates.filter(date => date !== result.date)
+                    .map(date => ({ topicId: result.topicId, date })));
+            }
             location.assign(next);
             return;
         } catch (error) {
@@ -439,13 +450,15 @@
         if (document.querySelector("#pivot-table[data-restoring-tags]")) return;
         const row = [...document.querySelectorAll("tr[data-tracker-topic-id]")]
             .find(item => item.dataset.trackerTopicId === dialog.dataset.added);
-        const cell = row?.querySelector(`[data-date-local="${dialog.dataset.today}"]`);
+        const cell = row?.querySelector(`[data-date-local="${dialog.dataset.addedDate || dialog.dataset.today}"]`);
         const current = new URL(location.href);
         const result = document.getElementById("tracker-quick-add-result");
         const credited = Number(current.searchParams.get("creditedSeconds"));
         const allocatedEntries = Number(current.searchParams.get("allocatedEntries"));
+        const creditedDays = Number(current.searchParams.get("creditedDays"));
         result.textContent = allocatedEntries > 1 ? window.dttDuration(credited) + " split across " + allocatedEntries + " entries."
-            : credited > 0 ? window.dttDuration(credited) + " added to today’s entry."
+            : creditedDays > 1 ? window.dttDuration(credited) + " added across " + creditedDays + " days."
+            : credited > 0 ? window.dttDuration(credited) + " added to the entry."
             : current.searchParams.has("existingToday") ? "Today's existing entry was kept." : "Not marked entry added for today.";
         result.hidden = false;
         if (row) window.dttTrackerHighlights.paint(row, cell);
@@ -453,8 +466,9 @@
         if (row && current.searchParams.get("focusTopicId") === dialog.dataset.added) {
             current.searchParams.set("categoryId", row.dataset.trackerCategoryId);
             current.searchParams.delete("focusTopicId");
+            if (current.searchParams.has("addedDate")) current.searchParams.delete("focusDate");
         }
-        for (const key of ["addedTopic", "existingToday", "creditedSeconds", "allocatedEntries"]) current.searchParams.delete(key);
+        for (const key of ["addedTopic", "existingToday", "creditedSeconds", "allocatedEntries", "creditedDays", "addedDate"]) current.searchParams.delete(key);
         history.replaceState(history.state, "", current);
     }, { once: true });
 })();

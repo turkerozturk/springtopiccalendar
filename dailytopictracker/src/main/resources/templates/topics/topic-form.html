@@ -24,6 +24,7 @@
     </style>
     <link rel="stylesheet" th:href="@{/css/entity-icons.css}">
     <link rel="stylesheet" th:href="@{/css/edit-forms.css}">
+    <link th:if="${topic.id != null}" rel="stylesheet" th:href="@{/css/topic-overview.css(v=3)}">
 </head>
 <body class="dtt-edit-page">
 <th:block th:replace="~{fragments/application-tools :: tools}"></th:block>
@@ -80,12 +81,24 @@
                         </div>
                     </div>
                     <div th:replace="~{fragments/entity-icons :: picker(${topic.iconKey})}"></div>
-                    <div class="mb-3">
+                    <div class="mb-3" th:if="${topic.id == null}">
                         <label for="tagLines" class="form-label">Tags</label>
                         <textarea id="tagLines" name="tagLines" class="form-control" rows="2"
                                   aria-describedby="topic-tags-help" th:text="${tagLines}"></textarea>
-                        <div id="topic-tags-help" class="form-text"
-                             th:text="${topic.id == null ? 'One extra tag per line. The selected category is added automatically.' : 'One tag per line. Spaces within a tag are allowed.'}"></div>
+                        <div id="topic-tags-help" class="form-text">One extra tag per line. The selected category is added automatically.</div>
+                    </div>
+                    <div class="mb-3" th:if="${topic.id != null}">
+                        <div class="d-flex align-items-center flex-wrap gap-2 mb-1">
+                            <span>Tags</span>
+                            <button type="button" class="btn btn-sm btn-outline-primary" aria-haspopup="dialog"
+                                    data-topic-dialog-title="Edit topic tags"
+                                    th:data-topic-dialog-url="@{/topics/{id}/quick-tags(id=${topic.id})}">Edit tags</button>
+                        </div>
+                        <ul class="topic-overview-tags list-unstyled flex-wrap gap-1 mb-0" aria-label="Tags"
+                            th:hidden="${topicTags.isEmpty()}" th:data-topic-tag-list="${topic.id}">
+                            <li th:each="tag : ${topicTags}" class="badge text-bg-light border text-wrap text-break" th:text="${tag}"></li>
+                        </ul>
+                        <p class="form-text mb-0">Tag changes save separately from this form.</p>
                     </div>
                     <label for="description" class="form-label">Description (Markdown)</label>
                     <div th:replace="~{fragments/voice :: dictation('description')}"></div>
@@ -224,5 +237,6 @@
 <script th:src="@{/webjars/easymde/2.18.0/dist/easymde.min.js}"></script>
 <script th:src="@{/js/topic-form.js(v=4)}"></script>
 <script defer th:src="@{/js/display-date.js}"></script>
+<th:block th:if="${topic.id != null}" th:insert="~{fragments/topic-action-dialog :: dialog}"></th:block>
 </body>
 </html>

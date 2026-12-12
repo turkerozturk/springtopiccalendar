@@ -202,6 +202,7 @@ public class EntryFilterController {
                                @ModelAttribute("criteria") UpcomingCriteria criteria,
                                @RequestParam(required = false) Long listId,
                                @RequestParam(required = false) Long addedTopic,
+                               @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate addedDate,
                                @RequestParam(defaultValue = "false") boolean upcomingOnly,
                                @RequestParam(defaultValue = "false") boolean useProfile,
                                @RequestParam MultiValueMap<String, String> query) {
@@ -270,8 +271,10 @@ public class EntryFilterController {
             }
             if (added.isPresent()) {
                 model.addAttribute("quickAddedTopic", addedTopic);
-                if (today.isBefore(start) || today.isAfter(start.plusDays(days - 1L))) {
-                    start = today.minusDays(Math.min(days - 1L, Math.max(0, previousRangeDays)));
+                LocalDate date = addedDate == null || addedDate.getYear() < 1 || addedDate.getYear() > 9999 ? today : addedDate;
+                model.addAttribute("quickAddedDate", date);
+                if (date.isBefore(start) || date.isAfter(start.plusDays(days - 1L))) {
+                    start = date.minusDays(Math.min(days - 1L, Math.max(0, previousRangeDays)));
                     if (start.isAfter(lastStart)) start = lastStart;
                     from = start;
                 }
@@ -400,7 +403,10 @@ public class EntryFilterController {
                     .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Topic not found"));
             categoryId = topic.getCategory().getId();
             if (focusDate == null && addedTopic == null) model.addAttribute("focusedTopicId", focusTopicId);
-            if (focusTopicId.equals(addedTopic)) model.addAttribute("quickAddedTopic", addedTopic);
+            if (focusTopicId.equals(addedTopic)) {
+                model.addAttribute("quickAddedTopic", addedTopic);
+                model.addAttribute("quickAddedDate", focusDate);
+            }
             // An explicit topic destination shows the entire category, even after a narrower tracker search.
             filterDto = new FilterDto();
         } else {

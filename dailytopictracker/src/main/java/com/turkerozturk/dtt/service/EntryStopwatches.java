@@ -1,5 +1,9 @@
 package com.turkerozturk.dtt.service;
 
+import com.turkerozturk.dtt.helper.TimerDaySettings;
+import com.turkerozturk.dtt.helper.TimerDaySettings.DayBoundary;
+
+import java.time.LocalTime;
 import java.util.List;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -15,6 +19,7 @@ import org.springframework.web.server.ResponseStatusException;
 public class EntryStopwatches {
     private final JdbcTemplate db;
     private final EntryTimeCredits credits;
+    private final TimerDaySettings days;
 
     public record Running(String runId, long entryId, long topicId, String topicName, long startedAt) {}
     public record Stopped(Long entryId, Long durationSeconds, long durationCount) {}
@@ -47,15 +52,15 @@ public class EntryStopwatches {
     }
 
     @Transactional
-    public Running start(long entryId, UUID runId) {
+    public Running start(long entryId, UUID runId, LocalTime cutoff) {
         long now = System.currentTimeMillis();
         // The first statement is a write so concurrent starts and countdown reservations serialize in SQLite.
         db.update("""
-                INSERT INTO entry_stopwatches(run_id, entry_id, topic_id, started_at, credited_at)
-                SELECT ?, e.id, e.topic_id, ?, ? FROM entries e WHERE e.id = ?
+                INSERT INTO entry_stopwatches(run_id, entry_id, topic_id, started_at, credited_at, day_boundary)
+                SELECT ?, e.id, e.topic_id, ?, ?, ? FROM entries e WHERE e.id = ?
                   AND NOT EXISTS (SELECT 1 FROM countdown_reservation WHERE expires_at > ?)
                 ON CONFLICT DO NOTHING
-                """, runId.toString(), now, now, entryId, now);
+                """, runId.toString(), now, now, cutoff.toString(), entryId, now);
         return running().stream().filter(timer -> timer.entryId() == entryId).findFirst()
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.CONFLICT,
                         "A countdown or another stopwatch for this topic is active, or the entry was removed."));
@@ -79,22 +84,25 @@ public class EntryStopwatches {
         credit(System.currentTimeMillis(), null);
     }
 
-    private record Pending(String run, long entry, long start, long through) {}
+    private record Pending(String run, long entry, long start, long through, String cutoff) {}
 
     private void credit(long now, String runId) {
         var pending = db.query("""
-                SELECT run_id,entry_id,started_at,credited_at FROM entry_stopwatches
+                SELECT run_id,entry_id,started_at,credited_at,day_boundary FROM entry_stopwatches
                 WHERE (? IS NULL OR run_id=?) AND credited_at<=?
-                """, (rs, i) -> new Pending(rs.getString(1), rs.getLong(2), rs.getLong(3), rs.getLong(4)),
+                """, (rs, i) -> new Pending(rs.getString(1), rs.getLong(2), rs.getLong(3), rs.getLong(4), rs.getString(5)),
                 runId, runId, now - 1000);
+        if (pending.isEmpty()) return;
+        var current = days.current();
         for (var timer : pending) {
+            var cutoff = timer.cutoff() == null ? current.cutoff() : LocalTime.parse(timer.cutoff());
             long seconds = (now - timer.through()) / 1000;
             long end = timer.through() + seconds * 1000;
             // Claim the checkpoint before crediting it so concurrent stop/checkpoint calls cannot duplicate time.
-            if (db.update("UPDATE entry_stopwatches SET credited_at=? WHERE run_id=? AND credited_at=?",
-                    end, timer.run(), timer.through()) != 1) continue;
+            if (db.update("UPDATE entry_stopwatches SET credited_at=?, day_boundary=? WHERE run_id=? AND credited_at=?",
+                    end, cutoff.toString(), timer.run(), timer.through()) != 1) continue;
             credits.credit(timer.entry(), timer.start(), List.of(new EntryTimeCredits.Interval(timer.through(), end)),
-                    seconds, timer.run());
+                    seconds, timer.run(), new DayBoundary(current.zone(), cutoff));
         }
     }
 }

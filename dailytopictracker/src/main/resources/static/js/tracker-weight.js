@@ -39,6 +39,7 @@
             });
             if (response.status !== 204) throw new Error();
             trigger.textContent = String(weight);
+            trigger.dispatchEvent(new Event("tracker-weight-saved", { bubbles: true }));
             dialog.close();
             status.textContent = `Weight for ${trigger.dataset.topicName} saved.`;
             trigger.focus();
