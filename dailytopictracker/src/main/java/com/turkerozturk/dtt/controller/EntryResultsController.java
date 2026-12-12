@@ -26,12 +26,9 @@ import com.turkerozturk.dtt.entity.CategoryProfile;
 import com.turkerozturk.dtt.service.*;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.PageRequest;
-import org.springframework.data.domain.Sort;
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.*;
-import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.util.UriComponentsBuilder;
 
 import java.util.List;
@@ -51,23 +48,24 @@ public class EntryResultsController {
 
     @GetMapping({"", "/page"})
     public String showPage(@ModelAttribute("filter") BlogFilter filter,
+                           @ModelAttribute("searchCriteria") EntryBrowseSearch.Criteria criteria,
                            @RequestParam(defaultValue = "0") int page,
                            @RequestHeader(name = "HX-Request", required = false) String htmx,
                            Model model) {
-        int pageIndex = Math.max(0, page);
-        if (pageIndex > Integer.MAX_VALUE / PAGE_SIZE) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
-        }
-        var request = PageRequest.of(pageIndex, PAGE_SIZE, Sort.by(Sort.Direction.DESC, "dateMillisYmd", "id"));
-        var result = entryResultService.browse(filter.topicId(), filter.categoryId(), filter.categoryGroupId(),
-                filter.categoryProfileId(), filter.topicIds(), request);
+        criteria.validate();
+        Long activeProfileId = categoryProfileService.getActiveProfile().map(CategoryProfile::getId).orElse(null);
+        var result = entryResultService.browse(filter.scope(activeProfileId), criteria, PageRequest.of(Math.max(0, page), PAGE_SIZE));
+        int pageIndex = result.getNumber();
 
         model.addAttribute("results", result.getContent());
         model.addAttribute("resultPage", pageIndex);
-        model.addAttribute("resultReturnPath", filter.path(pageIndex));
-        model.addAttribute("previousPath", result.hasPrevious() ? filter.path(pageIndex - 1) : null);
-        model.addAttribute("nextPath", result.hasNext() ? filter.path(pageIndex + 1) : null);
-        model.addAttribute("emptyMessage", "No entries on this page.");
+        model.addAttribute("resultReturnPath", filter.path(pageIndex, criteria));
+        model.addAttribute("previousPath", result.hasPrevious() ? filter.path(pageIndex - 1, criteria) : null);
+        model.addAttribute("nextPath", result.hasNext() ? filter.path(pageIndex + 1, criteria) : null);
+        model.addAttribute("entriesListPath", criteria.listPath(filter.topicId(), null, null));
+        model.addAttribute("filterClearPath", filter.path(0, new EntryBrowseSearch.Criteria("", null, null, null, false)));
+        model.addAttribute("emptyMessage", criteria.active() ? "No entries match these filters." : "No entries on this page.");
+        model.addAttribute("matchedEntries", result.getTotalElements());
 
         if ("true".equalsIgnoreCase(htmx)) {
             return "fragments/entry-results :: results";
@@ -102,7 +100,16 @@ public class EntryResultsController {
             categoryProfileId = normalize(categoryProfileId);
         }
 
-        private String path(int page) {
+        private EntryBrowseSearch.Scope scope(Long activeProfileId) {
+            if (topicId != null) return new EntryBrowseSearch.Scope(topicId, null, null, activeProfileId, null);
+            if (categoryId != null) return new EntryBrowseSearch.Scope(null, categoryId, null, null, null);
+            if (categoryGroupId != null) return new EntryBrowseSearch.Scope(null, null, categoryGroupId, null, null);
+            if (categoryProfileId != null) return new EntryBrowseSearch.Scope(null, null, null, categoryProfileId, null);
+            if (topicIds != null && !topicIds.isEmpty()) return new EntryBrowseSearch.Scope(null, null, null, null, topicIds);
+            return new EntryBrowseSearch.Scope(null, null, null, activeProfileId, null);
+        }
+
+        private String path(int page, EntryBrowseSearch.Criteria criteria) {
             var uri = UriComponentsBuilder.fromPath("/entry-results/page")
                     .queryParamIfPresent("topicId", Optional.ofNullable(topicId))
                     .queryParamIfPresent("categoryId", Optional.ofNullable(categoryId))
@@ -111,7 +118,7 @@ public class EntryResultsController {
             if (topicIds != null && !topicIds.isEmpty()) {
                 uri.queryParam("topicIds", topicIds);
             }
-            return uri.queryParam("page", page).build().toUriString();
+            return criteria.appendTo(uri.queryParam("page", page)).build(true).toUriString();
         }
 
         private static Long normalize(Long value) {

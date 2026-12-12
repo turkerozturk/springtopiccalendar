@@ -58,6 +58,8 @@ import com.turkerozturk.dtt.helper.DateUtils;
 import com.turkerozturk.dtt.repository.CategoryRepository;
 import com.turkerozturk.dtt.repository.EntryRepository;
 import com.turkerozturk.dtt.service.EntryService;
+import com.turkerozturk.dtt.service.EntryBrowseSearch;
+import org.springframework.web.util.UriComponentsBuilder;
 import com.turkerozturk.dtt.service.EntryEventService;
 import com.turkerozturk.dtt.followup.EntryFollowups;
 import com.turkerozturk.dtt.helper.EntryTimeMove;
@@ -100,13 +102,14 @@ public class EntryController {
     private final EntryFollowups followups;
     private final EntryTimeMove timeMove;
     private final AttachmentStorage attachments;
+    private final EntryBrowseSearch browseSearch;
 
     @Value("${week.start.day:MONDAY}")
     private String startDayOfWeek;
 
 
     public EntryController(AppTimeZoneProvider timeZoneProvider, EntryRepository entryRepository, FilterService entryService, EntryService entryService1, TopicService topicService, CategoryRepository categoryRepository, CategoryGroupRepository categoryGroupRepository, CategoryService categoryService, MarkdownService markdownService,
-                           CategoryProfileService profileService, EntryEventService entryEvents, EntryFollowups followups, EntryTimeMove timeMove, AttachmentStorage attachments) {
+                           CategoryProfileService profileService, EntryEventService entryEvents, EntryFollowups followups, EntryTimeMove timeMove, AttachmentStorage attachments, EntryBrowseSearch browseSearch) {
         this.timeZoneProvider = timeZoneProvider;
         this.entryRepository = entryRepository;
         this.filterService = entryService;
@@ -121,6 +124,7 @@ public class EntryController {
         this.followups = followups;
         this.timeMove = timeMove;
         this.attachments = attachments;
+        this.browseSearch = browseSearch;
     }
 
     @GetMapping
@@ -129,13 +133,19 @@ public class EntryController {
             @RequestParam(required = false) Integer page,
             @RequestParam(required = false) Integer pageNumber,
             @RequestParam(defaultValue = "100") int size,
+            @ModelAttribute("searchCriteria") EntryBrowseSearch.Criteria criteria,
             Model model) {
 
+        criteria.validate();
         Topic topic = topicId == null ? null : topicService.getTopicById(topicId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
         size = Math.max(1, Math.min(200, size));
         var activeProfile = profileService.getActiveProfile().orElse(null);
         Long profileId = activeProfile == null ? null : activeProfile.getId();
+        model.addAttribute("topicId", topicId);
+        var blogUrl = UriComponentsBuilder.fromPath("/entry-results/page")
+                .queryParamIfPresent("topicId", Optional.ofNullable(topicId));
+        model.addAttribute("blogPath", criteria.appendTo(blogUrl).build(true).toUriString());
         if (activeProfile != null) {
             model.addAttribute("activeCategoryProfileName", activeProfile.getName());
             if (topic != null && activeProfile.getCategories().stream()
@@ -148,7 +158,7 @@ public class EntryController {
 
         if (pageNumber != null) {
             page = Math.max(1, pageNumber) - 1;
-        } else if (page == null) {
+        } else if (page == null && !criteria.active()) {
             ZoneId zone = timeZoneProvider.getZoneId();
             long tomorrow = LocalDate.now(zone).plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli();
             long futureEntries = profileId != null
@@ -158,22 +168,31 @@ public class EntryController {
             page = (int) Math.min(Integer.MAX_VALUE, futureEntries / size);
         }
 
-        page = Math.max(0, page);
-        int largestQueryablePage = Integer.MAX_VALUE / size;
-        if (page > largestQueryablePage) {
-            long entryCount = profileId != null ? entryRepository.countProfileEntries(topicId, profileId, null)
-                    : topicId == null ? entryRepository.count() : entryRepository.countByTopicId(topicId);
-            page = (int) Math.min(largestQueryablePage, Math.max(0, (entryCount - 1) / size));
+        page = page == null ? 0 : Math.max(0, page);
+        Page<Entry> entriesPage;
+        if (criteria.active()) {
+            entriesPage = browseSearch.search(new EntryBrowseSearch.Scope(topicId, null, null, profileId, List.of()),
+                    criteria, PageRequest.of(page, size));
+        } else {
+            int largestQueryablePage = Integer.MAX_VALUE / size;
+            if (page > largestQueryablePage) {
+                long entryCount = profileId != null ? entryRepository.countProfileEntries(topicId, profileId, null)
+                        : topicId == null ? entryRepository.count() : entryRepository.countByTopicId(topicId);
+                page = (int) Math.min(largestQueryablePage, Math.max(0, (entryCount - 1) / size));
+            }
+            entriesPage = loadEntriesPage(topicId, profileId, PageRequest.of(page, size));
+            int lastPage = Math.max(0, entriesPage.getTotalPages() - 1);
+            if (entriesPage.getNumber() > lastPage) {
+                entriesPage = loadEntriesPage(topicId, profileId, PageRequest.of(lastPage, size));
+            }
         }
-        Page<Entry> entriesPage = loadEntriesPage(topicId, profileId, PageRequest.of(page, size));
-        int lastPage = Math.max(0, entriesPage.getTotalPages() - 1);
-        if (entriesPage.getNumber() > lastPage) {
-            entriesPage = loadEntriesPage(topicId, profileId, PageRequest.of(lastPage, size));
-        }
+        int current = entriesPage.getNumber();
+        model.addAttribute("entryResultsPath", criteria.listPath(topicId, current, size));
+        model.addAttribute("entryPreviousPath", entriesPage.hasPrevious() ? criteria.listPath(topicId, current - 1, size) : null);
+        model.addAttribute("entryNextPath", entriesPage.hasNext() ? criteria.listPath(topicId, current + 1, size) : null);
         model.addAttribute("entriesPage", entriesPage);
         model.addAttribute("relatedEntryIds", entryEvents.withRelatedEntries(entriesPage.getContent().stream()
                 .map(Entry::getId).toList()));
-        model.addAttribute("topicId", topicId);
         model.addAttribute("topic", topic);
         if (topic != null) {
             model.addAttribute("topicDescriptionAsHtml", convertUrlsToLinksSafe(topic.getDescription()));

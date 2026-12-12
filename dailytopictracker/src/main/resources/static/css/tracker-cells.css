@@ -282,3 +282,30 @@
 .tracker-cell-timer-tools [data-dictation-status]:empty {
     display: none;
 }
+
+#pivot-table .tracker-tag-column {
+    display: none;
+}
+
+.tracker-tag-column-preference {
+    display: none !important;
+}
+
+@media (min-width: 1025px) {
+    #pivot-table.tracker-show-topic-tags :is(th, td).tracker-tag-column {
+        display: table-cell;
+        min-width: 12rem;
+        max-width: 16rem;
+        white-space: normal;
+        padding: .25rem;
+        background: var(--bs-body-bg);
+    }
+
+    #pivot-table.tracker-show-topic-tags col.tracker-tag-column {
+        display: table-column;
+    }
+
+    .tracker-tag-column-preference {
+        display: inline-flex !important;
+    }
+}

@@ -227,6 +227,7 @@
             aria-controls="pivot-table" disabled>↑ Ascending</button>
     <details class="tracker-view-options">
         <summary>Tracker view</summary>
+        <label class="tracker-tag-column-preference"><input type="checkbox" id="tracker-show-topic-tags"> Show topic tags in the left column</label>
         <label><input type="checkbox" id="tracker-group-pinned" checked> Keep pinned topics on top</label>
         <th:block th:replace="~{fragments/tracker-cell-dialogs :: appearancePreferences}"></th:block>
         <fieldset>

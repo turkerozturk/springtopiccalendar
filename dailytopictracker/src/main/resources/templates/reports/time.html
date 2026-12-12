@@ -11,14 +11,17 @@
     <link rel="stylesheet" th:href="@{/css/time-statistics.css}">
     <script defer th:src="@{/webjars/bootstrap/js/bootstrap.bundle.min.js}"></script>
     <script defer th:src="@{/webjars/chart.js/4.5.0/dist/chart.umd.js}"></script>
-    <script defer th:src="@{/js/time-statistics.js(v=2)}"></script>
+    <script defer th:src="@{/js/time-statistics.js(v=3)}"></script>
 </head>
 <body class="dtt-edit-page">
 <main class="container time-report py-3">
     <div th:replace="~{fragments/fragnavigation :: fragnavigation}"></div>
     <header class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
         <h1 class="h3 mb-0">Time statistics</h1>
-        <a th:href="@{/entry-filter/upcoming}" class="btn btn-sm btn-outline-secondary">Upcoming tracker</a>
+        <div class="d-flex flex-wrap gap-2">
+            <a th:href="@{/reports/time/by-tag(from=${from},through=${through})}" class="btn btn-sm btn-outline-primary">Time by tag</a>
+            <a th:href="@{/entry-filter/upcoming}" class="btn btn-sm btn-outline-secondary">Upcoming tracker</a>
+        </div>
     </header>
 
     <form class="dtt-edit-panel border rounded p-3 mb-3" method="get" th:action="@{/reports/time}">
@@ -75,7 +78,7 @@
             <a th:href="@{/settings#timeReportLimit}">Chart settings</a>
         </p>
         <th:block th:unless="${report.topics().isEmpty()}">
-            <div class="time-report-charts mb-3" th:data-topic-limit="${chartTopicLimit}" hidden>
+            <div class="time-report-charts mb-3" data-time-table="time-statistics-table" th:data-topic-limit="${chartTopicLimit}" hidden>
                 <section class="border rounded p-3" data-time-chart="seconds" hidden>
                     <h2 class="h6">Saved duration by topic</h2>
                     <div class="time-chart-layout">

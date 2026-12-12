@@ -78,6 +78,7 @@ public class TopicInfoController {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Topic not found"));
         model.addAttribute("topicName", name);
         model.addAttribute("topicId", id);
+        model.addAttribute("availableTags", tags.allTags());
         model.addAttribute("tagLines", String.join("\n", tags.tagsForTopic(id)));
         return "fragments/topic-quick-tags :: editor";
     }

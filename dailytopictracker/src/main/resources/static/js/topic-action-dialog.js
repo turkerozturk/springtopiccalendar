@@ -29,11 +29,59 @@
             if (!fragment) throw new Error();
             if (!current.signal.aborted) {
                 body.replaceChildren(fragment);
+                if (fragment.matches("[data-edit-tags]")) setupTagPicker(fragment);
                 message("");
             }
         } catch {
             if (!current.signal.aborted) message("Could not load this dialog. Close it and try again.", true);
         }
+    }
+
+    function setupTagPicker(form) {
+        const input = form.querySelector("[data-tag-picker]");
+        const options = form.querySelector("[data-tag-options]");
+        const hint = form.querySelector("[data-tag-picker-status]");
+        const textarea = form.elements.tagLines;
+        const catalog = [...form.querySelector("[data-existing-tags]").content.children].map(tag => tag.textContent);
+        const fold = text => text.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").replaceAll("ı", "i");
+
+        function render() {
+            const selected = new Set(textarea.value.split(/\r?\n/).map(tag => tag.trim()).filter(Boolean));
+            const query = input.value.trim();
+            const tags = [...new Set([...catalog, ...selected])];
+            const needle = fold(query);
+            const matches = tags.filter(tag => fold(tag).includes(needle));
+            const exact = matches.findIndex(tag => fold(tag) === needle);
+            if (exact > 0) matches.unshift(...matches.splice(exact, 1));
+            options.replaceChildren();
+            function option(tag, isNew = false) {
+                const button = document.createElement("button");
+                button.type = "button";
+                button.className = selected.has(tag) ? "btn btn-sm btn-primary text-break" : "btn btn-sm btn-outline-secondary text-break";
+                button.textContent = isNew ? "Add “" + tag + "”" : tag;
+                if (!isNew) button.setAttribute("aria-pressed", String(selected.has(tag)));
+                const toggle = () => {
+                    if (!selected.delete(tag)) selected.add(tag);
+                    textarea.value = [...selected].join("\n");
+                    render();
+                    input.focus();
+                };
+                button.addEventListener("click", toggle);
+                options.append(button);
+            }
+            if (query && exact < 0) option(query, true);
+            matches.slice(0, 40).forEach(tag => option(tag));
+            hint.textContent = matches.length > 40 ? "Showing 40 tags. Type to narrow the list."
+                : matches.length === 0 && !query ? "Type a tag name to add one." : "";
+        }
+        input.addEventListener("input", render);
+        textarea.addEventListener("input", render);
+        input.addEventListener("keydown", event => {
+            if (event.key !== "Enter" || event.isComposing) return;
+            event.preventDefault();
+            if (input.value.trim()) options.querySelector("button")?.click();
+        });
+        render();
     }
 
     document.addEventListener("click", event => {
@@ -75,11 +123,13 @@
 
         const textarea = form.elements.tagLines;
         const save = form.querySelector("button[type=submit]");
+        const picker = form.querySelector("[data-tag-picker]");
+        const options = form.querySelector("[data-tag-options]");
         const submitted = textarea.value;
         const data = new FormData(form);
         data.set("originalTags", textarea.defaultValue);
         saving = true;
-        close.disabled = textarea.disabled = save.disabled = true;
+        close.disabled = textarea.disabled = save.disabled = picker.disabled = options.inert = true;
         message("Saving…");
         try {
             const response = await fetch(form.action, { method: "POST", body: new URLSearchParams(data) });
@@ -100,12 +150,13 @@
                 list.hidden = tags.length === 0;
             });
             textarea.defaultValue = textarea.value = tags.join("\n");
+            textarea.dispatchEvent(new Event("input"));
             message("Tags saved.");
         } catch {
             textarea.value = submitted;
             message("Could not save tags. Your edits are still here.", true);
         } finally {
-            close.disabled = textarea.disabled = save.disabled = false;
+            close.disabled = textarea.disabled = save.disabled = picker.disabled = options.inert = false;
             saving = false;
         }
     });

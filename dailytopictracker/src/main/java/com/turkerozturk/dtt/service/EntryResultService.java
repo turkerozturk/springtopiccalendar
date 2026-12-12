@@ -23,41 +23,22 @@ package com.turkerozturk.dtt.service;
 import com.turkerozturk.dtt.component.MarkdownService;
 import com.turkerozturk.dtt.dto.NoteSearchResultDTO;
 import com.turkerozturk.dtt.entity.Entry;
-import com.turkerozturk.dtt.repository.EntryRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 
-import java.util.List;
 
 
 @Service
 @RequiredArgsConstructor
 public class EntryResultService {
 
-    private final EntryRepository entryRepository;
     private final MarkdownService markdownService;
-    private final CategoryProfileService categoryProfileService;
+    private final EntryBrowseSearch entrySearch;
 
-    public Page<NoteSearchResultDTO> browse(Long topicId, Long categoryId, Long categoryGroupId,
-                                            Long categoryProfileId, List<Long> topicIds, Pageable page) {
-        Page<Entry> entries;
-        if (topicId != null) {
-            entries = entryRepository.findByTopicId(topicId, page);
-        } else if (categoryId != null) {
-            entries = entryRepository.findByTopic_Category_Id(categoryId, page);
-        } else if (categoryGroupId != null) {
-            entries = entryRepository.findByTopic_Category_CategoryGroup_Id(categoryGroupId, page);
-        } else if (categoryProfileId != null) {
-            List<Long> categoryIds = categoryProfileService.getCategoryIdsForProfile(categoryProfileId);
-            entries = categoryIds.isEmpty() ? Page.empty(page) : entryRepository.findByTopic_Category_IdIn(categoryIds, page);
-        } else if (topicIds != null && !topicIds.isEmpty()) {
-            entries = entryRepository.findByTopic_IdIn(topicIds, page);
-        } else {
-            entries = entryRepository.findAll(page);
-        }
-        return entries.map(this::toDTO);
+    public Page<NoteSearchResultDTO> browse(EntryBrowseSearch.Scope scope, EntryBrowseSearch.Criteria criteria, Pageable page) {
+        return entrySearch.search(scope, criteria, page).map(this::toDTO);
     }
 
     private NoteSearchResultDTO toDTO(Entry entry) {

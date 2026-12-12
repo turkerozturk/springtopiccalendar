@@ -3,6 +3,18 @@
     const controls = document.getElementById("tracker-view-controls");
     if (!table || !controls) return;
 
+    const tagToggle = document.getElementById("tracker-show-topic-tags");
+    if (tagToggle) {
+        const key = "dtt.tracker.showTopicTags";
+        try { tagToggle.checked = localStorage.getItem(key) === "true"; } catch {}
+        const showTags = () => table.classList.toggle("tracker-show-topic-tags", tagToggle.checked);
+        tagToggle.addEventListener("change", () => {
+            showTags();
+            try { localStorage.setItem(key, String(tagToggle.checked)); } catch {}
+        });
+        showTags();
+    }
+
     table.querySelectorAll("[data-tracker-column]").forEach(button => {
         const cells = table.getElementsByClassName(button.dataset.trackerColumn);
         const icon = button.querySelector("i");

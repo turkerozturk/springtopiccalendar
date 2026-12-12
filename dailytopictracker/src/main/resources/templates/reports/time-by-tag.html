@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Time by tag</title>
+    <link rel="stylesheet" th:href="@{/webjars/bootstrap/css/bootstrap.min.css}">
+    <link rel="stylesheet" th:href="@{/webjars/font-awesome/css/all.min.css}">
+    <link rel="stylesheet" th:href="@{/css/edit-forms.css}">
+    <link rel="stylesheet" th:href="@{/css/time-statistics.css}">
+    <script defer th:src="@{/webjars/bootstrap/js/bootstrap.bundle.min.js}"></script>
+    <script defer th:src="@{/webjars/chart.js/4.5.0/dist/chart.umd.js}"></script>
+    <script defer th:src="@{/js/time-statistics.js(v=3)}"></script>
+</head>
+<body class="dtt-edit-page">
+<main class="container time-report py-3">
+    <div th:replace="~{fragments/fragnavigation :: fragnavigation}"></div>
+    <header class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <h1 class="h3 mb-0">Time by tag</h1>
+        <a th:href="@{/reports/time(from=${from},through=${through})}" class="btn btn-sm btn-outline-secondary">Time by topic</a>
+    </header>
+    <form method="get" th:action="@{/reports/time/by-tag}" class="dtt-edit-panel border rounded p-3 mb-3">
+        <p th:if="${rangeError != null}" class="alert alert-danger" role="alert" th:text="${rangeError}"></p>
+        <th:block th:if="${explicitTagSelection == true}">
+            <input type="hidden" name="selection" value="1">
+            <input th:each="tag : ${selectedTags}" type="hidden" name="tag" th:value="${tag}">
+        </th:block>
+        <div class="d-flex flex-wrap align-items-end gap-2">
+            <label>Start date
+                <input class="form-control form-control-sm" name="from" type="date" th:value="${from}" min="0001-01-01" max="9999-12-31" required>
+            </label>
+            <label>End date
+                <input class="form-control form-control-sm" name="through" type="date" th:value="${through}" min="0001-01-01" max="9999-12-31" required>
+            </label>
+            <button class="btn btn-sm btn-primary" type="submit">Apply dates</button>
+        </div>
+    </form>
+    <th:block th:if="${tagReport != null}">
+        <nav class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3" aria-label="Statistics date range">
+            <a th:if="${previous != null}" class="btn btn-sm btn-outline-secondary" th:href="@{${previous}}" rel="prev"
+               aria-label="Previous date range">&lt;date</a>
+            <strong th:text="|Showing ${@dateDisplay.format(from)} – ${@dateDisplay.format(through)} · ${days} d|"></strong>
+            <a th:if="${next != null}" class="btn btn-sm btn-outline-secondary" th:href="@{${next}}" rel="next"
+               aria-label="Next date range">date&gt;</a>
+        </nav>
+        <form method="get" th:action="@{/reports/time/by-tag}" class="dtt-edit-panel border rounded p-3 mb-3">
+            <input type="hidden" name="from" th:value="${from}">
+            <input type="hidden" name="through" th:value="${through}">
+            <input type="hidden" name="selection" value="1">
+            <details open>
+                <summary th:text="|Tags · ${selectedTags.size()} selected|"></summary>
+                <p class="small text-body-secondary mb-2">Time is split evenly across a topic’s selected tags. Only topics with a selected tag contribute.</p>
+                <div th:unless="${tagOptions.isEmpty()}">
+                    <div class="flex-wrap gap-2 mb-2 align-items-center" data-time-tag-tools hidden>
+                        <input type="search" class="form-control form-control-sm w-auto" aria-label="Search tags" placeholder="Find tags" data-time-tag-search>
+                        <button type="button" class="btn btn-sm btn-outline-secondary" data-time-tag-clear>Clear tags</button>
+                    </div>
+                    <fieldset class="time-report-tags border rounded bg-body p-2">
+                        <legend class="visually-hidden">Tags for the report</legend>
+                        <label th:each="tag : ${tagOptions}" class="d-flex gap-2 align-items-baseline text-break">
+                            <input type="checkbox" name="tag" th:value="${tag}" th:checked="${selectedTags.contains(tag)}">
+                            <span th:text="${tag}"></span>
+                        </label>
+                    </fieldset>
+                </div>
+                <p th:if="${tagOptions.isEmpty()}" class="small">No topic tags match this date range.</p>
+                <div class="d-flex flex-wrap gap-2 mt-2">
+                    <button class="btn btn-sm btn-primary" type="submit">Apply tags</button>
+                    <a class="btn btn-sm btn-outline-secondary" th:href="@{/reports/time/by-tag(from=${from},through=${through})}">All tags in range</a>
+                </div>
+            </details>
+        </form>
+        <p th:if="${tagReport.rows().isEmpty()}" class="border rounded p-3" role="status">No tags selected for this range.</p>
+        <th:block th:unless="${tagReport.rows().isEmpty()}">
+            <div class="time-report-charts mb-3" data-time-table="time-tag-table" data-topic-limit="0" hidden>
+                <section class="border rounded p-3" data-time-chart="seconds" hidden>
+                    <h2 class="h6">Saved duration by tag</h2>
+                    <div class="time-chart-layout">
+                        <div class="time-chart-canvas"><canvas aria-label="Saved duration by tag" role="img"></canvas></div>
+                        <ul class="list-unstyled small mb-0" data-time-legend></ul>
+                    </div>
+                </section>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-sm align-middle caption-top" id="time-tag-table">
+                    <caption>Saved duration by tag</caption>
+                    <thead><tr><th scope="col">Tag</th><th scope="col" class="text-end">Saved duration</th></tr></thead>
+                    <tbody>
+                    <tr th:each="row : ${tagReport.rows()}" th:data-seconds="${row.seconds()}" th:data-time-label="${row.name()}">
+                        <th scope="row" th:text="${row.name()}"></th>
+                        <td class="text-end font-monospace" th:text="${row.displayDuration()}"></td>
+                    </tr>
+                    </tbody>
+                    <tfoot class="fw-bold"><tr><th scope="row">Total</th>
+                        <td class="text-end font-monospace" th:text="${tagReport.displayDuration()}"></td>
+                    </tr></tfoot>
+                </table>
+            </div>
+        </th:block>
+    </th:block>
+</main>
+</body>
+</html>

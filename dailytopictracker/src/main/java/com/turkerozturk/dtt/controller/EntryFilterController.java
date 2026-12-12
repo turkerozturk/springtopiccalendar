@@ -927,8 +927,9 @@ public class EntryFilterController {
         var nextScheduleDays = schedules.nextDays(topicMap.keySet(), java.time.ZonedDateTime.now(timeZoneProvider.getZoneId()));
         List<Topic> topicList = new ArrayList<>(topicMap.values());
         var attachmentCounts = attachments.counts(AttachmentOwner.TOPIC, topicMap.keySet());
+        var topicTagLists = tags.tagsForTopics(topicMap.keySet());
         if (keepTopicOrder) {
-            return new PivotData(dateRange, topicList, pivotMap, topicEntryCount, scheduledDays, nextScheduleDays, attachmentCounts);
+            return new PivotData(dateRange, topicList, pivotMap, topicEntryCount, scheduledDays, nextScheduleDays, attachmentCounts, topicTagLists);
         }
 
         // 1) Locale nesnesi
@@ -960,7 +961,7 @@ public class EntryFilterController {
 
 
 
-        return new PivotData(dateRange, sortedTopics, pivotMap, topicEntryCount, scheduledDays, nextScheduleDays, attachmentCounts);
+        return new PivotData(dateRange, sortedTopics, pivotMap, topicEntryCount, scheduledDays, nextScheduleDays, attachmentCounts, topicTagLists);
     }
 
 

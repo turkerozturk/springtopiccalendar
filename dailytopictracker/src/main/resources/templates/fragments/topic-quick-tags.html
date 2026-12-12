@@ -1,6 +1,13 @@
 <form xmlns:th="http://www.thymeleaf.org" th:fragment="editor" data-topic-dialog-content
       th:data-edit-tags="${topicId}" method="post" th:action="@{/topics/{id}/quick-tags(id=${topicId})}">
     <p class="fw-semibold text-break" th:text="${topicName}"></p>
+    <label for="quick-tag-picker" class="form-label mb-1">Find or create a tag</label>
+    <input id="quick-tag-picker" type="search" class="form-control" autocomplete="off" data-tag-picker>
+    <template data-existing-tags>
+        <span th:each="tag : ${availableTags}" th:text="${tag}"></span>
+    </template>
+    <div class="quick-tag-options d-flex flex-wrap gap-1 mt-2" data-tag-options></div>
+    <p class="small text-body-secondary mt-1" data-tag-picker-status role="status"></p>
     <label for="quick-tag-lines" class="form-label">Tags, one per line</label>
     <textarea id="quick-tag-lines" class="form-control" name="tagLines" rows="6" th:text="${tagLines}"></textarea>
     <button class="btn btn-primary btn-sm mt-2" type="submit">Save tags</button>

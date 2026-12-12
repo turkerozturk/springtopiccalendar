@@ -4,6 +4,7 @@ import com.turkerozturk.dtt.component.AppTimeZoneProvider;
 import com.turkerozturk.dtt.helper.TimeReportSettings;
 import com.turkerozturk.dtt.service.EntryTimeStatistics;
 import com.turkerozturk.dtt.service.TopicTagService;
+import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.stereotype.Controller;
@@ -24,6 +25,7 @@ import java.util.List;
 @RequiredArgsConstructor
 public class TimeStatisticsController {
     private static final String PATH = "/reports/time";
+    private static final String TAG_PATH = PATH + "/by-tag";
     private static final LocalDate EARLIEST = LocalDate.of(1, 1, 1);
     private static final LocalDate LATEST = LocalDate.of(9999, 12, 31);
 
@@ -32,42 +34,60 @@ public class TimeStatisticsController {
     private final TopicTagService topicTags;
     private final TimeReportSettings settings;
 
-    @GetMapping(PATH)
+    @GetMapping({PATH, TAG_PATH})
     public String page(@RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
                        @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate through,
-                       @RequestParam MultiValueMap<String, String> query, Model model) {
+                       @RequestParam MultiValueMap<String, String> query, HttpServletRequest request, Model model) {
         LocalDate today = LocalDate.now(clock.getZoneId());
         var start = from != null ? from : through != null ? through : today;
         var end = through != null ? through : start;
         var tags = query.getOrDefault("tag", List.of()).stream().filter(tag -> !tag.isBlank()).distinct().toList();
 
-        var tagOptions = new LinkedHashSet<>(topicTags.allTags());
-        tagOptions.addAll(tags);
-        model.addAttribute("tagOptions", tagOptions);
-        model.addAttribute("selectedTags", tags);
+        boolean byTag = TAG_PATH.equals(request.getServletPath());
+        boolean explicit = query.containsKey("tag") || query.containsKey("selection");
+        String template = byTag ? "reports/time-by-tag" : "reports/time";
+        String path = byTag ? TAG_PATH : PATH;
         model.addAttribute("from", start);
         model.addAttribute("through", end);
         if (start.isBefore(EARLIEST) || end.isAfter(LATEST) || end.isBefore(start)) {
+            model.addAttribute("explicitTagSelection", explicit);
+            model.addAttribute("selectedTags", tags);
+            model.addAttribute("tagOptions", topicTags.allTags());
             model.addAttribute("rangeError", "Choose an end date on or after the start date.");
-            return "reports/time";
+            return template;
         }
 
         long days = ChronoUnit.DAYS.between(start, end) + 1;
-        int limit = settings.chartTopicLimit();
-        model.addAttribute("chartTopicLimit", limit);
-        model.addAttribute("report", statistics.between(start, end, tags, limit == 0));
+        if (byTag) {
+            var result = statistics.byTag(start, end, tags, explicit);
+            var tagOptions = new LinkedHashSet<>(result.options());
+            tagOptions.addAll(result.selected());
+            model.addAttribute("explicitTagSelection", explicit);
+            model.addAttribute("tagOptions", tagOptions);
+            model.addAttribute("selectedTags", result.selected());
+            model.addAttribute("tagReport", result);
+        } else {
+            var tagOptions = new LinkedHashSet<>(topicTags.allTags());
+            tagOptions.addAll(tags);
+            model.addAttribute("tagOptions", tagOptions);
+            model.addAttribute("selectedTags", tags);
+            int limit = settings.chartTopicLimit();
+            model.addAttribute("chartTopicLimit", limit);
+            model.addAttribute("report", statistics.between(start, end, tags, limit == 0));
+        }
         model.addAttribute("days", days);
         if (!start.minusDays(days).isBefore(EARLIEST)) {
-            model.addAttribute("previous", link(start.minusDays(days), end.minusDays(days), tags));
+            model.addAttribute("previous", link(path, start.minusDays(days), end.minusDays(days), tags, byTag && explicit));
         }
         if (!end.plusDays(days).isAfter(LATEST)) {
-            model.addAttribute("next", link(start.plusDays(days), end.plusDays(days), tags));
+            model.addAttribute("next", link(path, start.plusDays(days), end.plusDays(days), tags, byTag && explicit));
         }
-        return "reports/time";
+        return template;
     }
 
-    private static String link(LocalDate from, LocalDate through, List<String> tags) {
-        var url = UriComponentsBuilder.fromPath(PATH).queryParam("from", from).queryParam("through", through);
+    private static String link(String path, LocalDate from, LocalDate through, List<String> tags, boolean explicit) {
+        var url = UriComponentsBuilder.fromPath(path).queryParam("from", from).queryParam("through", through);
+        if (explicit) url.queryParam("selection", 1);
         tags.forEach(tag -> url.queryParam("tag", UriUtils.encode(tag, StandardCharsets.UTF_8)));
         return url.build(true).toUriString();
     }

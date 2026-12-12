@@ -43,6 +43,7 @@ import java.util.stream.Collectors;
 @AllArgsConstructor
 public class PivotData {
     private Map<Long, Long> topicAttachmentCounts;
+    private Map<Long, List<String>> topicTags;
     private List<LocalDate> dateRange;
     private List<Topic> topicList;  // İsim değişikliği
     // private Map<Long, Map<LocalDate, List<Entry>>> pivotMap;
@@ -57,7 +58,8 @@ public class PivotData {
                      Map<Long, Map<LocalDate, List<Entry>>> pivotMap,
                      Map<Long, Integer> topicEntryCount,
                      Map<Long, Map<LocalDate, String>> scheduledDays, Map<Long, LocalDate> nextScheduleDays,
-                     Map<Long, Long> topicAttachmentCounts) {
+                     Map<Long, Long> topicAttachmentCounts, Map<Long, List<String>> topicTags) {
+        this.topicTags = topicTags;
         this.topicAttachmentCounts = topicAttachmentCounts;
         this.dateRange = dateRange;
         this.topicList = topicList;

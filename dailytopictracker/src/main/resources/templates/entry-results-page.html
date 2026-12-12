@@ -26,7 +26,7 @@
             <a th:if="${topic != null}" class="btn btn-primary"
                th:href="@{/entries/new(topicId=${topic.id},categoryId=${topic.category.id},returnPage='entryBrowse',
                                       browseReturn=${resultReturnPath})}">New entry</a>
-            <a class="btn btn-outline-secondary" th:href="@{/entries(topicId=${topic?.id})}">Entries list</a>
+            <a class="btn btn-outline-secondary" th:href="@{${entriesListPath}}">Entries list</a>
             <a class="btn btn-outline-secondary" th:href="@{/search}">Search notes</a>
             <a th:if="${topic != null}" class="btn btn-outline-secondary"
                th:href="@{/topics/{id}(id=${topic.id})}">Topic details</a>
@@ -35,6 +35,9 @@
             <a th:if="${scopeName != null}" class="btn btn-outline-secondary"
                th:href="@{/entry-results/page}">All entries in blog view</a>
         </nav>
+        <form th:replace="~{entries/entry-search-fields :: search('/entry-results/page', ${filter.topicId}, null, true, ${filterClearPath})}"></form>
+        <p class="small text-body-secondary mb-0 mt-2" th:if="${searchCriteria.active()}"
+           th:text="|${matchedEntries} matching entries|"></p>
     </header>
     <div th:replace="~{fragments/entry-results :: results}"></div>
 </main>

@@ -9,7 +9,9 @@ import org.springframework.web.util.HtmlUtils;
 
 import java.text.Collator;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -31,6 +33,20 @@ public class TopicTagService {
     public List<String> tagsForTopic(long topicId) {
         return sorted(jdbc.queryForList("SELECT tag FROM topic_tags WHERE topic_id = :topicId",
                 Map.of("topicId", topicId), String.class));
+    }
+
+    public Map<Long, List<String>> tagsForTopics(Collection<Long> topicIds) {
+        if (topicIds.isEmpty()) return Map.of();
+        return jdbc.query("""
+                SELECT topic_id, tag FROM topic_tags
+                WHERE topic_id IN (SELECT value FROM json_each(:ids))
+                ORDER BY tag
+                """, Map.of("ids", topicIds.toString()), rows -> {
+            var byTopic = new HashMap<Long, List<String>>();
+            while (rows.next()) byTopic.computeIfAbsent(rows.getLong(1), ignored -> new ArrayList<>()).add(rows.getString(2));
+            byTopic.replaceAll((id, values) -> sorted(values));
+            return byTopic;
+        });
     }
 
     public List<String> parseTags(String lines) {

@@ -26,7 +26,9 @@
                 <p th:if="${r.html.isBlank()}" class="small text-body-secondary">No note</p>
                 <div class="d-flex flex-wrap gap-2 mt-2">
                     <a th:if="${r.topicId != null}" class="btn btn-sm btn-outline-secondary"
-                       th:href="@{/entries(topicId=${r.topicId})}">Topic entries</a>
+                       th:href="${searchCriteria != null} ? @{${searchCriteria.listPath(r.topicId, null, null)}} : @{/entries(topicId=${r.topicId})}">Topic entries</a>
+                    <a th:if="${searchCriteria != null and r.entryId != null}" class="btn btn-sm btn-outline-secondary"
+                       th:href="@{/attachments/entry/{id}(id=${r.entryId})}">Attachments</a>
                     <a th:if="${r.entryId != null}" class="btn btn-sm btn-outline-secondary"
                        th:href="@{/entries/edit/{id}(id=${r.entryId},categoryId=${r.categoryId},returnPage='entryBrowse',
                                                        browseReturn=${resultReturnPath})}">Edit</a>

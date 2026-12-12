@@ -10,8 +10,8 @@ public final class PageReturnPath {
     private PageReturnPath() {}
 
     static String entryBrowse(String value, Long entryId) {
-        String path = localPath(value, "/search", "/entry-results/page");
-        return entryId == null ? path : path + "#result-entry-" + entryId;
+        String path = localPath(value, "/search", "/entry-results/page", "/entries");
+        return entryId == null ? path : path + (path.equals("/entries") || path.startsWith("/entries?") ? "#entry-" : "#result-entry-") + entryId;
     }
 
     public static String trackerTopics(String value) {

@@ -36,7 +36,7 @@
             <div class="mb-2" style="white-space: pre-line;" th:if="${!topicDescriptionAsHtml.isEmpty()}"
                  th:utext="${topicDescriptionAsHtml}"></div>
             <nav class="d-flex flex-wrap gap-3" aria-label="Topic views">
-                <a th:href="@{/entries(size=${entriesPage.size})}">All topics</a>
+                <a th:href="@{${searchCriteria.listPath(null, null, entriesPage.size)}}">All topics</a>
                 <a th:href="@{/topics/{id}(id=${topic.id})}">Topic details</a>
                 <a th:href="@{/entries/weekly-calendar(topicId=${topic.id})}">Weekly calendar</a>
                 <a th:href="@{/entry-filter/form(categoryId=${topic.category.id})}">Category tracker</a>
@@ -46,11 +46,13 @@
             <a th:if="${topicOutsideProfile == true}" class="btn btn-outline-secondary"
                th:href="@{/entries(size=${entriesPage.size})}">Entries in active profile</a>
             <a th:if="${hasTopics and topicOutsideProfile != true}" class="btn btn-primary"
-               th:href="@{/entries/new(topicId=${topicId},returnPage='entryList',
-                                      listTopicId=${topicId},listPage=${entriesPage.number},listSize=${entriesPage.size})}">New entry</a>
-            <a class="btn btn-outline-secondary" th:href="@{/entry-results/page(topicId=${topicId})}">Blog view</a>
+               th:href="@{/entries/new(topicId=${topicId},returnPage='entryBrowse',browseReturn=${entryResultsPath})}">New entry</a>
+            <a class="btn btn-outline-secondary" th:href="@{${blogPath}}">Blog view</a>
             <a class="btn btn-outline-secondary" th:href="@{/search}">Search notes</a>
         </div>
+        <th:block th:unless="${topicOutsideProfile == true}" th:with="clearPath=@{/entries(topicId=${topicId},size=${entriesPage.size})}">
+            <form th:replace="~{entries/entry-search-fields :: search('/entries', ${topicId}, ${entriesPage.size}, false, ${clearPath})}"></form>
+        </th:block>
     </header>
 
     <section aria-label="Entry list" class="bg-body border rounded p-3">
@@ -63,6 +65,7 @@
             <summary>Page options</summary>
             <form class="d-flex flex-wrap gap-2 align-items-end mt-2" th:action="@{/entries}" method="get">
                 <input th:if="${topicId != null}" type="hidden" name="topicId" th:value="${topicId}">
+                <th:block th:replace="~{entries/entry-search-fields :: retain}"></th:block>
                 <div>
                     <label for="entry-page" class="form-label mb-0">Page number</label>
                     <input id="entry-page" class="form-control page-control" type="number" name="pageNumber"
@@ -79,7 +82,7 @@
 
         <p th:unless="${entriesPage.hasContent()}" class="mb-0"
            th:text="${topicOutsideProfile == true ? 'This topic is outside the active profile.' :
-                   (activeCategoryProfileName != null ? 'No entries in the active profile match this view.' : 'No entries yet.')}"></p>
+                   (searchCriteria.active() ? 'No entries match these filters.' : (activeCategoryProfileName != null ? 'No entries in the active profile match this view.' : 'No entries yet.'))}"></p>
         <ul th:if="${entriesPage.hasContent()}" class="list-group list-group-flush">
             <li th:each="entry : ${entriesPage.content}" th:id="'entry-' + ${entry.id}"
                 class="entry-row list-group-item px-2 py-3 d-flex flex-wrap justify-content-between align-items-start gap-2"
@@ -92,7 +95,7 @@
                               th:text="${entry.status == 1 ? 'Done' : (entry.status == 2 ? 'Warning' : 'Not marked')}"></span>
                     </div>
                     <div class="small text-body-secondary">
-                        <time th:if="${entry.date != null}" th:attr="datetime=${entry.date}" th:text="${entry.date}"></time>
+                        <time th:if="${entry.date != null}" th:attr="datetime=${entry.date}" th:text="${@dateDisplay.format(entry.date)}"></time>
                         <span th:unless="${entry.date != null}">No date</span>
                         <span th:if="${entry.topic.category != null}" th:text="| · ${entry.topic.category.name}|"></span>
                     </div>
@@ -101,11 +104,10 @@
                 </div>
                 <div class="d-flex flex-wrap gap-2">
                     <a th:if="${topicId == null}" class="btn btn-sm btn-outline-secondary"
-                       th:href="@{/entries(topicId=${entry.topic.id},size=${entriesPage.size})}">Topic entries</a>
+                       th:href="@{${searchCriteria.listPath(entry.topic.id, null, entriesPage.size)}}">Topic entries</a>
                     <a class="btn btn-sm btn-outline-secondary entry-edit"
                        th:href="@{/entries/edit/{id}(id=${entry.id},categoryId=${entry.topic.category.id},
-                                                      returnPage='entryList',listTopicId=${topicId},
-                                                      listPage=${entriesPage.number},listSize=${entriesPage.size})}">Edit</a>
+                                                      returnPage='entryBrowse',browseReturn=${entryResultsPath})}">Edit</a>
                     <a class="btn btn-sm btn-outline-secondary"
                        th:href="@{/attachments/entry/{id}(id=${entry.id})}">Attachments</a>
                     <a class="btn btn-sm btn-outline-secondary entry-note-link"
