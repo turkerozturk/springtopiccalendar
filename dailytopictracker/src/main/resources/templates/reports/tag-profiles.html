@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Tag profiles</title>
+    <link rel="stylesheet" th:href="@{/webjars/bootstrap/css/bootstrap.min.css}">
+    <link rel="stylesheet" th:href="@{/webjars/font-awesome/css/all.min.css}">
+    <link rel="stylesheet" th:href="@{/css/edit-forms.css}">
+    <link rel="stylesheet" th:href="@{/css/time-statistics.css}">
+    <script defer th:src="@{/webjars/bootstrap/js/bootstrap.bundle.min.js}"></script>
+    <script defer th:src="@{/js/time-statistics.js(v=3)}"></script>
+</head>
+<body class="dtt-edit-page">
+<main class="container time-report py-3">
+    <div th:replace="~{fragments/fragnavigation :: fragnavigation}"></div>
+    <header class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <h1 class="h3 mb-0">Tag profiles</h1>
+        <a class="btn btn-sm btn-outline-secondary"
+           th:href="@{/reports/time/by-tag(from=${range.from()},through=${range.through()},profileId=${profileId},
+                      selection=${returnToReport and profileId == null ? 1 : null},
+                      tag=${returnToReport and profileId == null ? selectedTags : null})}">Back to time by tag</a>
+    </header>
+    <p th:if="${profileNotice != null}" class="alert alert-success" role="status" th:text="${profileNotice}"></p>
+    <div class="row g-3">
+        <section class="col-md-4">
+            <h2 class="h5">Saved profiles</h2>
+            <p class="small text-body-secondary" th:if="${profiles.isEmpty()}">No tag profiles yet.</p>
+            <ul class="list-group mb-2" th:unless="${profiles.isEmpty()}">
+                <li th:each="profile : ${profiles}" class="list-group-item d-flex flex-wrap gap-2 justify-content-between align-items-center">
+                    <a class="text-break" th:classappend="${profile.id() == profileId ? 'fw-bold' : ''}"
+                       th:href="@{/tag-profiles(edit=${profile.id()},from=${range.from()},through=${range.through()})}"
+                       th:text="${profile.name()}"></a>
+                    <a class="btn btn-sm btn-outline-secondary"
+                       th:href="@{/reports/time/by-tag(profileId=${profile.id()},from=${range.from()},through=${range.through()})}">Use profile</a>
+                </li>
+            </ul>
+            <a class="btn btn-sm btn-outline-primary" th:href="@{/tag-profiles(from=${range.from()},through=${range.through()})}">New profile</a>
+        </section>
+        <section class="col-md-8">
+            <div class="dtt-edit-panel border rounded p-3">
+                <h2 class="h5" th:text="${profileId == null ? 'New profile' : 'Edit profile'}"></h2>
+                <p th:if="${profileError != null}" class="alert alert-danger" role="alert" th:text="${profileError}"></p>
+                <form method="post" th:action="@{/tag-profiles}">
+                    <input th:if="${profileId != null}" type="hidden" name="edit" th:value="${profileId}">
+                    <input th:if="${returnToReport}" type="hidden" name="returnToReport" value="true">
+                    <input th:if="${range.from() != null}" type="hidden" name="from" th:value="${range.from()}">
+                    <input th:if="${range.through() != null}" type="hidden" name="through" th:value="${range.through()}">
+                    <label for="tag-profile-name" class="form-label">Profile name</label>
+                    <input id="tag-profile-name" name="name" class="form-control" th:value="${profileName}" maxlength="100" required>
+                    <p class="small text-body-secondary mt-2 mb-1">Unavailable tags are kept until you remove them here. They can match again if reused on a topic.</p>
+                    <div th:unless="${tagOptions.isEmpty()}">
+                        <div class="flex-wrap gap-2 mb-2 align-items-center" data-time-tag-tools hidden>
+                            <input type="search" class="form-control form-control-sm w-auto" aria-label="Search tags"
+                                   placeholder="Find tags" data-time-tag-search>
+                            <button type="button" class="btn btn-sm btn-outline-secondary" data-time-tag-clear>Clear tags</button>
+                        </div>
+                        <fieldset class="time-report-tags border rounded bg-body p-2">
+                            <legend class="visually-hidden">Profile tags</legend>
+                            <label th:each="tag : ${tagOptions}" class="d-flex gap-2 align-items-baseline text-break">
+                                <input type="checkbox" name="tag" th:value="${tag}" th:checked="${selectedTags.contains(tag)}">
+                                <span><span th:text="${tag}"></span>
+                                    <small th:unless="${existingTags.contains(tag)}" class="text-body-secondary">Unavailable</small></span>
+                            </label>
+                        </fieldset>
+                    </div>
+                    <p th:if="${tagOptions.isEmpty()}" class="small">No topic tags are available.</p>
+                    <button type="submit" class="btn btn-sm btn-primary mt-2">Save profile</button>
+                </form>
+                <details th:if="${profileId != null}" class="mt-3">
+                    <summary class="text-danger">Delete profile</summary>
+                    <form method="post" th:action="@{/tag-profiles/{id}/delete(id=${profileId})}" class="mt-2">
+                        <input th:if="${range.from() != null}" type="hidden" name="from" th:value="${range.from()}">
+                        <input th:if="${range.through() != null}" type="hidden" name="through" th:value="${range.through()}">
+                        <button class="btn btn-sm btn-outline-danger" type="submit">Confirm profile deletion</button>
+                    </form>
+                </details>
+            </div>
+        </section>
+    </div>
+</main>
+</body>
+</html>

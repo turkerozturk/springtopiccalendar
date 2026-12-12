@@ -4,6 +4,7 @@ import com.turkerozturk.dtt.component.AppTimeZoneProvider;
 import com.turkerozturk.dtt.helper.TimeReportSettings;
 import com.turkerozturk.dtt.service.EntryTimeStatistics;
 import com.turkerozturk.dtt.service.TopicTagService;
+import com.turkerozturk.dtt.service.TagProfileService;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import org.springframework.format.annotation.DateTimeFormat;
@@ -33,10 +34,12 @@ public class TimeStatisticsController {
     private final EntryTimeStatistics statistics;
     private final TopicTagService topicTags;
     private final TimeReportSettings settings;
+    private final TagProfileService tagProfiles;
 
     @GetMapping({PATH, TAG_PATH})
     public String page(@RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
                        @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate through,
+                       @RequestParam(required = false) Long profileId,
                        @RequestParam MultiValueMap<String, String> query, HttpServletRequest request, Model model) {
         LocalDate today = LocalDate.now(clock.getZoneId());
         var start = from != null ? from : through != null ? through : today;
@@ -45,6 +48,12 @@ public class TimeStatisticsController {
 
         boolean byTag = TAG_PATH.equals(request.getServletPath());
         boolean explicit = query.containsKey("tag") || query.containsKey("selection");
+        var profile = byTag && profileId != null ? tagProfiles.find(profileId).orElse(null) : null;
+        if (byTag) {
+            model.addAttribute("tagProfiles", tagProfiles.choices());
+            model.addAttribute("tagProfile", profile);
+            if (profileId != null && profile == null) model.addAttribute("missingProfile", true);
+        }
         String template = byTag ? "reports/time-by-tag" : "reports/time";
         String path = byTag ? TAG_PATH : PATH;
         model.addAttribute("from", start);
@@ -59,7 +68,8 @@ public class TimeStatisticsController {
 
         long days = ChronoUnit.DAYS.between(start, end) + 1;
         if (byTag) {
-            var result = statistics.byTag(start, end, tags, explicit);
+            var result = statistics.byTag(start, end, profile != null ? profile.tags() : tags, explicit || profile != null);
+            model.addAttribute("existingTags", new LinkedHashSet<>(topicTags.allTags()));
             var tagOptions = new LinkedHashSet<>(result.options());
             tagOptions.addAll(result.selected());
             model.addAttribute("explicitTagSelection", explicit);
@@ -77,18 +87,22 @@ public class TimeStatisticsController {
         }
         model.addAttribute("days", days);
         if (!start.minusDays(days).isBefore(EARLIEST)) {
-            model.addAttribute("previous", link(path, start.minusDays(days), end.minusDays(days), tags, byTag && explicit));
+            model.addAttribute("previous", link(path, start.minusDays(days), end.minusDays(days), tags, byTag && explicit, profile == null ? null : profile.id()));
         }
         if (!end.plusDays(days).isAfter(LATEST)) {
-            model.addAttribute("next", link(path, start.plusDays(days), end.plusDays(days), tags, byTag && explicit));
+            model.addAttribute("next", link(path, start.plusDays(days), end.plusDays(days), tags, byTag && explicit, profile == null ? null : profile.id()));
         }
         return template;
     }
 
-    private static String link(String path, LocalDate from, LocalDate through, List<String> tags, boolean explicit) {
+    private static String link(String path, LocalDate from, LocalDate through, List<String> tags, boolean explicit, Long profileId) {
         var url = UriComponentsBuilder.fromPath(path).queryParam("from", from).queryParam("through", through);
-        if (explicit) url.queryParam("selection", 1);
-        tags.forEach(tag -> url.queryParam("tag", UriUtils.encode(tag, StandardCharsets.UTF_8)));
+        if (profileId != null) {
+            url.queryParam("profileId", profileId);
+        } else {
+            if (explicit) url.queryParam("selection", 1);
+            tags.forEach(tag -> url.queryParam("tag", UriUtils.encode(tag, StandardCharsets.UTF_8)));
+        }
         return url.build(true).toUriString();
     }
 }

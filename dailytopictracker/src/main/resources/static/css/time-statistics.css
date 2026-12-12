@@ -52,3 +52,49 @@
         justify-self: center;
     }
 }
+
+.report-topic-count {
+    width: 1%;
+    white-space: nowrap;
+}
+
+.report-table-heading, .report-action {
+    background: transparent;
+    border: 0;
+    padding: 0;
+    text-align: inherit;
+    font: inherit;
+}
+
+.report-table-heading {
+    color: inherit;
+}
+
+.report-action {
+    color: var(--bs-link-color);
+}
+
+[aria-sort] > .report-table-heading::after {
+    content: "";
+    display: inline-block;
+    width: .4rem;
+    height: .4rem;
+    margin-inline-start: .4rem;
+    border: solid currentColor;
+    border-width: 0 1px 1px 0;
+    transform: translateY(-.15em) rotate(45deg);
+}
+
+[aria-sort="ascending"] > .report-table-heading::after {
+    transform: rotate(225deg);
+}
+
+#tag-members-dialog {
+    width: min(52rem, calc(100% - 1.5rem));
+    max-height: 85vh;
+    overflow-y: auto;
+}
+
+#tag-members-dialog::backdrop {
+    background: rgb(0 0 0 / 45%);
+}

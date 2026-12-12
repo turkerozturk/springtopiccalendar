@@ -7,7 +7,9 @@
     <link rel="stylesheet" th:href="@{/webjars/bootstrap/css/bootstrap.min.css}">
     <link rel="stylesheet" th:href="@{/webjars/font-awesome/css/all.min.css}">
     <link rel="stylesheet" th:href="@{/css/edit-forms.css}">
-    <link rel="stylesheet" th:href="@{/css/time-statistics.css}">
+    <link rel="stylesheet" th:href="@{/css/time-statistics.css(v=2)}">
+    <link rel="stylesheet" th:href="@{/css/topic-overview.css(v=3)}">
+    <script defer th:src="@{/js/time-tag-report.js}"></script>
     <script defer th:src="@{/webjars/bootstrap/js/bootstrap.bundle.min.js}"></script>
     <script defer th:src="@{/webjars/chart.js/4.5.0/dist/chart.umd.js}"></script>
     <script defer th:src="@{/js/time-statistics.js(v=3)}"></script>
@@ -21,7 +23,8 @@
     </header>
     <form method="get" th:action="@{/reports/time/by-tag}" class="dtt-edit-panel border rounded p-3 mb-3">
         <p th:if="${rangeError != null}" class="alert alert-danger" role="alert" th:text="${rangeError}"></p>
-        <th:block th:if="${explicitTagSelection == true}">
+        <input th:if="${tagProfile != null}" type="hidden" name="profileId" th:value="${tagProfile.id()}">
+        <th:block th:if="${tagProfile == null and explicitTagSelection == true}">
             <input type="hidden" name="selection" value="1">
             <input th:each="tag : ${selectedTags}" type="hidden" name="tag" th:value="${tag}">
         </th:block>
@@ -43,6 +46,25 @@
             <a th:if="${next != null}" class="btn btn-sm btn-outline-secondary" th:href="@{${next}}" rel="next"
                aria-label="Next date range">date&gt;</a>
         </nav>
+        <p th:if="${missingProfile == true}" class="alert alert-warning" role="status">That profile was removed. Showing the current tag selection.</p>
+        <div class="d-flex flex-wrap align-items-end gap-2 border rounded p-3 mb-3">
+            <form class="d-flex flex-wrap align-items-end gap-2" method="get" th:action="@{/reports/time/by-tag}">
+                <input type="hidden" name="from" th:value="${from}">
+                <input type="hidden" name="through" th:value="${through}">
+                <div>
+                    <label for="time-tag-profile">Tag profile</label>
+                    <select class="form-select form-select-sm" id="time-tag-profile" name="profileId">
+                        <option value="">All tags in range</option>
+                        <option th:each="profile : ${tagProfiles}" th:value="${profile.id()}" th:text="${profile.name()}"
+                                th:selected="${tagProfile != null and tagProfile.id() == profile.id()}"></option>
+                    </select>
+                </div>
+                <button class="btn btn-sm btn-outline-primary" type="submit">Use profile</button>
+            </form>
+            <a th:href="@{/tag-profiles(edit=${tagProfile?.id()},from=${from},through=${through},returnToReport=${tagProfile != null})}"
+               class="btn btn-sm btn-outline-secondary">Manage profiles</a>
+            <p th:if="${tagProfile == null and explicitTagSelection}" class="small text-body-secondary mb-0 w-100">Using a temporary tag selection.</p>
+        </div>
         <form method="get" th:action="@{/reports/time/by-tag}" class="dtt-edit-panel border rounded p-3 mb-3">
             <input type="hidden" name="from" th:value="${from}">
             <input type="hidden" name="through" th:value="${through}">
@@ -50,6 +72,7 @@
             <details open>
                 <summary th:text="|Tags · ${selectedTags.size()} selected|"></summary>
                 <p class="small text-body-secondary mb-2">Time is split evenly across a topic’s selected tags. Only topics with a selected tag contribute.</p>
+                <p th:if="${tagProfile != null}" class="small text-body-secondary mb-2">Apply tags starts a temporary selection. Use Manage profiles to edit the saved profile.</p>
                 <div th:unless="${tagOptions.isEmpty()}">
                     <div class="flex-wrap gap-2 mb-2 align-items-center" data-time-tag-tools hidden>
                         <input type="search" class="form-control form-control-sm w-auto" aria-label="Search tags" placeholder="Find tags" data-time-tag-search>
@@ -59,13 +82,16 @@
                         <legend class="visually-hidden">Tags for the report</legend>
                         <label th:each="tag : ${tagOptions}" class="d-flex gap-2 align-items-baseline text-break">
                             <input type="checkbox" name="tag" th:value="${tag}" th:checked="${selectedTags.contains(tag)}">
-                            <span th:text="${tag}"></span>
+                            <span><span th:text="${tag}"></span>
+                                <small th:unless="${existingTags.contains(tag)}" class="text-body-secondary">Unavailable</small></span>
                         </label>
                     </fieldset>
                 </div>
                 <p th:if="${tagOptions.isEmpty()}" class="small">No topic tags match this date range.</p>
                 <div class="d-flex flex-wrap gap-2 mt-2">
                     <button class="btn btn-sm btn-primary" type="submit">Apply tags</button>
+                    <button class="btn btn-sm btn-outline-secondary" type="submit" th:formaction="@{/tag-profiles}"
+                            name="returnToReport" value="true">Save selection as profile</button>
                     <a class="btn btn-sm btn-outline-secondary" th:href="@{/reports/time/by-tag(from=${from},through=${through})}">All tags in range</a>
                 </div>
             </details>
@@ -82,22 +108,93 @@
                 </section>
             </div>
             <div class="table-responsive">
-                <table class="table table-sm align-middle caption-top" id="time-tag-table">
+                <table class="table table-sm align-middle caption-top" id="time-tag-table" data-report-sort>
                     <caption>Saved duration by tag</caption>
-                    <thead><tr><th scope="col">Tag</th><th scope="col" class="text-end">Saved duration</th></tr></thead>
+                    <thead><tr>
+                        <th scope="col"><button class="report-table-heading" type="button" data-report-column="0">Tag</button></th>
+                        <th scope="col" class="text-end" aria-sort="descending"><button class="report-table-heading" type="button" data-report-column="1" data-numeric>Saved duration</button></th>
+                        <th scope="col" class="text-end report-topic-count"><button class="report-table-heading" type="button" data-report-column="2" data-numeric>Topics</button></th>
+                    </tr></thead>
                     <tbody>
-                    <tr th:each="row : ${tagReport.rows()}" th:data-seconds="${row.seconds()}" th:data-time-label="${row.name()}">
-                        <th scope="row" th:text="${row.name()}"></th>
-                        <td class="text-end font-monospace" th:text="${row.displayDuration()}"></td>
+                    <tr th:each="row, stat : ${tagReport.rows()}" th:data-seconds="${row.seconds()}" th:data-time-label="${row.name()}">
+                        <th scope="row" th:data-sort-value="${row.name()}">
+                            <button type="button" class="report-action" aria-haspopup="dialog"
+                                    th:data-tag-members="|tag-members-${stat.index}|" th:text="${row.name()}"></button>
+                            <span th:unless="${existingTags.contains(row.name())}" class="small text-body-secondary">Unavailable</span>
+                        </th>
+                        <td class="text-end font-monospace" th:data-sort-value="${row.seconds()}" th:text="${row.displayDuration()}"></td>
+                        <td class="text-end" th:data-sort-value="${row.members().size()}">
+                            <button type="button" class="report-action" aria-haspopup="dialog"
+                                    th:data-tag-members="|tag-members-${stat.index}|"
+                                    th:aria-label="|${row.members().size()} topics for ${row.name()}|"
+                                    th:text="${row.members().size()}"></button>
+                        </td>
                     </tr>
                     </tbody>
                     <tfoot class="fw-bold"><tr><th scope="row">Total</th>
-                        <td class="text-end font-monospace" th:text="${tagReport.displayDuration()}"></td>
+                        <td class="text-end font-monospace" th:text="${tagReport.displayDuration()}"></td><td></td>
                     </tr></tfoot>
                 </table>
             </div>
+            <template th:each="row, stat : ${tagReport.rows()}" th:id="|tag-members-${stat.index}|" th:data-tag-name="${row.name()}">
+                <p th:if="${row.members().isEmpty()}">No topics in this date range.</p>
+                <div th:unless="${row.members().isEmpty()}" class="table-responsive">
+                    <table class="table table-sm align-middle">
+                        <thead><tr><th scope="col">Topic</th><th scope="col">Category</th><th scope="col">Tag share</th>
+                            <th scope="col">Total time</th><th scope="col">Time additions</th><th scope="col">Entry statuses</th></tr></thead>
+                        <tbody>
+                        <tr th:each="member : ${row.members()}" th:with="topic=${member.topic()}">
+                            <th scope="row"><a class="text-decoration-none" th:href="@{/topics/edit/{id}(id=${topic.id()})}"
+                                               target="_blank" rel="noopener" th:text="${topic.topic()}"></a></th>
+                            <td th:text="${topic.category()}"></td>
+                            <td class="font-monospace" th:text="${member.displayDuration()}"></td>
+                            <td class="font-monospace" th:text="${topic.totals().displayDuration()}"></td>
+                            <td th:text="${topic.totals().additions()}"></td>
+                            <td th:with="counts=${topic.statuses()}"
+                                th:text="|${counts.done()} done · ${counts.warning()} warning · ${counts.notMarked()} not marked|"></td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </template>
         </th:block>
+
+        <section class="mt-4" aria-labelledby="unmatched-topics-title">
+            <h2 class="h5" id="unmatched-topics-title">Topics outside the selected tags</h2>
+            <p th:if="${tagReport.unmatched().isEmpty()}" class="small text-body-secondary">No unmatched topics with entries in this date range.</p>
+            <div th:unless="${tagReport.unmatched().isEmpty()}" class="table-responsive">
+                <table class="table table-sm align-middle" id="unmatched-topics-table" data-report-sort>
+                    <thead><tr>
+                        <th scope="col"><button class="report-table-heading" type="button" data-report-column="0">Topic</button></th>
+                        <th scope="col"><button class="report-table-heading" type="button" data-report-column="1">Category</button></th>
+                        <th scope="col"><button class="report-table-heading" type="button" data-report-column="2">Tags</button></th>
+                        <th scope="col" class="text-end" aria-sort="descending"><button class="report-table-heading" type="button" data-report-column="3" data-numeric>Saved duration</button></th>
+                        <th scope="col" class="text-end"><button class="report-table-heading" type="button" data-report-column="4" data-numeric>Time additions</button></th>
+                    </tr></thead>
+                    <tbody>
+                    <tr th:each="item : ${tagReport.unmatched()}" th:with="topic=${item.topic()}">
+                        <th scope="row"><a class="text-decoration-none"
+                                           th:href="@{/topics/edit/{id}(id=${topic.id()})}"
+                                           th:data-topic-dialog-url="@{/topics/{id}/quick-tags(id=${topic.id()})}"
+                                           data-topic-dialog-title="Edit topic tags" aria-haspopup="dialog" th:text="${topic.topic()}"></a></th>
+                        <td th:text="${topic.category()}"></td>
+                        <td th:text="${item.tags().isEmpty() ? '—' : #strings.listJoin(item.tags(), ', ')}"></td>
+                        <td class="text-end font-monospace" th:data-sort-value="${topic.totals().seconds()}" th:text="${topic.totals().displayDuration()}"></td>
+                        <td class="text-end" th:data-sort-value="${topic.totals().additions()}" th:text="${topic.totals().additions()}"></td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
     </th:block>
 </main>
+<dialog id="tag-members-dialog" class="border rounded shadow p-3" aria-labelledby="tag-members-title">
+    <form method="dialog" class="d-flex justify-content-between align-items-start gap-2 mb-3">
+        <h2 id="tag-members-title" class="h5 mb-0 text-break"></h2>
+        <button type="submit" class="btn-close" aria-label="Close"></button>
+    </form>
+    <div data-tag-members-body></div>
+</dialog>
+<th:block th:replace="~{fragments/topic-action-dialog :: dialog}"></th:block>
 </body>
 </html>

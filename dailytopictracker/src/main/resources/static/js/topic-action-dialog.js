@@ -152,6 +152,7 @@
             textarea.defaultValue = textarea.value = tags.join("\n");
             textarea.dispatchEvent(new Event("input"));
             message("Tags saved.");
+            document.dispatchEvent(new CustomEvent("dtt-topic-tags-saved", { detail: { topicId: form.dataset.editTags } }));
         } catch {
             textarea.value = submitted;
             message("Could not save tags. Your edits are still here.", true);
