@@ -36,7 +36,7 @@
         if (state?.since == null || performance.now() - refreshedAt >= 15_000) return null;
         const seconds = elapsed();
         const through = state.since + seconds * 1000;
-        return seconds >= 1 ? { since: state.since, through, acrossDays: through > state.nextBoundary } : null;
+        return seconds >= 1 ? { since: state.since, through, acrossDays: through > state.nextBoundary, lastTarget: state.lastTarget } : null;
     }
 
     async function refresh() {

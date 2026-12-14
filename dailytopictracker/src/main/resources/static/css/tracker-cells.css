@@ -309,3 +309,36 @@
         display: inline-flex !important;
     }
 }
+
+.tracker-relation-list {
+    max-height: 10rem;
+    overflow: auto;
+    overflow-wrap: anywhere;
+}
+
+#tracker-relation-panel {
+    position: fixed;
+    z-index: 1035;
+    inset: auto .5rem .5rem auto;
+    width: min(24rem, calc(100% - 1rem));
+}
+
+.tracker-linked-label { border-inline-start: .25rem solid #6237b2; padding-inline-start: .3rem; }
+.tracker-followup-label { border-inline-start: .25rem solid #a74a00; padding-inline-start: .3rem; }
+
+td.pivot-table-entry-cell.tracker-entry-linked {
+    outline: 2px solid #6237b2;
+    outline-offset: -2px;
+}
+
+td.pivot-table-entry-cell.tracker-entry-followup {
+    outline: 2px dashed #a74a00;
+    outline-offset: -2px;
+}
+
+td.pivot-table-entry-cell.tracker-entry-linked.tracker-entry-followup {
+    outline: 2px dashed #a74a00;
+    outline-offset: -4px;
+    border-radius: 1px;
+    box-shadow: inset 0 0 0 2px #6237b2;
+}

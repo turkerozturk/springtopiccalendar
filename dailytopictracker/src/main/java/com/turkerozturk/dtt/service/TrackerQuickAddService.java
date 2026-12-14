@@ -89,11 +89,27 @@ public class TrackerQuickAddService {
         if (listId != null) lists.require(listId);
         Topic topic = selectTopic(topicId, name, categoryId, listId);
         if (idle == null) return addForDay(topic, 0, LocalDate.now(clock.getZoneId()));
+        return creditIdle(topic, idle, credited);
+    }
+
+    @Transactional
+    public Result repeat(long topicId, Long listId, IdleClock.Claim idle) {
+        if (idle == null) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Choose an idle interval.");
+        long credited = idleClock.claim(idle);
+        if (!idleClock.isLastTarget(topicId)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "The last idle topic is no longer available.");
+        }
+        if (listId != null) lists.require(listId);
+        return creditIdle(selectTopic(topicId, null, null, listId), idle, credited);
+    }
+
+    private Result creditIdle(Topic topic, IdleClock.Claim idle, long credited) {
         var boundary = days.current();
         var parts = timeCredits.idleParts(idle, boundary);
         var lastDate = parts.keySet().stream().max(LocalDate::compareTo).orElseThrow();
         boolean created = findEntry(topic.getId(), lastDate) == null;
         timeCredits.creditDays(topic.getId(), parts, boundary);
+        idleClock.remember(topic.getId());
         return new Result(topic.getId(), created, credited, lastDate, List.copyOf(parts.keySet()));
     }
 
@@ -128,6 +144,7 @@ public class TrackerQuickAddService {
             }
             addedTopics.add(result.topicId());
         }
+        idleClock.remember(null);
         return new SplitResult(addedTopics.get(0), credited, allocations.size(), List.copyOf(addedTopics), day);
     }
 

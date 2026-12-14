@@ -13,6 +13,15 @@
             .map(part => String(part).padStart(2, "0")).join(":");
     }
 
+    for (const button of document.querySelectorAll("[data-duration-minutes]")) {
+        button.addEventListener("click", () => {
+            if (input.disabled || input.readOnly) return;
+            const current = /^\d+$/.test(input.value) ? BigInt(input.value) : 0n;
+            const seconds = current + BigInt(button.dataset.durationMinutes) * 60n;
+            input.value = String(seconds < 0n ? 0n : seconds > 9223372036854775807n ? 9223372036854775807n : seconds);
+            input.dispatchEvent(new Event("input", { bubbles: true }));
+        });
+    }
     input.addEventListener("input", render);
     document.addEventListener("stopwatch-saved", () => queueMicrotask(render));
     render();

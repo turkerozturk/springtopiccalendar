@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title th:text="#{followups.index}">Follow-up entries</title>
+    <link rel="stylesheet" th:href="@{/webjars/bootstrap/css/bootstrap.min.css}">
+    <link rel="stylesheet" th:href="@{/webjars/font-awesome/css/all.min.css}">
+    <script defer th:src="@{/webjars/bootstrap/js/bootstrap.bundle.min.js}"></script>
+</head>
+<body>
+<main class="container py-3 pb-5">
+    <div th:replace="~{fragments/fragnavigation :: fragnavigation}"></div>
+    <h1 class="h4" th:text="#{followups.index}">Follow-up entries</h1>
+    <p th:if="${pairs.isEmpty()}" th:text="#{followups.index.empty}"></p>
+    <table th:unless="${pairs.isEmpty()}" class="table table-sm align-middle">
+        <thead><tr><th scope="col" th:text="#{followups.index.source}"></th>
+            <th scope="col" th:text="#{tracker.relations.followup}"></th></tr></thead>
+        <tbody>
+        <tr th:each="pair : ${pairs}">
+            <td th:each="member : ${ {pair.source(), pair.target()} }" class="text-break">
+                <a class="text-decoration-none" th:href="@{/entries/edit/{id}(id=${member.entryId()})}" th:text="${member.name()}"></a>
+                <time class="d-block small text-body-secondary" th:if="${member.date() != null}"
+                      th:datetime="${member.date()}" th:text="${@dateDisplay.format(member.date())}"></time>
+            </td>
+        </tr>
+        </tbody>
+    </table>
+    <nav class="d-flex gap-2">
+        <a th:if="${before != null}" class="btn btn-sm btn-outline-secondary" th:href="@{/entries/follow-ups}" th:text="#{idle.history.latest}"></a>
+        <a th:if="${older != null}" class="btn btn-sm btn-outline-secondary" th:href="@{/entries/follow-ups(before=${older})}" th:text="#{idle.history.older}"></a>
+    </nav>
+</main>
+</body>
+</html>

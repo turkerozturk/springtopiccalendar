@@ -46,7 +46,7 @@ class TimerSpeechCacheTest {
         };
         var defaultStart = messages.spokenCatalog().get(1);
         String root = directory.resolve("cache").toString();
-        var idle = new IdleSettings(null, null) {
+        var idle = new IdleSettings(null, null, null) {
             @Override public boolean speech() { return false; }
         };
         var cache = new TimerSpeechCache(settings, piper, messages, countdown, idle, root);

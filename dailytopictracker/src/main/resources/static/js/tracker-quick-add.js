@@ -7,6 +7,7 @@
     const categories = form.querySelector("#tracker-quick-add-category");
     const destination = form.querySelector("#tracker-quick-add-destination");
     const idleCaption = form.querySelector("[data-idle-claim]");
+    const repeat = form.querySelector("[data-idle-repeat]");
     const splitSection = form.querySelector("[data-idle-split]");
     const splitToggle = form.querySelector("[data-idle-split-toggle]");
     const splitPlan = form.querySelector("[data-idle-split-plan]");
@@ -51,6 +52,9 @@
     function updateActions() {
         const hasTopic = selectedOption || (canCreate && categories.value);
         go.disabled = busy || !selectedOption || Boolean(splitMode());
+        repeat.hidden = !idleClaim?.lastTarget || Boolean(splitMode());
+        repeat.disabled = busy;
+        if (!repeat.hidden) repeat.textContent = repeat.dataset.label.replace("{0}", idleClaim.lastTarget.name ?? "#" + idleClaim.lastTarget.id);
         splitPlan.hidden = !splitMode();
         splitToggle.disabled = busy || idleClaim?.acrossDays || captured() < 2;
         splitAdd.disabled = busy || !hasTopic || allocations.length >= Math.min(20, captured());
@@ -358,10 +362,15 @@
         location.assign(destination);
     });
 
-    form.addEventListener("submit", async event => {
+    form.addEventListener("submit", event => {
         event.preventDefault();
-        if (submit.disabled) return;
-        const isSplit = Boolean(splitMode());
+        void saveSelection(false);
+    });
+    repeat.addEventListener("click", () => { void saveSelection(true); });
+
+    async function saveSelection(repeating) {
+        if (busy || (repeating ? repeat.hidden : submit.disabled)) return;
+        const isSplit = !repeating && Boolean(splitMode());
         busy = true;
         name.disabled = true;
         categories.disabled = true;
@@ -373,12 +382,12 @@
 
         try {
             const idle = idleClaim ? { since: idleClaim.since, through: idleClaim.through } : null;
-            const response = await window.dttSession.write(endpoint + (isSplit ? "/split" : ""), {
+            const response = await window.dttSession.write(endpoint + (repeating ? "/repeat" : isSplit ? "/split" : ""), {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify(isSplit ? { listId, idle, allocations: allocations.map(
                     ({ topicId, name, categoryId, seconds }) => ({ topicId, name, categoryId, seconds })) }
-                    : { ...selection(), listId, idle })
+                    : repeating ? { topicId: idleClaim.lastTarget.id, listId, idle } : { ...selection(), listId, idle })
             });
             if (response.status === 422) {
                 status.textContent = "Idle time changed. Close this dialog and use + to select the current time.";
@@ -388,6 +397,11 @@
             if (isSplit && !response.ok) {
                 const problem = await response.json();
                 status.textContent = problem.message ?? "Could not save the split.";
+                return;
+            }
+            if (repeating && (response.status === 404 || response.status === 409)) {
+                idleClaim.lastTarget = null;
+                status.textContent = repeat.dataset.unavailable;
                 return;
             }
             if (response.status === 409) {
@@ -444,7 +458,7 @@
             destination.disabled = false;
             updateActions();
         }
-    });
+    }
 
     if (dialog.dataset.added) document.addEventListener("DOMContentLoaded", () => {
         if (document.querySelector("#pivot-table[data-restoring-tags]")) return;

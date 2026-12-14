@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title th:text="#{idle.history}">Unassigned idle time</title>
+    <link rel="stylesheet" th:href="@{/webjars/bootstrap/css/bootstrap.min.css}">
+    <link rel="stylesheet" th:href="@{/webjars/font-awesome/css/all.min.css}">
+    <script defer th:src="@{/webjars/bootstrap/js/bootstrap.bundle.min.js}"></script>
+    <script defer th:src="@{/js/idle-history.js}"></script>
+</head>
+<body>
+<main class="container py-3 pb-5">
+    <div th:replace="~{fragments/fragnavigation :: fragnavigation}"></div>
+    <h1 class="h4" th:text="#{idle.history}">Unassigned idle time</h1>
+    <p class="text-body-secondary" th:text="#{idle.history.help}"></p>
+    <p th:if="${intervals.isEmpty()}" th:text="#{idle.history.empty}"></p>
+    <div class="table-responsive" th:unless="${intervals.isEmpty()}">
+        <table class="table table-sm align-middle">
+            <thead><tr><th th:text="#{idle.history.start}">Start</th><th th:text="#{idle.history.end}">End</th>
+                <th th:text="#{idle.history.duration}">Duration</th><th></th></tr></thead>
+            <tbody>
+            <tr th:each="interval : ${intervals}">
+                <td th:text="|${@dateDisplay.format(interval.start().toLocalDate())} ${#temporals.format(interval.start(),'HH:mm:ss')}|"></td>
+                <td th:text="|${@dateDisplay.format(interval.end().toLocalDate())} ${#temporals.format(interval.end(),'HH:mm:ss')}|"></td>
+                <td class="font-monospace" th:text="${@durationDisplay.format(interval.seconds())}"></td>
+                <td><button type="button" class="btn btn-sm btn-outline-primary" aria-haspopup="dialog"
+                            th:data-assign-url="@{/idle-history/{id}/assign(id=${interval.id()})}" th:text="#{idle.history.assign}">Assign</button></td>
+            </tr>
+            </tbody>
+        </table>
+    </div>
+    <nav class="d-flex gap-2">
+        <a th:if="${before != null}" class="btn btn-sm btn-outline-secondary" th:href="@{/idle-history}" th:text="#{idle.history.latest}">Latest</a>
+        <a th:if="${older != null}" class="btn btn-sm btn-outline-secondary" th:href="@{/idle-history(before=${older})}"
+           th:text="#{idle.history.older}">Older</a>
+    </nav>
+</main>
+<dialog id="idle-history-picker" class="border rounded shadow p-3" style="width:min(28rem,calc(100% - 2rem))"
+        aria-labelledby="idle-picker-title" th:data-search="@{/entry-filter/quick-add}"
+        th:data-empty="#{idle.history.noResults}" th:data-error="#{idle.history.searchError}">
+    <div class="d-flex align-items-center justify-content-between gap-2">
+        <h2 class="h5" id="idle-picker-title" th:text="#{idle.history.assign}">Assign</h2>
+        <button type="button" class="btn-close" data-close th:aria-label="#{idle.history.close}"></button>
+    </div>
+    <form method="post" th:action="@{/idle-history}" hx-disable>
+        <input type="hidden" name="topicId">
+        <input th:if="${before != null}" type="hidden" name="before" th:value="${before}">
+        <label for="idle-topic-search" th:text="#{idle.history.find}">Find a topic</label>
+        <input id="idle-topic-search" class="form-control my-2" type="search" autocomplete="off" maxlength="255">
+        <div data-results class="list-group overflow-auto" style="max-height:40vh"></div>
+        <p data-status role="status" class="small mb-2"></p>
+        <button type="submit" class="btn btn-primary btn-sm" disabled th:text="#{idle.history.save}">Assign time</button>
+    </form>
+</dialog>
+</body>
+</html>

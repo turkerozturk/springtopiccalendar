@@ -2,6 +2,9 @@ package com.turkerozturk.dtt.helper;
 
 import com.turkerozturk.dtt.service.SettingService;
 import lombok.RequiredArgsConstructor;
+import java.util.Locale;
+import org.springframework.context.MessageSource;
+import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
@@ -19,6 +22,7 @@ public class IdleSettings {
     public static final int MAX_TEXT = 500;
     private final SettingHelper settings;
     private final SettingService writer;
+    private final MessageSource messages;
 
     public int minutes() {
         int value = settings.getInt(MINUTES, DEFAULT_MINUTES);
@@ -34,18 +38,26 @@ public class IdleSettings {
     }
 
     public String text() {
-        return settings.get(TEXT, "Boşta kalma süresi çok fazla. Lütfen bir iş seçip bitir.");
+        return text(LocaleContextHolder.getLocale());
+    }
+
+    public String text(Locale locale) {
+        return settings.get(TEXT, message("idle.reminder.default", locale));
+    }
+
+    public String message(String key, Locale locale) {
+        return messages.getMessage(key, null, locale);
     }
 
     @Transactional
     public void save(int minutes, boolean alarm, boolean speech, String text) {
         String message = text.strip();
         if (minutes < 1 || minutes > MAX_MINUTES || message.isBlank() || message.length() > MAX_TEXT) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid idle reminder settings");
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, message("idle.reminder.invalid", LocaleContextHolder.getLocale()));
         }
         writer.setValue(MINUTES, Integer.toString(minutes));
         writer.setValue(ALARM, Boolean.toString(alarm));
         writer.setValue(SPEECH, Boolean.toString(speech));
-        writer.setValue(TEXT, message);
+        writer.setValue(TEXT, message.equals(message("idle.reminder.default", LocaleContextHolder.getLocale())) ? "" : message);
     }
 }

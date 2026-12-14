@@ -2,7 +2,7 @@
 <!--/* Bu modal tablo hucresi uzerine tiklayinca secenekler gostermek icin kullaniliyor. */-->
 <div class="modal fade" id="statusModal" tabindex="-1" aria-labelledby="statusModalTitle" aria-hidden="true"
      th:attr="data-cell-url=@{/entry-filter/cell},
-              data-entry-url=@{/entries},data-attachments-url=@{/attachments/entry},data-entry-new-url=@{/entries/new},data-entry-edit-url=@{/entries/edit}">
+              data-relation-date-pattern=${@dateDisplay.pattern()},data-entry-url=@{/entries},data-attachments-url=@{/attachments/entry},data-entry-new-url=@{/entries/new},data-entry-edit-url=@{/entries/edit}">
     <div class="modal-dialog modal-sm modal-dialog-centered">
         <div class="modal-content text-center p-3">
             <h6 class="mb-3 text-truncate" id="statusModalTitle">Entry</h6>
@@ -76,10 +76,34 @@
                 <a data-day-link="trackerUrl"><i class="fa-solid fa-table-cells" aria-hidden="true"></i> Tracker</a>
                 <a data-day-link="reportUrl"><i class="fa-solid fa-chart-column" aria-hidden="true"></i> Report</a>
             </nav>
+            <section class="tracker-cell-relations border-top mt-2 pt-2 text-start small" data-cell-relations hidden th:data-linked="#{tracker.relations.linked}"
+                     th:data-followup="#{tracker.relations.followup}" th:data-source="#{tracker.relations.source}">
+                <h2 class="h6 mb-1" th:text="#{tracker.relations.title}"></h2>
+                <ul class="tracker-relation-list ps-3 mb-2" data-cell-relation-list></ul>
+                <button type="button" class="btn btn-sm btn-outline-primary" th:if="${dayTracker != true}"
+                        data-highlight-relations th:text="#{tracker.relations.highlight}"></button>
+            </section>
         </div>
     </div>
 </div>
 
+
+<aside id="tracker-relation-panel" class="border rounded shadow bg-body p-2 small"
+       th:if="${dayTracker != true}" aria-labelledby="tracker-relation-title" hidden
+       th:data-linked="#{tracker.relations.linked}" th:data-followup="#{tracker.relations.followup}">
+    <div class="d-flex gap-2 align-items-center justify-content-between">
+        <h2 class="h6 mb-0" id="tracker-relation-title" th:text="#{tracker.relations.highlight}"></h2>
+        <button type="button" class="btn btn-sm btn-outline-secondary" data-relation-clear th:text="#{tracker.relations.exit}"></button>
+    </div>
+    <div class="d-flex flex-wrap gap-2 my-1">
+        <span class="tracker-linked-label" th:text="#{tracker.relations.linked}"></span>
+        <span class="tracker-followup-label" th:text="#{tracker.relations.followup}"></span>
+    </div>
+    <div data-offscreen-relation-group hidden>
+        <p class="mb-1" th:text="#{tracker.relations.offscreen}"></p>
+        <ul class="tracker-relation-list ps-3 mb-0" data-offscreen-relations></ul>
+    </div>
+</aside>
 
 <!--/* note modal, entry note icerigini gostermek icin. */-->
 <div class="modal fade" id="noteModal" tabindex="-1" aria-labelledby="noteModalLabel" aria-hidden="true">

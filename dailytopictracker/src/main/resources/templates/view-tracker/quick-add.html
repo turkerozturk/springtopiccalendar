@@ -18,6 +18,8 @@
         <div id="tracker-quick-add-matches" data-quick-add-matches class="list-group overflow-auto mb-2"
              style="max-height: min(12rem, 26vh)" role="listbox" aria-label="Matching topics"></div>
         <p class="mb-2 fw-semibold" data-idle-claim hidden></p>
+        <button type="button" class="btn btn-sm btn-outline-primary mb-2" data-idle-repeat hidden
+                th:data-label="#{idle.repeat.label}" th:data-unavailable="#{idle.repeat.unavailable}"></button>
         <div data-quick-add-new hidden>
             <label for="tracker-quick-add-category" class="form-label mb-1">Category for the new topic</label>
             <select class="form-select mb-2" id="tracker-quick-add-category">

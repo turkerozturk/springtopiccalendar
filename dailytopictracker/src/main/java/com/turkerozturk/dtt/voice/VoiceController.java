@@ -6,6 +6,7 @@ import com.turkerozturk.dtt.controller.web.PageReturnPath;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.Map;
+import java.util.Locale;
 import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -114,11 +115,11 @@ public class VoiceController {
     @PostMapping("/settings/voice/idle")
     public String saveIdle(@RequestParam int minutes, @RequestParam(defaultValue = "false") boolean alarm,
                            @RequestParam(defaultValue = "false") boolean speech, @RequestParam String text,
-                           RedirectAttributes redirect) {
+                           Locale locale, RedirectAttributes redirect) {
         try {
             idle.save(minutes, alarm, speech, text);
             speechCache.refresh();
-            redirect.addFlashAttribute("idleStatus", "Idle reminder settings saved.");
+            redirect.addFlashAttribute("idleStatus", idle.message("idle.reminder.saved", locale));
         } catch (ResponseStatusException invalid) {
             redirect.addFlashAttribute("idleError", invalid.getReason());
         }
@@ -126,9 +127,9 @@ public class VoiceController {
     }
 
     @GetMapping("/voice/idle-reminder")
-    public ResponseEntity<FileSystemResource> idleSpeech() {
+    public ResponseEntity<FileSystemResource> idleSpeech(Locale locale) {
         try {
-            var wav = speechCache.readyIdle();
+            var wav = speechCache.readyIdle(locale);
             if (wav.isPresent()) {
                 return ResponseEntity.ok().cacheControl(CacheControl.noStore())
                         .header("X-Countdown-Volume", Integer.toString(settings.speechVolume()))

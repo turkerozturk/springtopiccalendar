@@ -39,18 +39,28 @@ class IdleClockTest {
         timers.releaseCountdown(existing);
         assertNotNull(idle.state().since());
 
+        long beforeStopwatch = System.currentTimeMillis() - 10_000;
+        db.update("UPDATE idle_clock SET idle_since = ?", beforeStopwatch);
         var first = UUID.randomUUID();
         var second = UUID.randomUUID();
         timers.start(1, first, days.cutoff());
         timers.start(2, second, days.cutoff());
         assertNull(idle.state().since());
+        assertEquals(1, db.queryForObject("SELECT count(*) FROM idle_time_history", Integer.class));
+        assertEquals(beforeStopwatch, db.queryForObject("SELECT started_at FROM idle_time_history", Long.class));
         timers.stop(first);
         assertNull(idle.state().since());
         timers.stop(second);
         assertNotNull(idle.state().since());
 
+        long beforeCountdown = System.currentTimeMillis() - 20_000;
+        db.update("UPDATE idle_clock SET idle_since = ?", beforeCountdown);
         long deadline = timers.reserveCountdown(existing, 90, null);
+        timers.reserveCountdown(existing, 90, null);
         assertNull(idle.state().since());
+        assertEquals(2, db.queryForObject("SELECT count(*) FROM idle_time_history", Integer.class));
+        assertEquals(beforeCountdown, db.queryForObject(
+                "SELECT started_at FROM idle_time_history ORDER BY id DESC LIMIT 1", Long.class));
         long elapsedDeadline = deadline - 100_000;
         db.update("UPDATE countdown_reservation SET expires_at = ? WHERE run_id = ?", elapsedDeadline, existing.toString());
         assertEquals(elapsedDeadline, idle.state().since());
@@ -68,5 +78,12 @@ class IdleClockTest {
         assertEquals(5L, credited);
         assertEquals(claim.through(), idle.state().since());
         assertThrows(ResponseStatusException.class, () -> transaction.execute(status -> idle.claim(claim)));
+
+        idle.remember(2L);
+        assertEquals(new IdleClock.Target(2, "B"), idle.state().lastTarget());
+        db.update("DELETE FROM entries WHERE topic_id = 2");
+        db.update("DELETE FROM topics WHERE id = 2");
+        assertFalse(idle.isLastTarget(2));
+        assertNull(idle.state().lastTarget());
     }
 }

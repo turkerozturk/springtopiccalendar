@@ -13,18 +13,33 @@ public class IdleClock {
     private final JdbcTemplate jdbc;
     private final TimerDaySettings days;
 
-    public record State(Long since, long serverNow, Long nextBoundary) {}
+    public record Target(long id, String name) {}
+    public record State(Long since, long serverNow, Long nextBoundary, Target lastTarget) {}
     public record Claim(long since, long through) {}
 
     public State state() {
         long now = System.currentTimeMillis();
-        Long since = jdbc.queryForObject("""
-                SELECT CASE WHEN idle_since <= ? AND NOT EXISTS(SELECT 1 FROM entry_stopwatches)
-                       THEN idle_since END AS idle_since
-                FROM idle_clock WHERE id = 1
-                """, (rs, i) -> rs.getObject(1) == null ? null : rs.getLong(1), now);
         var period = days.current();
-        return new State(since, now, since == null ? null : period.start(period.date(since).plusDays(1)));
+        return jdbc.queryForObject("""
+                SELECT CASE WHEN idle_since <= ? AND NOT EXISTS(SELECT 1 FROM entry_stopwatches)
+                       THEN idle_since END AS idle_since, t.id, t.name
+                FROM idle_clock c LEFT JOIN topics t ON t.id = c.last_topic_id WHERE c.id = 1
+                """, (rs, i) -> {
+            Long since = rs.getObject(1) == null ? null : rs.getLong(1);
+            var target = rs.getObject(2) == null ? null : new Target(rs.getLong(2), rs.getString(3));
+            return new State(since, now, since == null ? null : period.start(period.date(since).plusDays(1)), target);
+        }, now);
+    }
+
+    public void remember(Long topicId) {
+        jdbc.update("UPDATE idle_clock SET last_topic_id = ? WHERE id = 1", topicId);
+    }
+
+    public boolean isLastTarget(long topicId) {
+        return Boolean.TRUE.equals(jdbc.queryForObject("""
+                SELECT EXISTS(SELECT 1 FROM idle_clock c JOIN topics t ON t.id = c.last_topic_id
+                              WHERE c.id = 1 AND t.id = ?)
+                """, Boolean.class, topicId));
     }
 
     // Claim the exact interval the user saw. Called inside the same transaction as the entry write.

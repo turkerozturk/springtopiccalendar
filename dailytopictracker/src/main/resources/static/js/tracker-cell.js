@@ -24,6 +24,12 @@
     const statusButtons = dialog.querySelectorAll(".status-btn");
     const csrfName = document.querySelector('meta[name="_csrf_header"]').content;
     const csrfToken = document.querySelector('meta[name="_csrf"]').content;
+    const relationSection = dialog.querySelector("[data-cell-relations]");
+    const relationList = relationSection.querySelector("[data-cell-relation-list]");
+    const highlightButton = relationSection.querySelector("[data-highlight-relations]");
+    const relationPanel = document.getElementById("tracker-relation-panel");
+    const relationClasses = ["tracker-entry-linked", "tracker-entry-followup"];
+    let highlighted = [];
     let active;
     let moving = false;
 
@@ -153,6 +159,73 @@
         const browseReturn = container.dataset.trackerReturn;
         return browseReturn ? { returnPage: "trackerTopics", browseReturn } : { returnPage: "pivottable" };
     }
+
+    function relationsOf(entry) {
+        const related = new Map();
+        for (const event of entry.relations || []) {
+            const followup = event.source === "follow_up";
+            const label = !followup ? relationSection.dataset.linked : String(event.followupSource) === String(entry.id)
+                ? relationSection.dataset.followup : relationSection.dataset.source;
+            for (const member of event.members) {
+                const kind = followup ? "followup" : "linked";
+                related.set(kind + ":" + member.entryId, { ...member, kind, label });
+            }
+        }
+        return [...related.values()];
+    }
+
+    function showRelations(list, relations) {
+        list.replaceChildren(...relations.map(relation => {
+            const item = document.createElement("li");
+            const link = document.createElement("a");
+            link.href = dialog.dataset.entryEditUrl + "/" + relation.entryId;
+            link.target = "_blank";
+            link.rel = "noopener";
+            const [yyyy, MM, dd] = (relation.date || "").split("-");
+            const parts = { yyyy, MM, dd };
+            const date = relation.date
+                ? dialog.dataset.relationDatePattern.replace(/yyyy|MM|dd/g, part => parts[part]) : "";
+            link.textContent = [date, relation.name].filter(Boolean).join(" · ");
+            item.append(link, " (" + relation.label + ")");
+            return item;
+        }));
+    }
+
+    function paintRelations() {
+        if (!relationPanel) return;
+        const cells = container.querySelectorAll("td.pivot-table-entry-cell[data-entry-id]");
+        const byId = new Map();
+        for (const cell of container.querySelectorAll(".tracker-entry-linked, .tracker-entry-followup")) {
+            cell.classList.remove(...relationClasses);
+        }
+        for (const cell of cells) byId.set(cell.dataset.entryId, cell);
+        const offscreen = highlighted.filter(relation => {
+            const cell = byId.get(String(relation.entryId));
+            if (!cell || !cell.getClientRects().length || getComputedStyle(cell).visibility !== "visible") return true;
+            cell.classList.add("tracker-entry-" + relation.kind);
+            return false;
+        });
+        showRelations(relationPanel.querySelector("[data-offscreen-relations]"), offscreen);
+        relationPanel.querySelector("[data-offscreen-relation-group]").hidden = !offscreen.length;
+        relationPanel.hidden = !highlighted.length;
+    }
+
+    highlightButton?.addEventListener("click", () => {
+        if (!active?.relations?.length || active.pending || active.timerSaving) return;
+        highlighted = active.relations;
+        paintRelations();
+        closeDialog();
+    });
+    relationPanel?.querySelector("[data-relation-clear]").addEventListener("click", () => {
+        highlighted = [];
+        paintRelations();
+    });
+    container.addEventListener("tracker-status-updated", () => {
+        if (highlighted.length) requestAnimationFrame(paintRelations);
+    });
+    document.addEventListener("input", () => {
+        if (highlighted.length) requestAnimationFrame(paintRelations);
+    });
 
     function noteSymbol(cell) {
         const symbol = document.createElement("span");
@@ -301,6 +374,8 @@
             categoryId, localDate: dateLocal, noteReady: !entryId && !marker, originalNote: "",
             originalStatus: status, selectedStatus: status, pending: false, shown: false, closing: false, focusAtEnd: false };
         active = opened;
+        relationSection.hidden = true;
+        relationList.replaceChildren();
         title.textContent = trigger.querySelector("[data-topic-name]")?.textContent || row?.dataset.trackerTopic || "Entry";
         title.title = title.textContent;
         markerDate.hidden = !marker;
@@ -330,6 +405,9 @@
             opened.noteReady = true;
             opened.originalStatus = opened.selectedStatus = entry.status ?? 0;
             fillEditor(entry.content);
+            opened.relations = relationsOf(entry);
+            showRelations(relationList, opened.relations);
+            relationSection.hidden = !opened.relations.length;
             showDuration(entry.durationSeconds, entry.durationCount);
             attachmentCount.textContent = entry.attachmentCount > 0 ? " (" + entry.attachmentCount + ")" : "";
             opened.originalNote = editor.value;
@@ -363,6 +441,7 @@
         window.dttCountdown?.setEntry(null);
         window.dttStopwatches?.setEntry(null);
         if (opened?.trigger.classList.contains("day-tracker-topic")) opened.trigger.focus({ preventScroll: true });
+        if (opened?.relations === highlighted) relationPanel?.querySelector("[data-relation-clear]").focus({ preventScroll: true });
         if (opened?.marker) opened.trigger.querySelector(".tracker-day-entry")?.focus({ preventScroll: true });
     });
 

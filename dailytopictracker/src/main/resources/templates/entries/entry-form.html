@@ -27,7 +27,7 @@
 
     <script defer th:src="@{/js/entry-link-picker.js}"></script>
     <script defer th:src="@{/js/display-date.js}"></script>
-    <script defer th:src="@{/js/entry-duration-preview.js}"></script>
+    <script defer th:src="@{/js/entry-duration-preview.js(v=2)}"></script>
     <th:block th:replace="~{fragments/entry-colors :: entryColors}"></th:block>
     <style>
         .entry-form-page { max-width: 65rem; }
@@ -190,8 +190,14 @@
             <input type="hidden" name="durationOriginal" th:value="${timeDraft == true ? savedDurationOriginal : entry.durationSeconds}">
             <label for="durationSeconds" class="form-label mb-1">Duration (seconds)</label>
             <div class="d-flex flex-wrap align-items-center gap-2">
-                <input type="number" th:field="*{durationSeconds}" class="form-control form-control-sm w-auto"
+                <input type="number" th:field="*{durationSeconds}" class="form-control form-control-sm" style="width:8.5ch"
                        min="0" step="1" inputmode="numeric" aria-describedby="entry-duration-help">
+                <div class="btn-group btn-group-sm" role="group" aria-label="Adjust duration in minutes">
+                    <button th:each="minutes : ${ {-30,-5,-1,1,5,30} }" type="button" class="btn btn-outline-secondary"
+                            th:data-duration-minutes="${minutes}"
+                            th:aria-label="${minutes < 0 ? 'Subtract ' + -minutes + ' minutes' : 'Add ' + minutes + ' minutes'}"
+                            th:text="${minutes > 0 ? '+' + minutes : minutes}"></button>
+                </div>
                 <output id="entry-duration-preview" for="durationSeconds" aria-label="Duration (hours, minutes, seconds)"
                         class="small font-monospace"></output>
             </div>

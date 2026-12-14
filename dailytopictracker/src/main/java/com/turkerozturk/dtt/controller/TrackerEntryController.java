@@ -15,6 +15,7 @@ import com.turkerozturk.dtt.entity.Topic;
 import com.turkerozturk.dtt.helper.CountdownSettings;
 import com.turkerozturk.dtt.repository.EntryRepository;
 import com.turkerozturk.dtt.service.EntryService;
+import com.turkerozturk.dtt.service.EntryEventService;
 import com.turkerozturk.dtt.service.TopicService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -34,6 +35,7 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDate;
+import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
 
@@ -44,6 +46,7 @@ public class TrackerEntryController {
 
     private final EntryRepository entryRepository;
     private final EntryFollowups followups;
+    private final EntryEventService entryEvents;
     private final EntryTimeCredits timeCredits;
     private final IdleClock idleClock;
     private final AttachmentStorage attachments;
@@ -83,7 +86,8 @@ public class TrackerEntryController {
     }
 
     private CellEntry readCell(Entry entry) {
-        return CellEntry.from(entry, null, null, attachments.count(AttachmentOwner.ENTRY, entry.getId()));
+        return CellEntry.from(entry, null, null, attachments.count(AttachmentOwner.ENTRY, entry.getId()),
+                entryEvents.relatedToEntry(entry.getId()));
     }
 
     @PostMapping
@@ -145,6 +149,7 @@ public class TrackerEntryController {
         long seconds = idleClock.claim(request.idle());
         findCellEntry(id, request.topicId(), request.localDate());
         timeCredits.creditIdle(id, request.topicId(), request.idle(), seconds);
+        idleClock.remember(request.topicId());
         return timeCredits.totals(id);
     }
 
@@ -308,20 +313,21 @@ public class TrackerEntryController {
     }
 
     public record CellEntry(Long id, Integer status, String content, boolean hasNote, LocalDate predictionDate,
-                            TrackerRowStats stats, Integer countdownSeconds, String countdownAlarmSound, Boolean stillUpcoming, Long durationSeconds, long durationCount, long attachmentCount) {
+                            TrackerRowStats stats, Integer countdownSeconds, String countdownAlarmSound, Boolean stillUpcoming, Long durationSeconds, long durationCount, long attachmentCount, List<EntryEventService.Event> relations) {
         private static CellEntry from(Entry entry, TrackerRowStats stats) {
             return from(entry, stats, null);
         }
 
         private static CellEntry from(Entry entry, TrackerRowStats stats, Boolean stillUpcoming) {
-            return from(entry, stats, stillUpcoming, 0);
+            return from(entry, stats, stillUpcoming, 0, List.of());
         }
 
-        private static CellEntry from(Entry entry, TrackerRowStats stats, Boolean stillUpcoming, long attachmentCount) {
+        private static CellEntry from(Entry entry, TrackerRowStats stats, Boolean stillUpcoming, long attachmentCount,
+                                      List<EntryEventService.Event> relations) {
             String content = entry.getNote() == null ? null : entry.getNote().getContent();
             return new CellEntry(entry.getId(), entry.getStatus(), content == null ? "" : content,
                     content != null && !content.isBlank(), entry.getTopic().getPredictionDate(),
-                    stats, entry.getTopic().getCountdownSeconds(), entry.getTopic().getCountdownAlarmSound(), stillUpcoming, entry.getDurationSeconds(), entry.getDurationCount(), attachmentCount);
+                    stats, entry.getTopic().getCountdownSeconds(), entry.getTopic().getCountdownAlarmSound(), stillUpcoming, entry.getDurationSeconds(), entry.getDurationCount(), attachmentCount, relations);
         }
     }
 

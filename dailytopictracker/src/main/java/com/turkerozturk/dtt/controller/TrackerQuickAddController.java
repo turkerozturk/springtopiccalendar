@@ -41,6 +41,13 @@ public class TrackerQuickAddController {
         return quickAdd.add(selection.topicId(), selection.name(), selection.categoryId(), selection.listId(), selection.idle());
     }
 
+    @PostMapping("/repeat")
+    public TrackerQuickAddService.Result repeat(@RequestBody Repeat selection) {
+        return quickAdd.repeat(selection.topicId(), selection.listId(), selection.idle());
+    }
+
+    public record Repeat(long topicId, Long listId, IdleClock.Claim idle) {}
+
     @PostMapping("/split")
     public ResponseEntity<?> split(@RequestBody Split selection) {
         try {

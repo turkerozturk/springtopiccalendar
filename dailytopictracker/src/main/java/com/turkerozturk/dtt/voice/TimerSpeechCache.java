@@ -15,6 +15,7 @@ import java.security.NoSuchAlgorithmException;
 import java.util.HashSet;
 import java.util.HexFormat;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.BiPredicate;
@@ -69,12 +70,12 @@ public class TimerSpeechCache {
         }
     }
 
-    public Optional<Path> readyIdle() throws IOException {
-        return settings.speechEnabled() && idle.speech() ? ready(idleMessage()) : Optional.empty();
+    public Optional<Path> readyIdle(Locale locale) throws IOException {
+        return settings.speechEnabled() && idle.speech() ? ready(idleMessage(locale)) : Optional.empty();
     }
 
-    private TimerMessages.Message idleMessage() {
-        return new TimerMessages.Message(-4, "Idle reminder", TimerMessages.Kind.TEXT, idle.text(), false);
+    private TimerMessages.Message idleMessage(Locale locale) {
+        return new TimerMessages.Message(-4, idle.message("idle.reminder.title", locale), TimerMessages.Kind.TEXT, idle.text(locale), false);
     }
 
     public Optional<Path> ready(TimerMessages.Message message) throws IOException {
@@ -120,7 +121,12 @@ public class TimerSpeechCache {
             boolean enabled = settings.speechEnabled();
             if (!enabled && !Files.isDirectory(directory)) return;
             var spoken = new ArrayList<>(messages.spokenCatalog());
-            if (idle.speech()) spoken.add(0, idleMessage());
+            if (idle.speech()) {
+                var english = idleMessage(Locale.ENGLISH);
+                var turkish = idleMessage(Locale.forLanguageTag("tr"));
+                spoken.add(0, english);
+                if (!english.content().equals(turkish.content())) spoken.add(1, turkish);
+            }
             // Remove deleted messages even while speech is disabled or the voice files are unavailable.
             var ids = new HashSet<String>();
             spoken.forEach(message -> ids.add(Long.toString(message.id())));

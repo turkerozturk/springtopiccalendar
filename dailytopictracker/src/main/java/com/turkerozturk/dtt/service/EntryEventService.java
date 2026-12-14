@@ -161,6 +161,29 @@ public class EntryEventService {
                 """, new MapSqlParameterSource("entryId", entryId), entryId);
     }
 
+    public List<FollowupPair> followupsBefore(long before, int limit) {
+        return jdbc.query("""
+                SELECT f.event_id,
+                       source.id AS source_id, st.id AS source_topic_id, st.name AS source_name, source.date_millis_ymd AS source_date,
+                       target.id AS target_id, tt.id AS target_topic_id, tt.name AS target_name, target.date_millis_ymd AS target_date
+                FROM entry_followups f
+                JOIN entries source ON source.id = f.source_entry_id
+                JOIN topics st ON st.id = source.topic_id
+                JOIN entries target ON target.id = f.target_entry_id
+                JOIN topics tt ON tt.id = target.topic_id
+                WHERE f.event_id < :before
+                ORDER BY f.event_id DESC
+                LIMIT :limit
+                """, Map.of("before", before, "limit", limit), (rs, row) ->
+                new FollowupPair(rs.getLong("event_id"), followupMember(rs, "source"), followupMember(rs, "target")));
+    }
+
+    private Member followupMember(ResultSet rs, String side) throws SQLException {
+        long millis = rs.getLong(side + "_date");
+        LocalDate date = rs.wasNull() ? null : Instant.ofEpochMilli(millis).atZone(timeZone.getZoneId()).toLocalDate();
+        return new Member(rs.getLong(side + "_id"), rs.getLong(side + "_topic_id"), title(rs, side + "_name"), date);
+    }
+
     List<Event> eventsForArchive(long entryId) {
         return loadEvents("SELECT event_id AS id FROM entry_event_members WHERE entry_id = :entryId",
                 new MapSqlParameterSource("entryId", entryId), null);
@@ -281,6 +304,7 @@ public class EntryEventService {
     public record Choice(long entryId, LocalDate date, Integer status, String name, String categoryName) {}
     public record CandidatePage(List<Choice> entries, boolean hasNext) {}
     public record Member(long entryId, long topicId, String name, LocalDate date) {}
+    public record FollowupPair(long id, Member source, Member target) {}
     public record Event(long id, LocalDate date, String source, List<Member> members, Long followupSource) {}
     public record Edge(long firstId, String firstName, long secondId, String secondName, long events) {}
     public record Network(List<Edge> edges, boolean truncated) {}
