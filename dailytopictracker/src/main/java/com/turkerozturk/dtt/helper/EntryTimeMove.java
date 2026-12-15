@@ -44,6 +44,12 @@ public class EntryTimeMove {
                 """, Long.class, System.currentTimeMillis()));
     }
 
+    public void clearTime(Entry entry) {
+        db.update("DELETE FROM entry_time_intervals WHERE entry_id = ?", entry.getId());
+        entry.setDurationSeconds(null);
+        entry.setDurationCount(0);
+    }
+
     public boolean hasTime(Entry entry) {
         return entry.getDurationCount() > 0 || entry.getDurationSeconds() != null && entry.getDurationSeconds() > 0;
     }

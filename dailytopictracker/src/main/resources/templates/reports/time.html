@@ -21,6 +21,7 @@
         <div class="d-flex flex-wrap gap-2">
             <a th:href="@{/reports/time/by-tag(from=${from},through=${through})}" class="btn btn-sm btn-outline-primary">Time by tag</a>
             <a th:href="@{/entry-filter/upcoming}" class="btn btn-sm btn-outline-secondary">Upcoming tracker</a>
+            <a th:href="@{/reports/time/coverage(date=${through})}" class="btn btn-sm btn-outline-primary">Daily time coverage</a>
         </div>
     </header>
 

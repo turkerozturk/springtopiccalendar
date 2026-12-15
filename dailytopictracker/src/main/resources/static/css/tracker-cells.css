@@ -323,22 +323,55 @@
     width: min(24rem, calc(100% - 1rem));
 }
 
-.tracker-linked-label { border-inline-start: .25rem solid #6237b2; padding-inline-start: .3rem; }
-.tracker-followup-label { border-inline-start: .25rem solid #a74a00; padding-inline-start: .3rem; }
-
-td.pivot-table-entry-cell.tracker-entry-linked {
-    outline: 2px solid #6237b2;
-    outline-offset: -2px;
+.tracker-linked-label,
+.tracker-followup-label {
+    color: #fff;
+    border-radius: .25rem;
+    padding: .15rem .35rem;
 }
 
-td.pivot-table-entry-cell.tracker-entry-followup {
-    outline: 2px dashed #a74a00;
-    outline-offset: -2px;
+.tracker-linked-label { background: #163e32; }
+.tracker-followup-label { background: #833600; }
+
+#pivot-table td.pivot-table-entry-cell:is(.tracker-entry-linked, .tracker-entry-followup) {
+    position: relative;
 }
 
-td.pivot-table-entry-cell.tracker-entry-linked.tracker-entry-followup {
-    outline: 2px dashed #a74a00;
-    outline-offset: -4px;
-    border-radius: 1px;
-    box-shadow: inset 0 0 0 2px #6237b2;
+#pivot-table td.pivot-table-entry-cell:is(.tracker-entry-linked, .tracker-entry-followup)::before {
+    content: "↔";
+    position: absolute;
+    inset: 0;
+    z-index: 4;
+    display: grid;
+    place-items: center;
+    background: #163e32;
+    color: #fff;
+    font: 800 15px/1 system-ui, sans-serif;
+    opacity: 1;
+    animation: none;
+    pointer-events: none;
+}
+
+#pivot-table td.pivot-table-entry-cell.tracker-entry-followup::before {
+    content: "»";
+    background: #833600;
+}
+
+#pivot-table td.pivot-table-entry-cell.tracker-entry-linked.tracker-entry-followup::before {
+    content: "◆";
+    background: linear-gradient(135deg, #163e32 50%, #833600 50%);
+}
+
+@keyframes tracker-relation-highlight {
+    0%, 100% { opacity: 1; }
+    54% { opacity: 1; }
+    55%, 78% { opacity: 0; }
+    79% { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    #pivot-table[data-tracker-motion="on"] td.pivot-table-entry-cell:is(.tracker-entry-linked, .tracker-entry-followup)::before,
+    #pivot-table[data-tracker-motion="auto"] td.pivot-table-entry-cell:is(.tracker-entry-linked, .tracker-entry-followup)::before {
+        animation: tracker-relation-highlight 1.8s steps(1, end) infinite;
+    }
 }

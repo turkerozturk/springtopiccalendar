@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Daily time coverage</title>
+    <link rel="stylesheet" th:href="@{/webjars/bootstrap/css/bootstrap.min.css}">
+    <link rel="stylesheet" th:href="@{/webjars/font-awesome/css/all.min.css}">
+    <script defer th:src="@{/webjars/bootstrap/js/bootstrap.bundle.min.js}"></script>
+    <style>
+        .coverage-bar { display: flex; height: 1.75rem; overflow: hidden; background: var(--bs-secondary-bg); }
+        .coverage-bar > span { background: var(--bs-secondary-bg); }
+        .coverage-bar > .coverage-recorded { background: #146c43; }
+    </style>
+</head>
+<body>
+<main class="container py-3 pb-5">
+    <div th:replace="~{fragments/fragnavigation :: fragnavigation}"></div>
+    <header class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <h1 class="h4 mb-0">Daily time coverage</h1>
+        <a th:href="@{/reports/time(from=${day},through=${day})}">Time statistics</a>
+    </header>
+    <form class="d-flex flex-wrap align-items-end gap-2 mb-3" method="get" th:action="@{/reports/time/coverage}">
+        <a th:if="${previous != null}" class="btn btn-sm btn-outline-secondary" rel="prev"
+           th:href="@{/reports/time/coverage(date=${previous})}" aria-label="Previous day">←</a>
+        <label>Day <input class="form-control form-control-sm" type="date" name="date" th:value="${day}"
+                          min="0001-01-01" max="9999-12-31" required></label>
+        <button class="btn btn-sm btn-primary" type="submit">Apply</button>
+        <a th:if="${next != null}" class="btn btn-sm btn-outline-secondary" rel="next"
+           th:href="@{/reports/time/coverage(date=${next})}" aria-label="Next day">→</a>
+    </form>
+    <div class="coverage-bar rounded border mb-2" aria-hidden="true">
+        <span th:each="block : ${report.blocks()}" th:classappend="${block.recorded() ? 'coverage-recorded' : ''}"
+              th:style="|width:${block.percent()}%|" th:title="${block.label()}"></span>
+    </div>
+    <div class="d-flex flex-wrap gap-3 mb-2">
+        <span><span class="badge text-bg-success">Recorded</span> <b th:text="${@durationDisplay.format(report.recordedSeconds())}"></b></span>
+        <span><span class="badge text-bg-secondary">No record</span> <b th:text="${@durationDisplay.format(report.unrecordedSeconds())}"></b></span>
+    </div>
+    <p class="small text-body-secondary">Overlapping timers count once in the chart. The table shows each entry's recorded intervals.
+        Manual totals, older timer records and time split among topics may lack a recorded interval.</p>
+    <div class="table-responsive">
+        <table class="table table-sm align-middle">
+            <thead><tr><th scope="col">Start</th><th scope="col">End</th><th scope="col">Duration</th><th scope="col">Entry</th></tr></thead>
+            <tbody>
+            <tr th:each="row : ${report.rows()}" th:classappend="${row.entryId() == null ? 'table-secondary' : ''}">
+                <td class="font-monospace" th:text="${row.start()}"></td>
+                <td class="font-monospace" th:text="${row.end()}"></td>
+                <td class="font-monospace" th:text="${@durationDisplay.format(row.seconds())}"></td>
+                <td><a th:if="${row.entryId() != null}" th:href="@{/entries/edit/{id}(id=${row.entryId()})}" th:text="${row.topic()}"></a>
+                    <span th:if="${row.entryId() == null}">No record</span></td>
+            </tr>
+            </tbody>
+        </table>
+    </div>
+</main>
+</body>
+</html>

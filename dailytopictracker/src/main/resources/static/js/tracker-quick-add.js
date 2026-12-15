@@ -71,7 +71,22 @@
             submit.textContent = idleClaim ? (selectedOption ? "Add idle time" : "Create topic & add time")
                 : canCreate && !selectedOption ? "Create topic & add for today" : "Add for today";
         }
-        splitRows.querySelectorAll("input, button").forEach(control => { control.disabled = busy || !splitMode(); });
+        [...splitRows.children].forEach((item, index) => {
+            const row = allocations[index];
+            const maximum = maximumFor(row);
+            const disabled = busy || !splitMode();
+            const amount = item.querySelector("input");
+            amount.max = String(maximum);
+            amount.disabled = disabled;
+            item.querySelectorAll("button").forEach(button => {
+                const minutes = Number(button.dataset.minutes);
+                button.disabled = disabled || (minutes > 0 && row.seconds >= maximum) || (minutes < 0 && row.seconds <= 1);
+            });
+        });
+    }
+
+    function maximumFor(row) {
+        return Math.max(0, captured() - allocated() + row.seconds);
     }
 
     function splitEvenly() {
@@ -85,35 +100,53 @@
         splitRows.replaceChildren(...allocations.map(row => {
             const item = document.createElement("li");
             item.className = "border rounded p-2";
-            const label = document.createElement("label");
-            label.className = "d-flex flex-wrap gap-2 justify-content-between align-items-center";
-            const title = document.createElement("span");
-            title.className = "text-break";
+            const title = document.createElement("div");
+            title.className = "text-break small fw-semibold";
             title.textContent = row.label;
+            const controls = document.createElement("div");
+            controls.className = "d-flex flex-wrap align-items-center gap-1 mt-1";
             const amount = document.createElement("input");
             amount.type = "number";
             amount.min = "1";
             amount.step = "1";
-            amount.className = "form-control form-control-sm w-auto";
-            amount.style.maxWidth = "7rem";
-            amount.value = row.seconds || "";
+            amount.inputMode = "numeric";
+            amount.className = "form-control form-control-sm";
+            amount.style.width = "calc(5ch + 2rem)";
             amount.setAttribute("aria-label", "Seconds for " + row.label);
-            amount.addEventListener("input", () => {
-                const value = amount.valueAsNumber;
-                row.seconds = Number.isSafeInteger(value) && value > 0 ? value : 0;
+            const preview = document.createElement("output");
+            preview.className = "font-monospace small";
+            function renderAmount() {
+                amount.value = row.seconds || "";
+                preview.value = window.dttDuration(row.seconds);
+            }
+            function setAmount(value) {
+                row.seconds = Math.min(maximumFor(row), Math.max(0, Math.trunc(value) || 0));
                 amountsEdited = true;
+                renderAmount();
                 updateActions();
-            });
-            label.append(title, amount, document.createTextNode(" s"));
+            }
+            amount.addEventListener("input", () => setAmount(amount.valueAsNumber));
+            renderAmount();
+
+            const adjust = document.createElement("div");
+            adjust.className = "btn-group btn-group-sm";
+            adjust.setAttribute("role", "group");
+            adjust.setAttribute("aria-label", "Adjust minutes for " + row.label);
+            for (const minutes of [-30, -5, -1, 1, 5, 30]) {
+                const button = document.createElement("button");
+                button.type = "button";
+                button.className = "btn btn-outline-secondary px-1";
+                button.dataset.minutes = String(minutes);
+                button.textContent = (minutes > 0 ? "+" : "") + minutes;
+                button.setAttribute("aria-label", (minutes > 0 ? "Add " : "Subtract ") + Math.abs(minutes) + " minutes");
+                button.addEventListener("click", () => setAmount(Math.max(1, row.seconds + minutes * 60)));
+                adjust.append(button);
+            }
+            controls.append(amount, preview, adjust);
             const actions = document.createElement("div");
             actions.className = "d-flex gap-2 mt-1";
             for (const [text, action] of [
-                ["Use remaining", () => {
-                    row.seconds = Math.max(0, captured() - allocated() + row.seconds);
-                    amountsEdited = true;
-                    amount.value = row.seconds || "";
-                    updateActions();
-                }],
+                ["Use remaining", () => setAmount(maximumFor(row))],
                 ["Remove", () => {
                     allocations = allocations.filter(value => value !== row);
                     if (!amountsEdited) splitEvenly();
@@ -128,7 +161,7 @@
                 button.addEventListener("click", action);
                 actions.append(button);
             }
-            item.append(label, actions);
+            item.append(title, controls, actions);
             return item;
         }));
         updateActions();

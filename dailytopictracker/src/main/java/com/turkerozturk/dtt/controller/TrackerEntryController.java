@@ -237,8 +237,7 @@ public class TrackerEntryController {
             policy = request.timePolicy();
         }
         if (policy == EntryTimeMove.Policy.CLEAR) {
-            entry.setDurationSeconds(null);
-            entry.setDurationCount(0);
+            timeMove.clearTime(entry);
         }
         entry.setTopic(target);
         entry.setDateMillisYmd(start);

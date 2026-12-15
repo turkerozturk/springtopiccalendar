@@ -59,7 +59,7 @@ public class IdleHistoryController {
         if (claims.isEmpty()) throw new ResponseStatusException(HttpStatus.CONFLICT,
                 "This idle interval was already assigned or the topic is unavailable.");
         var period = days.current();
-        credits.creditDays(topicId, credits.idleParts(claims.get(0), period), period);
+        credits.creditIdleDays(topicId, claims.get(0), period);
         idle.remember(topicId);
         return "redirect:/idle-history" + (before == null ? "" : "?before=" + before);
     }

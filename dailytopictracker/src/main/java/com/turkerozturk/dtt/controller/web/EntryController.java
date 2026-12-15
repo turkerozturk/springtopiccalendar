@@ -1551,8 +1551,7 @@ public class EntryController {
             dbEntry.setDateMillisYmd(formEntry.getDateMillisYmd());
             dbEntry.setStatus(formEntry.getStatus());
             if (policy == EntryTimeMove.Policy.CLEAR) {
-                dbEntry.setDurationSeconds(null);
-                dbEntry.setDurationCount(0);
+                timeMove.clearTime(dbEntry);
             } else {
                 boolean manualCount = request.getParameter("durationCount") != null
                         && !Objects.equals(durationCountOriginal, formEntry.getDurationCount());

@@ -1,0 +1,33 @@
+package com.turkerozturk.dtt.controller;
+
+import com.turkerozturk.dtt.helper.TimerDaySettings;
+import com.turkerozturk.dtt.service.TimeCoverage;
+import lombok.RequiredArgsConstructor;
+import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.stereotype.Controller;
+import org.springframework.ui.Model;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+
+import java.time.LocalDate;
+
+@Controller
+@RequiredArgsConstructor
+public class TimeCoverageController {
+    private final TimerDaySettings time;
+    private final TimeCoverage coverage;
+
+    @GetMapping("/reports/time/coverage")
+    public String report(@RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
+                         Model model) {
+        var boundary = time.current();
+        var today = boundary.date(System.currentTimeMillis());
+        var day = date == null || date.getYear() < 1 || date.getYear() > 9999 ? today : date;
+        model.addAttribute("day", day);
+        model.addAttribute("previous", day.getYear() == 1 && day.getDayOfYear() == 1 ? null : day.minusDays(1));
+        model.addAttribute("next", day.getYear() == 9999 && day.getMonthValue() == 12 && day.getDayOfMonth() == 31
+                ? null : day.plusDays(1));
+        model.addAttribute("report", coverage.report(day, boundary));
+        return "reports/time-coverage";
+    }
+}

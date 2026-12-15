@@ -19,7 +19,10 @@
     <div th:replace="~{fragments/fragnavigation :: fragnavigation}"></div>
     <header class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
         <h1 class="h3 mb-0">Time by tag</h1>
-        <a th:href="@{/reports/time(from=${from},through=${through})}" class="btn btn-sm btn-outline-secondary">Time by topic</a>
+        <div class="d-flex flex-wrap gap-2">
+            <a th:href="@{/reports/time(from=${from},through=${through})}" class="btn btn-sm btn-outline-secondary">Time by topic</a>
+            <a th:href="@{/reports/time/coverage(date=${through})}" class="btn btn-sm btn-outline-primary">Daily time coverage</a>
+        </div>
     </header>
     <form method="get" th:action="@{/reports/time/by-tag}" class="dtt-edit-panel border rounded p-3 mb-3">
         <p th:if="${rangeError != null}" class="alert alert-danger" role="alert" th:text="${rangeError}"></p>

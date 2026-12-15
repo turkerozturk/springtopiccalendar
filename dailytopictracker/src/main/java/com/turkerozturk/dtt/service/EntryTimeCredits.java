@@ -10,6 +10,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -23,6 +24,11 @@ public class EntryTimeCredits {
 
     public record Interval(long start, long end) {}
     public record Totals(Long durationSeconds, long durationCount) {}
+    private static class DayCredit {
+        long seconds;
+        final List<Interval> intervals = new ArrayList<>();
+    }
+
     private record Anchor(long topicId, LocalDate date) {}
 
     public Totals totals(long id) {
@@ -57,7 +63,7 @@ public class EntryTimeCredits {
         for (var piece : parts.entrySet()) {
             LocalDate date = piece.getKey().plusDays(offset);
             if (date.equals(anchor.date())) {
-                add(entryId, piece.getValue(), stopwatch);
+                saveCredit(entryId, piece.getValue(), stopwatch);
             } else {
                 created |= creditDay(anchor.topicId(), date, piece.getValue(), stopwatch, period);
             }
@@ -65,28 +71,29 @@ public class EntryTimeCredits {
         if (created) topics.updateTopicStatus(anchor.topicId());
     }
 
-    public Map<LocalDate, Long> idleParts(IdleClock.Claim claim, DayBoundary boundary) {
-        return allocate(List.of(new Interval(claim.since(), claim.through())), boundary);
-    }
-
     public void creditIdle(long entryId, long topicId, IdleClock.Claim claim, long seconds) {
         var period = days.current();
         if (!period.crosses(claim.since(), claim.through())) {
-            add(entryId, seconds, null);
+            var part = new DayCredit();
+            part.seconds = seconds;
+            part.intervals.add(new Interval(claim.since(), claim.through()));
+            saveCredit(entryId, part, null);
             return;
         }
-        creditDays(topicId, idleParts(claim, period), period);
+        creditIdleDays(topicId, claim, period);
     }
 
-    public void creditDays(long topicId, Map<LocalDate, Long> parts, DayBoundary period) {
+    public List<LocalDate> creditIdleDays(long topicId, IdleClock.Claim claim, DayBoundary period) {
+        var parts = allocate(List.of(new Interval(claim.since(), claim.through())), period);
         boolean created = false;
         for (var piece : parts.entrySet()) {
             created |= creditDay(topicId, piece.getKey(), piece.getValue(), null, period);
         }
         if (created) topics.updateTopicStatus(topicId);
+        return List.copyOf(parts.keySet());
     }
 
-    private boolean creditDay(long topicId, LocalDate date, long seconds, String stopwatch, DayBoundary period) {
+    private boolean creditDay(long topicId, LocalDate date, DayCredit credit, String stopwatch, DayBoundary period) {
         long start = date.atStartOfDay(period.zone()).toInstant().toEpochMilli();
         long end = date.plusDays(1).atStartOfDay(period.zone()).toInstant().toEpochMilli();
         var found = db.queryForList("""
@@ -96,12 +103,12 @@ public class EntryTimeCredits {
         long id = found.isEmpty() ? db.queryForObject("""
                 INSERT INTO entries(topic_id,date_millis_ymd,status) VALUES (?,?,0) RETURNING id
                 """, Long.class, topicId, start) : found.get(0);
-        add(id, seconds, stopwatch);
+        saveCredit(id, credit, stopwatch);
         return found.isEmpty();
     }
 
-    private static Map<LocalDate, Long> allocate(List<Interval> intervals, DayBoundary period) {
-        var parts = new LinkedHashMap<LocalDate, Long>();
+    private static Map<LocalDate, DayCredit> allocate(List<Interval> intervals, DayBoundary period) {
+        var parts = new LinkedHashMap<LocalDate, DayCredit>();
         long elapsed = 0;
         for (var interval : intervals) {
             long from = interval.start();
@@ -111,11 +118,20 @@ public class EntryTimeCredits {
                 long previous = elapsed / 1000;
                 elapsed += until - from;
                 long seconds = elapsed / 1000 - previous;
-                if (seconds > 0) parts.merge(day, seconds, Long::sum);
+                var credit = parts.computeIfAbsent(day, ignored -> new DayCredit());
+                credit.seconds += seconds;
+                credit.intervals.add(new Interval(from, until));
                 from = until;
             }
         }
+        parts.values().removeIf(credit -> credit.seconds == 0);
         return parts;
+    }
+
+    private void saveCredit(long id, DayCredit credit, String stopwatch) {
+        add(id, credit.seconds, stopwatch);
+        db.batchUpdate("INSERT INTO entry_time_intervals(entry_id,started_at,ended_at) VALUES (?,?,?)",
+                credit.intervals.stream().map(part -> new Object[]{id, part.start(), part.end()}).toList());
     }
 
     private void add(long id, long seconds, String stopwatch) {

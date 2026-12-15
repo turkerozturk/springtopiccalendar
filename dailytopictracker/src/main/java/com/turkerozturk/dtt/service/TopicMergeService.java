@@ -114,6 +114,7 @@ public class TopicMergeService {
             entries.save(survivor);
             events.copyMemberships(oldId, survivorId);
             events.moveFollowupReferences(oldId, survivorId);
+            jdbc.update("UPDATE entry_time_intervals SET entry_id = ? WHERE entry_id = ?", survivorId, oldId);
             entries.deleteById(oldId);
         });
         entries.flush();

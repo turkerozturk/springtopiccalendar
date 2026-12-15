@@ -105,12 +105,11 @@ public class TrackerQuickAddService {
 
     private Result creditIdle(Topic topic, IdleClock.Claim idle, long credited) {
         var boundary = days.current();
-        var parts = timeCredits.idleParts(idle, boundary);
-        var lastDate = parts.keySet().stream().max(LocalDate::compareTo).orElseThrow();
+        var lastDate = boundary.date(idle.through() - 1);
         boolean created = findEntry(topic.getId(), lastDate) == null;
-        timeCredits.creditDays(topic.getId(), parts, boundary);
+        var creditedDates = timeCredits.creditIdleDays(topic.getId(), idle, boundary);
         idleClock.remember(topic.getId());
-        return new Result(topic.getId(), created, credited, lastDate, List.copyOf(parts.keySet()));
+        return new Result(topic.getId(), created, credited, lastDate, creditedDates);
     }
 
     @Transactional

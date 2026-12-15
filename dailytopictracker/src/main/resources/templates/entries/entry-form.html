@@ -190,7 +190,7 @@
             <input type="hidden" name="durationOriginal" th:value="${timeDraft == true ? savedDurationOriginal : entry.durationSeconds}">
             <label for="durationSeconds" class="form-label mb-1">Duration (seconds)</label>
             <div class="d-flex flex-wrap align-items-center gap-2">
-                <input type="number" th:field="*{durationSeconds}" class="form-control form-control-sm" style="width:8.5ch"
+                <input type="number" th:field="*{durationSeconds}" class="form-control form-control-sm" style="width:calc(5ch + 2rem)"
                        min="0" step="1" inputmode="numeric" aria-describedby="entry-duration-help">
                 <div class="btn-group btn-group-sm" role="group" aria-label="Adjust duration in minutes">
                     <button th:each="minutes : ${ {-30,-5,-1,1,5,30} }" type="button" class="btn btn-outline-secondary"
