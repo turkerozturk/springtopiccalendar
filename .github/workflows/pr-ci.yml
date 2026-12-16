@@ -1,0 +1,27 @@
+name: Maven CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  maven-test:
+    name: Maven compile and test
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: zulu
+          java-version: '17'
+          cache: maven
+      - name: Compile and test all Maven modules
+        run: bash ./mvnw --batch-mode --no-transfer-progress clean test
