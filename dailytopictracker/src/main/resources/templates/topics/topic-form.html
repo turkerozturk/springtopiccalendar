@@ -130,7 +130,7 @@
                                    th:value="${topic.baseDateMillisYmd == null ? null :
                                      T(java.time.Instant).ofEpochMilli(topic.baseDateMillisYmd).atZone(T(java.time.ZoneId).systemDefault()).toLocalDate()}">
                             <output class="small text-body-secondary" for="baseDatePicker" data-date-input="baseDatePicker"
-                                    th:data-date-pattern="${@dateDisplay.pattern()}"></output>
+                                    th:with="datePattern=${@dateDisplay.pattern()}" th:data-date-pattern="${datePattern}"></output>
                             <div class="d-flex flex-wrap gap-2 mt-2">
                                 <button type="button" class="btn btn-sm btn-outline-secondary" data-clear-date="base">Clear</button>
                                 <button th:if="${firstDoneEntryDateMillisYmd != null}" type="button"
@@ -145,7 +145,7 @@
                                    th:value="${topic.endDateMillisYmd == null ? null :
                                      T(java.time.Instant).ofEpochMilli(topic.endDateMillisYmd).atZone(T(java.time.ZoneId).systemDefault()).toLocalDate()}">
                             <output class="small text-body-secondary" for="endDatePicker" data-date-input="endDatePicker"
-                                    th:data-date-pattern="${@dateDisplay.pattern()}"></output>
+                                    th:with="datePattern=${@dateDisplay.pattern()}" th:data-date-pattern="${datePattern}"></output>
                             <div class="d-flex flex-wrap gap-2 mt-2">
                                 <button type="button" class="btn btn-sm btn-outline-secondary" data-clear-date="end">Clear</button>
                                 <button type="button" class="btn btn-sm btn-outline-secondary" data-use-date="end"
@@ -182,7 +182,7 @@
                         <input type="text" inputmode="decimal" id="topic-countdown" name="countdownMinutes"
                                class="form-control" maxlength="14" aria-describedby="topic-countdown-help"
                                th:value="${@countdownSettings.displayMinutes(topic.countdownSeconds)}"
-                               th:placeholder="${@countdownSettings.displayMinutes(@countdownSettings.defaultSeconds())}">
+                               th:with="defaultCountdown=${@countdownSettings.displayMinutes(@countdownSettings.defaultSeconds())}" th:placeholder="${defaultCountdown}">
                         <div class="form-text" id="topic-countdown-help">Leave blank to use the Settings default. Use a comma or a dot for decimals.</div>
                     </div>
                     <div class="mb-3" th:with="sounds=${@alarmSoundService.library()}">

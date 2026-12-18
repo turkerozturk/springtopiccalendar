@@ -127,7 +127,7 @@
         <div>
             <label for="idle-minutes" class="form-label" th:text="#{idle.reminder.minutes}">Remind after (minutes)</label>
             <input id="idle-minutes" type="number" name="minutes" class="form-control w-auto" min="1" required
-                   th:max="${T(com.turkerozturk.dtt.helper.IdleSettings).MAX_MINUTES}" th:value="${@idleSettings.minutes()}">
+                   th:with="maxIdleMinutes=${T(com.turkerozturk.dtt.helper.IdleSettings).MAX_MINUTES}" th:max="${maxIdleMinutes}" th:value="${@idleSettings.minutes()}">
         </div>
         <label class="form-check">
             <input class="form-check-input" type="checkbox" name="alarm" value="true" th:checked="${@idleSettings.alarm()}"> <span th:text="#{idle.reminder.alarm}">Play idle alarm melody</span>
@@ -138,7 +138,7 @@
         <div>
             <label for="idle-text" class="form-label" th:text="#{idle.reminder.text}">Idle reminder text</label>
             <textarea id="idle-text" class="form-control" rows="2" name="text" required
-                      th:maxlength="${T(com.turkerozturk.dtt.helper.IdleSettings).MAX_TEXT}" th:text="${@idleSettings.text()}"></textarea>
+                      th:with="maxIdleText=${T(com.turkerozturk.dtt.helper.IdleSettings).MAX_TEXT}" th:maxlength="${maxIdleText}" th:text="${@idleSettings.text()}"></textarea>
         </div>
         <button type="submit" class="btn btn-primary align-self-start" th:text="#{idle.reminder.save}">Save idle reminder</button>
     </form>
@@ -153,9 +153,10 @@
         <details class="border rounded p-3 mb-2 dtt-edit-panel" open>
             <summary>Add message</summary>
             <form th:fragment="messageForm(message)" method="post" class="vstack gap-2 mt-3"
-                  th:with="values=${message != null ? message : (messageDraft?.id() == 0 ? messageDraft : null)}"
+                  th:with="values=${message != null ? message : (messageDraft?.id() == 0 ? messageDraft : null)},
+                           textLimit=${@voiceSettings.messageLength()}"
                   th:action="@{/settings/voice/messages}" data-countdown-message-form
-                  th:data-text-limit="${@voiceSettings.messageLength()}" th:data-path-limit="${maxAudioPathLength}">
+                  th:data-text-limit="${textLimit}" th:data-path-limit="${maxAudioPathLength}">
                 <input th:if="${message != null}" type="hidden" name="id" th:value="${message.id()}">
                 <label>Name
                     <input class="form-control" name="name" required maxlength="120"
@@ -169,7 +170,7 @@
                 </label>
                 <label>Text or audio path
                     <textarea name="content" class="form-control" rows="3" required
-                              th:maxlength="${T(java.lang.Math).max(@voiceSettings.messageLength(), maxAudioPathLength)}"
+                              th:with="maxMessageInput=${T(java.lang.Math).max(@voiceSettings.messageLength(), maxAudioPathLength)}" th:maxlength="${maxMessageInput}"
                               th:text="${values?.content()}"></textarea>
                     <span class="form-text" data-message-limit th:text="|${@voiceSettings.messageLength()} characters for spoken text. Up to ${maxAudioPathLength} for an audio path.|"></span>
                 </label>

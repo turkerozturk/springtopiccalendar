@@ -1,10 +1,12 @@
 <th:block xmlns:th="http://www.thymeleaf.org" th:fragment="panel">
     <link rel="stylesheet" th:href="@{/css/idle-clock.css}">
     <aside id="dtt-idle" class="bg-body border rounded shadow-sm p-2" th:aria-label="#{idle.panel.title}" hidden
-           th:data-url="@{/entry-timers/idle}" th:data-scope="${@countdownSettings.browserScope()}"
-           th:data-minutes="${@idleSettings.minutes()}"
-           th:data-alarm="${@idleSettings.alarm()} ? @{/alarm-sounds/clip/default.wav} : ${null}"
-           th:data-speech="${@idleSettings.speech() and @voiceSettings.speechEnabled()} ? @{/voice/idle-reminder} : ${null}">
+           th:with="browserScope=${@countdownSettings.browserScope()}, idleMinutes=${@idleSettings.minutes()},
+                    alarm=${@idleSettings.alarm()}, speech=${@idleSettings.speech() and @voiceSettings.speechEnabled()}"
+           th:data-url="@{/entry-timers/idle}" th:data-scope="${browserScope}"
+           th:data-minutes="${idleMinutes}"
+           th:data-alarm="${alarm} ? @{/alarm-sounds/clip/default.wav} : ${null}"
+           th:data-speech="${speech} ? @{/voice/idle-reminder} : ${null}">
         <div class="d-flex flex-wrap align-items-center gap-2">
             <span><span th:text="#{idle.panel.title}">Idle</span> <output class="font-monospace" aria-live="off" data-idle-time>00:00:00</output></span>
             <button type="button" class="btn btn-sm btn-outline-primary" data-idle-add disabled

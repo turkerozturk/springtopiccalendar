@@ -130,13 +130,13 @@
             <div>
                 <label class="form-label mb-1" for="countdown-alarm-seconds">Alarm duration (seconds)</label>
                 <input class="form-control form-control-sm" id="countdown-alarm-seconds" name="seconds"
-                       type="number" min="1" th:max="${T(com.turkerozturk.dtt.helper.CountdownSettings).MAX_ALARM_SECONDS}"
+                       type="number" min="1" th:with="alarmMax=${T(com.turkerozturk.dtt.helper.CountdownSettings).MAX_ALARM_SECONDS}" th:max="${alarmMax}"
                        th:value="${@countdownSettings.alarmSeconds()}" required>
             </div>
             <div>
                 <label class="form-label mb-1" for="countdown-alarm-gap">Pause between repeats (seconds)</label>
                 <input class="form-control form-control-sm" id="countdown-alarm-gap" name="gapSeconds"
-                       type="number" min="0" th:max="${T(com.turkerozturk.dtt.helper.CountdownSettings).MAX_ALARM_GAP_SECONDS}"
+                       type="number" min="0" th:with="alarmGapMax=${T(com.turkerozturk.dtt.helper.CountdownSettings).MAX_ALARM_GAP_SECONDS}" th:max="${alarmGapMax}"
                        th:value="${@countdownSettings.alarmGapSeconds()}" required>
             </div>
             <button type="submit" class="btn btn-sm btn-outline-primary">Save</button>
@@ -167,7 +167,7 @@
                     <div>
                         <label class="form-label mb-1" for="attachments-limit">Maximum per file (MiB)</label>
                         <input class="form-control form-control-sm" id="attachments-limit" name="limitMiB" type="number"
-                               min="1" th:max="${T(com.turkerozturk.dtt.attachments.AttachmentSettings).MAX_MIB}"
+                               min="1" th:with="attachmentMax=${T(com.turkerozturk.dtt.attachments.AttachmentSettings).MAX_MIB}" th:max="${attachmentMax}"
                                th:value="${@attachmentSettings.limitMiB()}" required>
                     </div>
                     <button type="submit" class="btn btn-sm btn-outline-primary">Save</button>

@@ -72,14 +72,14 @@ https://github.com/turkerozturk/springtopiccalendar
 
                 <!--/* firsFutureNeutralEntryDate varsa */-->
                 <th:block th:if="${item.status == 0}">
-                <span th:title="${'Upcoming in: '
+                <span th:with="dateSummary=${'Upcoming in: '
                                         + T(java.time.format.DateTimeFormatter)
                                         .ofPattern('yyyy-MM-dd')
                                         .format(item.topic.firstFutureNeutralEntryDate.atStartOfDay(zoneId))
                                         + ' ('
                                         +  T(java.time.temporal.ChronoUnit)
                             .DAYS.between( T(java.time.LocalDate).now(zoneId), item.topic.firstFutureNeutralEntryDate )
-                                        + ' days)' }"
+                                        + ' days)' }" th:title="${dateSummary}"
                       class="upcoming-note"
                       style="text-align: center">
 
@@ -96,14 +96,14 @@ https://github.com/turkerozturk/springtopiccalendar
 
                 <!--/* lastPastEntryDate varsa */-->
                 <th:block th:if="${item.status == 1 && item.topic.lastPastEntryDate!= null}">
-                <span th:title="${'Last done: '
+                <span th:with="dateSummary=${'Last done: '
                                         + T(java.time.format.DateTimeFormatter)
                                         .ofPattern('yyyy-MM-dd')
                                         .format(item.topic.lastPastEntryDate.atStartOfDay(zoneId))
                                         + ' ('
                                         +  T(java.time.temporal.ChronoUnit)
                             .DAYS.between(item.topic.lastPastEntryDate, T(java.time.LocalDate).now(zoneId))
-                                        + ' days before)' }"
+                                        + ' days before)' }" th:title="${dateSummary}"
                       class="last-done"
                       style="text-align: center">
 
@@ -121,14 +121,14 @@ https://github.com/turkerozturk/springtopiccalendar
 
                 <!--/* firstWarningEntryDate varsa */-->
                 <th:block th:if="${item.status == 2}">
-                <span th:title="${'Last done: '
+                <span th:with="dateSummary=${'Last done: '
                                         + T(java.time.format.DateTimeFormatter)
                                         .ofPattern('yyyy-MM-dd')
                                         .format(item.topic.firstWarningEntryDate.atStartOfDay(zoneId))
                                         + ' ('
                                         +  T(java.time.temporal.ChronoUnit)
                             .DAYS.between( T(java.time.LocalDate).now(zoneId), item.topic.firstWarningEntryDate )
-                                        + ' days)' }"
+                                        + ' days)' }" th:title="${dateSummary}"
                       class="first-warn"
                       style="text-align: center">
 

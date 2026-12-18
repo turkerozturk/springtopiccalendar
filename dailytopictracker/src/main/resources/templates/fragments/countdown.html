@@ -1,12 +1,15 @@
 <th:block xmlns:th="http://www.thymeleaf.org" th:fragment="widget">
     <link rel="stylesheet" th:href="@{/css/countdown.css}">
     <aside id="dtt-countdown" class="border rounded shadow bg-body text-body p-2" aria-label="Entry countdown"
-           th:data-scope="${@countdownSettings.browserScope()}"
-           th:data-default-seconds="${@countdownSettings.defaultSeconds()}"
+           th:with="browserScope=${@countdownSettings.browserScope()}, defaultSeconds=${@countdownSettings.defaultSeconds()},
+                    alarmEnabled=${@countdownSettings.alarmEnabled()}, alarmSeconds=${@countdownSettings.alarmSeconds()},
+                    alarmGapSeconds=${@countdownSettings.alarmGapSeconds()}"
+           th:data-scope="${browserScope}"
+           th:data-default-seconds="${defaultSeconds}"
            th:data-timer-message-url="@{/voice/timer/}"
-           th:data-alarm-enabled="${@countdownSettings.alarmEnabled()}"
-           th:data-alarm-seconds="${@countdownSettings.alarmSeconds()}"
-           th:data-alarm-gap-seconds="${@countdownSettings.alarmGapSeconds()}"
+           th:data-alarm-enabled="${alarmEnabled}"
+           th:data-alarm-seconds="${alarmSeconds}"
+           th:data-alarm-gap-seconds="${alarmGapSeconds}"
            th:data-alarm-clip-url="@{/alarm-sounds/clip/}"
            th:data-timers-url="@{/entry-timers}"
            th:data-cell-url="@{/entry-filter/cell}"

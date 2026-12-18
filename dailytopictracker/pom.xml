@@ -43,7 +43,7 @@
     <parent>
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-starter-parent</artifactId>
-        <version>3.5.6</version>
+        <version>3.5.16</version>
         <relativePath/>
     </parent>
 
@@ -54,6 +54,12 @@
         <maven.compiler.source>17</maven.compiler.source>
         <maven.compiler.target>17</maven.compiler.target>
         -->
+        <!-- Keep the Boot-managed dependency families aligned while applying newer releases. -->
+        <jackson-bom.version>2.21.10</jackson-bom.version>
+        <log4j2.version>2.25.6</log4j2.version>
+        <thymeleaf.version>3.1.7.RELEASE</thymeleaf.version>
+        <tomcat.version>10.1.63</tomcat.version>
+        <hibernate-search.version>7.2.6.Final</hibernate-search.version>
         <project.owner.name>Turker Ozturk</project.owner.name>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     </properties>
@@ -76,21 +82,20 @@
         <dependency>
             <groupId>org.hibernate.orm</groupId>
             <artifactId>hibernate-community-dialects</artifactId>
-            <version>6.6.15.Final</version>
         </dependency>
 
         <!-- https://mvnrepository.com/artifact/org.hibernate.search/hibernate-search-mapper-orm -->
         <dependency>
             <groupId>org.hibernate.search</groupId>
             <artifactId>hibernate-search-mapper-orm</artifactId>
-            <version>7.0.0.Final</version>
+            <version>${hibernate-search.version}</version>
         </dependency>
 
         <!-- https://mvnrepository.com/artifact/org.hibernate.search/hibernate-search-backend-lucene -->
         <dependency>
             <groupId>org.hibernate.search</groupId>
             <artifactId>hibernate-search-backend-lucene</artifactId>
-            <version>7.0.0.Final</version>
+            <version>${hibernate-search.version}</version>
         </dependency>
 
 

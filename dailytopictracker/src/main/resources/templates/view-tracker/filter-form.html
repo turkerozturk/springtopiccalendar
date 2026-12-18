@@ -1044,7 +1044,9 @@ background: radial-gradient(circle, var(--dtt-neutral-tint, var(--dtt-neutral)) 
         <div class="table-wrapper">
 
     <table id="pivot-table" data-tracker-entry-container class="table-bordered table-sm caption-top"
-           th:style="|--tracker-past-shade: ${@trackerAppearance.pastShade()}%; --tracker-past-color: ${@trackerAppearance.pastColor()}|"
+           th:with="pastShade=${@trackerAppearance.pastShade()}, pastColor=${@trackerAppearance.pastColor()},
+                    trackerLocale=${@environment.getProperty('app.locale', 'en')}"
+           th:style="|--tracker-past-shade: ${pastShade}%; --tracker-past-color: ${pastColor}|"
            th:data-tracker-statuses="${filterDto.statuses == null ? '' : #strings.listJoin(filterDto.statuses, ',')}"
            th:data-tracker-return="${trackerReturn}"
            th:data-tracker-upcoming-from="${trackerUpcomingFrom}"
@@ -1052,7 +1054,7 @@ background: radial-gradient(circle, var(--dtt-neutral-tint, var(--dtt-neutral)) 
            th:data-tracker-prediction-end="${trackerPredictionEnd}"
            th:data-tracker-range-start="${filterDto.startDate}"
            th:data-tracker-range-end="${filterDto.endDate}"
-           th:data-tracker-locale="${@environment.getProperty('app.locale', 'en')}">
+           th:data-tracker-locale="${trackerLocale}">
 
         <colgroup>
 
@@ -1439,9 +1441,10 @@ background: radial-gradient(circle, var(--dtt-neutral-tint, var(--dtt-neutral)) 
             </th:block>
 
             <td class="right-frozen-schedule" th:with="day=${pivotData.nextScheduleDays.get(topic.id)},
-                 offset=${day == null ? null : T(java.time.temporal.ChronoUnit).DAYS.between(today, day)}"
+                 offset=${day == null ? null : T(java.time.temporal.ChronoUnit).DAYS.between(today, day)},
+                 scheduleTitle=${day == null ? null : @dateDisplay.format(day)}"
                 th:classappend="${day == null ? '' : 'tracker-schedule-day'}"
-                th:data-tracker-day="${offset}" th:title="${day == null ? null : @dateDisplay.format(day)}">
+                th:data-tracker-day="${offset}" th:title="${scheduleTitle}">
                 <span class="tracker-day-number" th:if="${offset != null}" th:text="${offset}"></span>
             </td>
 

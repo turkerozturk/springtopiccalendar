@@ -98,8 +98,8 @@
             <span class="day-tracker-topic-name" data-topic-name th:text="${row.topicName}">Topic</span>
             <span class="visually-hidden" th:if="${scheduleNames != null}" th:text="|Scheduled: ${scheduleNames}|"></span>
             <span data-entry-status-label class="visually-hidden" th:text="${row.statusLabel()}">No entry</span>
-            <span data-entry-note-icon th:hidden="${!row.hasNote}" title="Has note">
-                <span th:replace="~{fragments/tracker-cell-dialogs :: noteSymbol(${entityIconsEnabled == true ? @entityIcons.find(row.iconKey) : null})}"></span>
+            <span data-entry-note-icon th:with="noteIcon=${entityIconsEnabled == true ? @entityIcons.find(row.iconKey) : null}" th:hidden="${!row.hasNote}" title="Has note">
+                <span th:replace="~{fragments/tracker-cell-dialogs :: noteSymbol(${noteIcon})}"></span>
                 <span class="visually-hidden">Has note</span>
             </span>
             <span data-entry-prediction class="day-tracker-prediction" th:hidden="${!row.predicted}">

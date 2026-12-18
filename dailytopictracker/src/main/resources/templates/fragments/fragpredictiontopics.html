@@ -17,17 +17,11 @@ https://github.com/turkerozturk/springtopiccalendar
     <tr th:each="topic : ${predictionTopics}">
 
         <td>
-            <a th:text="${T(java.time.format.DateTimeFormatter).ofPattern('yyyy-MM-dd EEE')
-                                  .format(T(java.time.Instant).ofEpochMilli(topic.predictionDateMillisYmd)
-                                  .atZone(T(java.time.ZoneId).systemDefault())
-                                  .toLocalDate())}"
-                th:href="@{/entries/new(topicId=${topic.id},
-                           dateYmd=${T(java.time.format.DateTimeFormatter).ofPattern('yyyy-MM-dd')
-                                  .format(T(java.time.Instant).ofEpochMilli(topic.predictionDateMillisYmd)
-                                  .atZone(T(java.time.ZoneId).systemDefault())
-                                  .toLocalDate())},
-                           categoryId=${topic.category.id},
-                           returnPage=pivottable)}"
+            <a th:with="day=${T(java.time.Instant).ofEpochMilli(topic.predictionDateMillisYmd)
+                                   .atZone(T(java.time.ZoneId).systemDefault()).toLocalDate()}"
+               th:text="${#temporals.format(day, 'yyyy-MM-dd EEE')}"
+               th:href="@{/entries/new(topicId=${topic.id}, dateYmd=${day}, categoryId=${topic.category.id},
+                                        returnPage=pivottable)}"
                 th:title="${topic.predictionDateMillisYmd}">
             </a>
         </td>

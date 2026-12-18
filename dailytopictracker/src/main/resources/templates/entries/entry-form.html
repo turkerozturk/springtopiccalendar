@@ -163,7 +163,7 @@
                        th:value="${nativeEntryDate ? topicEntryDate : entry.date}"
                        th:attr="tabindex=${nativeEntryDate ? null : 4}" aria-describedby="entry-date-display">
                 <output id="entry-date-display" class="small text-body-secondary" for="entry-date"
-                        data-date-input="entry-date" th:data-date-pattern="${@dateDisplay.pattern()}"
+                        data-date-input="entry-date" th:with="datePattern=${@dateDisplay.pattern()}" th:data-date-pattern="${datePattern}"
                         th:text="${@dateDisplay.format(nativeEntryDate ? topicEntryDate : entry.date)}"></output>
             </div>
         </div>

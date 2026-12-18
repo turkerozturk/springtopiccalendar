@@ -143,14 +143,14 @@
 
             <td>First Warn</td>
 
-            <td th:title="${'First Warn: '
+            <td th:with="dateSummary=${'First Warn: '
                                                 + T(java.time.format.DateTimeFormatter)
                                                 .ofPattern('yyyy-MM-dd')
                                                 .format(topic.firstWarningEntryDate.atStartOfDay(zoneId))
                                                 + ' ('
                                                 +  T(java.time.temporal.ChronoUnit)
                                     .DAYS.between( T(java.time.LocalDate).now(zoneId), topic.firstWarningEntryDate )
-                                                + ' days)' }"
+                                                + ' days)' }" th:title="${dateSummary}"
                 class="first-warn"
                 style="text-align: center">
 
@@ -178,14 +178,14 @@
 
             <td title="upcoming note only appears if it is between today and the future.">Upcoming Note</td>
 
-            <td th:title="${'Upcoming in: '
+            <td th:with="dateSummary=${'Upcoming in: '
                                                 + T(java.time.format.DateTimeFormatter)
                                                 .ofPattern('yyyy-MM-dd')
                                                 .format(topic.firstFutureNeutralEntryDate.atStartOfDay(zoneId))
                                                 + ' ('
                                                 +  T(java.time.temporal.ChronoUnit)
                                     .DAYS.between( T(java.time.LocalDate).now(zoneId), topic.firstFutureNeutralEntryDate )
-                                                + ' days)' }"
+                                                + ' days)' }" th:title="${dateSummary}"
                 class="upcoming-note"
                 style="text-align: center">
 
@@ -236,14 +236,14 @@
 
             <td>Last Done</td>
 
-            <td th:title="${'Last done: '
+            <td th:with="dateSummary=${'Last done: '
                                                 + T(java.time.format.DateTimeFormatter)
                                                 .ofPattern('yyyy-MM-dd')
                                                 .format(topic.lastPastEntryDate.atStartOfDay(zoneId))
                                                 + ' ('
                                                 +  T(java.time.temporal.ChronoUnit)
                                     .DAYS.between(topic.lastPastEntryDate, T(java.time.LocalDate).now(zoneId))
-                                                + ' days before)' }"
+                                                + ' days before)' }" th:title="${dateSummary}"
                 class="last-done"
                 style="text-align: center">
 

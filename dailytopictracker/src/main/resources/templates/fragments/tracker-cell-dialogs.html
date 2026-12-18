@@ -1,8 +1,9 @@
 <div xmlns:th="http://www.thymeleaf.org" th:fragment="dialogs(dayTracker)" th:remove="tag">
 <!--/* Bu modal tablo hucresi uzerine tiklayinca secenekler gostermek icin kullaniliyor. */-->
 <div class="modal fade" id="statusModal" tabindex="-1" aria-labelledby="statusModalTitle" aria-hidden="true"
+     th:with="datePattern=${@dateDisplay.pattern()}"
      th:attr="data-cell-url=@{/entry-filter/cell},
-              data-relation-date-pattern=${@dateDisplay.pattern()},data-entry-url=@{/entries},data-attachments-url=@{/attachments/entry},data-entry-new-url=@{/entries/new},data-entry-edit-url=@{/entries/edit}">
+              data-relation-date-pattern=${datePattern},data-entry-url=@{/entries},data-attachments-url=@{/attachments/entry},data-entry-new-url=@{/entries/new},data-entry-edit-url=@{/entries/edit}">
     <div class="modal-dialog modal-sm modal-dialog-centered">
         <div class="modal-content text-center p-3">
             <h6 class="mb-3 text-truncate" id="statusModalTitle">Entry</h6>
