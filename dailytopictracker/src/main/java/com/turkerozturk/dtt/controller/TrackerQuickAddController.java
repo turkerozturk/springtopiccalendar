@@ -10,6 +10,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import org.springframework.http.ResponseEntity;
@@ -39,6 +40,22 @@ public class TrackerQuickAddController {
     @PostMapping
     public TrackerQuickAddService.Result add(@RequestBody Selection selection) {
         return quickAdd.add(selection.topicId(), selection.name(), selection.categoryId(), selection.listId(), selection.idle());
+    }
+
+    public record Interval(Long topicId, String name, Long categoryId, LocalDate date, Long start, Long end) {}
+
+    @PostMapping("/interval")
+    public ResponseEntity<?> interval(@RequestBody Interval selection) {
+        if (selection.start() == null || selection.end() == null) {
+            return ResponseEntity.badRequest().body(Map.of("message", "Choose a start and end time."));
+        }
+        try {
+            return ResponseEntity.ok(quickAdd.addInterval(selection.topicId(), selection.name(), selection.categoryId(),
+                    selection.date(), selection.start(), selection.end()));
+        } catch (ResponseStatusException error) {
+            return ResponseEntity.status(error.getStatusCode())
+                    .body(Map.of("message", error.getReason() == null ? "Topic unavailable." : error.getReason()));
+        }
     }
 
     @PostMapping("/repeat")

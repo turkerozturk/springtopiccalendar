@@ -5,6 +5,9 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
+import java.time.LocalDate;
 import org.springframework.web.server.ResponseStatusException;
 
 @Service
@@ -40,6 +43,56 @@ public class IdleClock {
                 SELECT EXISTS(SELECT 1 FROM idle_clock c JOIN topics t ON t.id = c.last_topic_id
                               WHERE c.id = 1 AND t.id = ?)
                 """, Boolean.class, topicId));
+    }
+
+    // Reserve the write before reading the gap. This and the entry update must commit together.
+    @Transactional(propagation = Propagation.MANDATORY)
+    public TimerDaySettings.DayBoundary claimGap(LocalDate date, long start, long end) {
+        if (date == null || date.getYear() < 1 || date.getYear() > 9999 || end > System.currentTimeMillis()
+                || end <= start || end - start < 1000) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Choose at least one elapsed second.");
+        }
+        int reserved = jdbc.update("""
+                UPDATE idle_clock SET idle_since = idle_since
+                WHERE id = 1 AND NOT EXISTS (
+                    SELECT 1 FROM entry_time_intervals WHERE started_at < ? AND ended_at > ?
+                ) AND NOT EXISTS (
+                    SELECT 1 FROM entry_stopwatches WHERE keep_idle = 0 AND credited_at < ?
+                )
+                """, end, start, end);
+        if (reserved != 1) throw new ResponseStatusException(HttpStatus.CONFLICT,
+                "This time overlaps another entry or a running stopwatch. Refresh the report.");
+        var period = days.current();
+        if (start < period.start(date) || end > period.start(date.plusDays(1))) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Choose an interval inside the report day.");
+        }
+
+        // Retire the original IDs so that an older history page cannot assign the interval a second time.
+        var pending = jdbc.query("""
+                DELETE FROM idle_time_history WHERE assigned_at IS NULL AND started_at < ? AND ended_at > ?
+                RETURNING started_at,ended_at
+                """, (rs, i) -> new Claim(rs.getLong(1), rs.getLong(2)), end, start);
+        for (var old : pending) {
+            keepPending(old.since(), start);
+            keepPending(end, old.through());
+        }
+
+        // While a counted stopwatch runs idle_since is stale. Its previous interval is already in history.
+        var live = jdbc.queryForList("""
+                SELECT idle_since FROM idle_clock WHERE id=1 AND idle_since < ?
+                AND NOT EXISTS (SELECT 1 FROM entry_stopwatches WHERE keep_idle=0)
+                """, Long.class, end);
+        if (!live.isEmpty()) {
+            keepPending(live.get(0), start);
+            jdbc.update("UPDATE idle_clock SET idle_since=? WHERE id=1", end);
+        }
+        return period;
+    }
+
+    private void keepPending(long from, long until) {
+        if (until - from >= 1000) {
+            jdbc.update("INSERT INTO idle_time_history(started_at,ended_at) VALUES (?,?)", from, until);
+        }
     }
 
     // Claim the exact interval the user saw. Called inside the same transaction as the entry write.

@@ -2,7 +2,9 @@
     <script defer th:src="@{/js/topic-links.js}" th:data-topics="@{/topics}"
             th:data-failed="#{topic.links.failed}" th:data-choose="#{topic.links.choose}"></script>
     <span hidden data-session-writes th:data-token="@{/session/write-token}" th:data-login="@{/login}"></span>
-    <script defer th:src="@{/js/session-writes.js(v=2)}"></script>
+    <script defer th:src="@{/js/session-writes.js(v=3)}"></script>
+    <script defer th:src="@{/js/entry-drafts.js}" th:with="saved=${session.savedEntryDraft}"
+            th:data-saved-entry="${saved}"></script>
     <div class="dtt-timer-panels">
         <th:block th:replace="~{fragments/stopwatches :: panel}"></th:block>
         <th:block th:replace="~{fragments/countdown :: widget}"></th:block>
@@ -12,7 +14,7 @@
     <link rel="stylesheet" th:href="@{/css/topic-finder.css(v=2)}">
     <dialog th:replace="~{view-tracker/quick-add :: dialog}"></dialog>
     <script defer th:src="@{/js/tracker-highlights.js}"></script>
-    <script defer th:src="@{/js/tracker-quick-add.js(v=12)}"></script>
+    <script defer th:src="@{/js/tracker-quick-add.js(v=13)}"></script>
 </th:block>
 
 <button xmlns:th="http://www.thymeleaf.org" th:fragment="finderButton(classes)" type="button"
@@ -24,3 +26,10 @@
 <button xmlns:th="http://www.thymeleaf.org" th:fragment="topicLinks" type="button"
         class="btn btn-sm btn-outline-primary" data-topic-links-toggle aria-pressed="false"
         th:text="#{topic.links}" th:title="#{topic.links.hint}" hidden>Topic links</button>
+
+<div xmlns:th="http://www.thymeleaf.org" th:fragment="draft" data-entry-draft hidden
+     class="small border rounded px-2 py-1 my-2 text-start" role="status">
+    <span data-draft-message></span>
+    <button type="button" class="btn btn-sm btn-link px-1 py-0" data-restore-draft hidden>Restore draft</button>
+    <button type="button" class="btn btn-sm btn-link px-1 py-0 text-danger" data-discard-draft>Discard draft</button>
+</div>

@@ -674,6 +674,11 @@
             return Boolean(watch || ringing || pendingAlarm || (state?.phase === "running" && state.audioOwner)
                 || window.dttStopwatches?.hasRun(ownerToken()?.split(":")[0]));
         },
+        overlaps(start, end) {
+            if (!state || state.keepIdle) return false;
+            const segments = finishSegment(state, remaining(state));
+            return segments?.some(part => part.start < end && part.end > start) ?? false;
+        },
         async beforeStopwatch() {
             tick();
             if (reserving || state?.phase === "running") return false;

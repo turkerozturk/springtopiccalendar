@@ -21,6 +21,11 @@
     const attachmentLink = document.getElementById("tracker-cell-attachments");
     const attachmentCount = attachmentLink.querySelector("[data-cell-attachment-count]");
     const preview = dialog.querySelector(".note-read-btn");
+    const files = dialog.querySelector("dtt-entry-files");
+    const details = document.getElementById("tracker-entry-details");
+    const noteBody = details.querySelector("[data-details-body]");
+    const copy = document.getElementById("copyNoteBtn");
+    let detailRequest;
     const statusButtons = dialog.querySelectorAll(".status-btn");
     const csrfName = document.querySelector('meta[name="_csrf_header"]').content;
     const csrfToken = document.querySelector('meta[name="_csrf"]').content;
@@ -94,27 +99,43 @@
     }
 
     function syncControls() {
-        const locked = active.pending || active.closing || active.timerSaving;
+        const locked = active.pending || active.closing || active.timerSaving || active.draft?.blocked === true;
         editor.disabled = !active.noteReady || locked;
         newline.disabled = editor.disabled;
         const noteChanged = active.entryId ? editor.value !== active.originalNote : Boolean(editor.value.trim());
-        save.disabled = editor.disabled || (!noteChanged && active.selectedStatus === active.originalStatus);
+        save.disabled = editor.disabled || files.pending || (!noteChanged && active.selectedStatus === active.originalStatus);
         remove.hidden = !active.entryId;
         idleButton.hidden = !active.entryId;
         idleButton.disabled = locked || !active.noteReady || !window.dttIdle?.capture();
         historyLink.hidden = !active.entryId || locked;
-        attachmentLink.hidden = historyLink.hidden;
+        attachmentLink.hidden = !active.noteReady || locked;
+        attachmentLink.querySelector("[data-file-label]").textContent = active.entryId ? "Attachments" : "Save & attach";
+        dialog.querySelector("[data-pending-files]").hidden = !files.pending;
         if (!historyLink.hidden) {
             historyLink.href = dialog.dataset.entryUrl + "/" + active.entryId + "/audit";
-            attachmentLink.href = dialog.dataset.attachmentsUrl + "/" + active.entryId;
+            attachmentLink.disabled = !active.noteReady;
         }
-        remove.disabled = locked;
+        remove.disabled = locked || files.pending;
         preview.disabled = !active.entryId || locked;
-        edit.disabled = locked || (active.marker && !active.noteReady);
+        edit.disabled = locked || files.pending || (active.marker && !active.noteReady);
         statusButtons.forEach(button => {
             button.disabled = locked || !active.noteReady;
             button.setAttribute("aria-pressed", String(Number(button.dataset.status) === active.selectedStatus));
         });
+    }
+
+    function bindCellDraft(opened) {
+        const drafts = window.dttEntryDrafts;
+        if (!drafts) return;
+        const key = drafts.keyFor(opened.entryId, opened.topicId, opened.localDate);
+        opened.draft = drafts.bind(key, dialog.querySelector("[data-entry-draft]"),
+            () => ({ note: editor.value, status: opened.selectedStatus }),
+            values => {
+                if ("note" in values) fillEditor(values.note);
+                if ("status" in values) opened.selectedStatus = values.status;
+            }, () => { if (active === opened) syncControls(); });
+        void opened.draft.start();
+        syncControls();
     }
 
     function fillEditor(text) {
@@ -211,7 +232,7 @@
     }
 
     highlightButton?.addEventListener("click", () => {
-        if (!active?.relations?.length || active.pending || active.timerSaving) return;
+        if (!active?.relations?.length || active.pending || active.timerSaving || files.pending) return;
         highlighted = active.relations;
         paintRelations();
         closeDialog();
@@ -344,12 +365,26 @@
         if (active.shown) modal.hide();
     }
 
-    async function mutate(action, errorText) {
+    async function mutate(action, errorText, { deleting = false, attach = false } = {}) {
         active.pending = true;
         syncControls();
         showMessage("");
         try {
-            await action();
+            const result = await action();
+            if (result === false) return;
+            const nextKey = result?.id && !active.entryId ? window.dttEntryDrafts?.keyFor(result.id) : null;
+            active.draft?.finish(deleting, nextKey);
+            if (attach) {
+                active.entryId = result.id;
+                active.originalStatus = active.selectedStatus = result.status;
+                active.originalNote = editor.value;
+                active.notifyOnClose = result;
+                bindCellDraft(active);
+                setupTimers(active, result);
+                showMessage("Entry saved. Choose files to attach.");
+                openFiles();
+                return;
+            }
         } catch (error) {
             const detail = error.status === 409 ? "This cell has changed. Refresh the Tracker and try again." : errorText;
             showMessage(detail, true);
@@ -359,6 +394,13 @@
             syncControls();
         }
         closeDialog();
+    }
+
+    function setupTimers(opened, entry) {
+        window.dttStopwatches?.setEntry({ entryId: entry.id, topicId: opened.topicId });
+        window.dttCountdown?.setEntry({ id: entry.id, topicId: opened.topicId,
+            localDate: opened.localDate, title: title.textContent,
+            countdownSeconds: entry.countdownSeconds, alarmSound: entry.countdownAlarmSound });
     }
 
     container.addEventListener("click", async event => {
@@ -374,6 +416,7 @@
             categoryId, localDate: dateLocal, noteReady: !entryId && !marker, originalNote: "",
             originalStatus: status, selectedStatus: status, pending: false, shown: false, closing: false, focusAtEnd: false };
         active = opened;
+        dialog.querySelector("[data-entry-draft]").hidden = true;
         relationSection.hidden = true;
         relationList.replaceChildren();
         title.textContent = trigger.querySelector("[data-topic-name]")?.textContent || row?.dataset.trackerTopic || "Entry";
@@ -391,7 +434,10 @@
         syncControls();
         modal.show();
 
-        if (opened.noteReady) return;
+        if (opened.noteReady) {
+            bindCellDraft(opened);
+            return;
+        }
         try {
             const url = marker ? entryUrl(dialog.dataset.cellUrl + "/marker",
                 { topicId, localDate: marker, metric: trigger.dataset.trackerMetric }) : dialog.dataset.cellUrl + "/" + entryId;
@@ -411,9 +457,8 @@
             showDuration(entry.durationSeconds, entry.durationCount);
             attachmentCount.textContent = entry.attachmentCount > 0 ? " (" + entry.attachmentCount + ")" : "";
             opened.originalNote = editor.value;
-            window.dttStopwatches?.setEntry({ entryId: entry.id, topicId });
-            window.dttCountdown?.setEntry({ id: entry.id, topicId, localDate: dateLocal, title: title.textContent,
-                countdownSeconds: entry.countdownSeconds, alarmSound: entry.countdownAlarmSound });
+            bindCellDraft(opened);
+            setupTimers(opened, entry);
             opened.focusAtEnd = Boolean(editor.value);
             showMessage("");
         } catch {
@@ -429,7 +474,8 @@
         if (active.closing) modal.hide();
     });
     dialog.addEventListener("hide.bs.modal", event => {
-        if (active?.pending || active?.timerSaving) {
+        if (active?.pending || active?.timerSaving || files.busy ||
+                (files.pending && !window.confirm("Discard the selected files that have not been uploaded?"))) {
             event.preventDefault();
         } else if (active) {
             active.closing = true;
@@ -437,9 +483,15 @@
     });
     dialog.addEventListener("hidden.bs.modal", () => {
         const opened = active;
+        opened?.draft?.detach();
         active = null;
+        hideDetails();
+        files.reset();
         window.dttCountdown?.setEntry(null);
         window.dttStopwatches?.setEntry(null);
+        if (opened?.notifyOnClose) {
+            opened.trigger.dispatchEvent(new CustomEvent("tracker-scope-changed", { bubbles: true, detail: opened.notifyOnClose }));
+        }
         if (opened?.trigger.classList.contains("day-tracker-topic")) opened.trigger.focus({ preventScroll: true });
         if (opened?.relations === highlighted) relationPanel?.querySelector("[data-relation-clear]").focus({ preventScroll: true });
         if (opened?.marker) opened.trigger.querySelector(".tracker-day-entry")?.focus({ preventScroll: true });
@@ -489,11 +541,13 @@
     });
     editor.addEventListener("input", () => {
         updateEditor();
+        active?.draft?.capture();
         syncControls();
     });
     newline.addEventListener("click", () => {
         editor.setRangeText("\n", editor.selectionStart, editor.selectionEnd, "end");
         updateEditor();
+        active?.draft?.capture();
         syncControls();
         editor.focus();
     });
@@ -536,18 +590,23 @@
 
     form.addEventListener("submit", event => {
         event.preventDefault();
-        if (!active || save.disabled) return;
+        if (active && !save.disabled) saveCell(false);
+    });
+
+    function saveCell(attach) {
         const opened = active;
         const payload = { ...cellData(), ...rangeData(), upcomingFrom: container.dataset.trackerUpcomingFrom };
         if (editor.value !== active.originalNote) payload.content = editor.value;
-        if (active.selectedStatus !== active.originalStatus) payload.status = active.selectedStatus;
+        if (attach || active.selectedStatus !== active.originalStatus) payload.status = active.selectedStatus ?? 0;
         mutate(async () => {
             const entry = await request(dialog.dataset.cellUrl, "POST", payload);
             paintEdited(opened, entry, entry);
             showDuration(entry.durationSeconds, entry.durationCount);
-            opened.trigger.dispatchEvent(new CustomEvent("tracker-scope-changed", { bubbles: true, detail: entry }));
-        }, "Could not save the entry. Your changes are still here.");
-    });
+            // Some views refresh when an entry leaves their scope. Let the upload finish first.
+            if (!attach) opened.notifyOnClose = entry;
+            return entry;
+        }, "Could not save the entry. Your changes are still here.", { attach });
+    }
 
     remove.addEventListener("click", () => {
         if (!active?.entryId || !window.confirm("Delete this entry and its note?")) return;
@@ -562,13 +621,13 @@
                 result = await send();
             } catch (error) {
                 if (error.status !== 412) throw error;
-                if (!window.confirm("Remove this entry and its follow-up links? The other entries will remain.")) return;
+                if (!window.confirm("Remove this entry and its follow-up links? The other entries will remain.")) return false;
                 params.set("confirmFollowups", "true");
                 result = await send();
             }
             paintEdited(opened, null, result);
-            opened.trigger.dispatchEvent(new CustomEvent("tracker-scope-changed", { bubbles: true, detail: result }));
-        }, "Could not delete the entry.");
+            opened.notifyOnClose = result;
+        }, "Could not delete the entry.", { deleting: true });
     });
 
     container.addEventListener("tracker-move-request", async event => {
@@ -624,6 +683,7 @@
 
     statusButtons.forEach(button => button.addEventListener("click", () => {
         active.selectedStatus = Number(button.dataset.status);
+        active.draft?.capture();
         syncControls();
     }));
 
@@ -646,21 +706,89 @@
                 : entryUrl(dialog.dataset.entryNewUrl, { ...params, topicId, dateYmd: dateLocal });
         }
     });
-    preview.addEventListener("click", () => {
-        if (!active?.entryId) return;
-        const noteUrl = dialog.dataset.entryUrl + "/" + active.entryId + "/note-full?details=true";
-        dialog.addEventListener("hidden.bs.modal", () => {
-            htmx.ajax("GET", noteUrl, { target: "#noteModal .modal-body", swap: "innerHTML" });
-        }, { once: true });
-        closeDialog();
-    });
+    function layout() {
+        const wide = !details.hidden || !files.hidden;
+        const box = dialog.querySelector(".modal-dialog");
+        box.classList.toggle("modal-lg", wide);
+        box.classList.toggle("modal-sm", !wide);
+        for (const [button, region] of [[attachmentLink, files], [preview, details]]) {
+            button.setAttribute("aria-expanded", String(!region.hidden));
+            button.classList.toggle("active", !region.hidden);
+        }
+        if (active) modal.handleUpdate();
+    }
 
-    const noteModal = document.getElementById("noteModal");
-    const noteBody = noteModal.querySelector(".modal-body");
-    document.body.addEventListener("htmx:afterSwap", event => {
-        if (event.detail.target === noteBody) bootstrap.Modal.getOrCreateInstance(noteModal).show();
+    function hideDetails() {
+        detailRequest?.abort();
+        details.hidden = true;
+        noteBody.replaceChildren();
+        layout();
+    }
+
+    function openFiles() {
+        if (!active?.entryId) return;
+        hideDetails();
+        files.open(active.entryId);
+        files.scrollIntoView({ block: "nearest" });
+    }
+
+    files.addEventListener("entry-files-count", event => {
+        attachmentCount.textContent = event.detail ? " (" + event.detail + ")" : "";
     });
-    document.getElementById("copyNoteBtn").addEventListener("click", () => {
-        navigator.clipboard.writeText((noteBody.querySelector(".entry-note-markdown") ?? noteBody).innerText);
+    files.addEventListener("entry-files-change", () => {
+        layout();
+        if (active) syncControls();
+    });
+    attachmentLink.addEventListener("click", () => {
+        if (!active?.noteReady || active.pending) return;
+        if (!active.entryId) saveCell(true);
+        else if (files.hidden) openFiles();
+        else files.collapse();
+    });
+    details.querySelector("[data-hide-details]").addEventListener("click", hideDetails);
+    noteBody.addEventListener("click", event => {
+        if (event.target.closest("[data-open-entry-files]")) {
+            event.preventDefault();
+            openFiles();
+        }
+    });
+    preview.addEventListener("click", async () => {
+        if (!active?.entryId) return;
+        if (!details.hidden) {
+            hideDetails();
+            return;
+        }
+        files.collapse();
+        const opened = active;
+        detailRequest = new AbortController();
+        const signal = detailRequest.signal;
+        details.hidden = false;
+        copy.disabled = true;
+        copy.textContent = "Copy note";
+        noteBody.textContent = "Loading…";
+        layout();
+        try {
+            const url = dialog.dataset.entryUrl + "/" + opened.entryId + "/note-full?details=true";
+            const response = await fetch(url, { signal, cache: "no-store", redirect: "error" });
+            if (!response.ok) throw new Error();
+            const html = await response.text();
+            if (signal.aborted || active !== opened) return;
+            noteBody.innerHTML = html;
+            noteBody.querySelector("[data-note-file-links]")?.remove();
+            copy.disabled = !noteBody.querySelector(".entry-note-markdown")?.textContent.trim();
+            details.scrollIntoView({ block: "nearest" });
+        } catch {
+            if (!signal.aborted) noteBody.textContent = "Could not load the saved note. Collapse and reopen to retry.";
+        }
+    });
+    copy.addEventListener("click", async () => {
+        const note = noteBody.querySelector(".entry-note-markdown");
+        if (!note) return;
+        try {
+            await navigator.clipboard.writeText(note.innerText);
+            copy.textContent = "Copied";
+        } catch {
+            copy.textContent = "Copy failed";
+        }
     });
 })();

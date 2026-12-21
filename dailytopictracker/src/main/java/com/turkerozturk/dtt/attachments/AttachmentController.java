@@ -52,6 +52,17 @@ public class AttachmentController {
         return "attachments/index";
     }
 
+    @GetMapping("/entry/{ownerId}/panel")
+    public String entryPanel(@PathVariable long ownerId,
+                             @RequestParam(defaultValue = "9223372036854775807") long before, Model model) {
+        storage.ownerTitle(AttachmentOwner.ENTRY, ownerId);
+        model.addAttribute("page", storage.links(AttachmentOwner.ENTRY, ownerId, before));
+        model.addAttribute("total", storage.count(AttachmentOwner.ENTRY, ownerId));
+        model.addAttribute("ownerId", ownerId);
+        model.addAttribute("latest", before != Long.MAX_VALUE);
+        return "attachments/entry-panel :: listing";
+    }
+
     @GetMapping("/{kind}/{ownerId}/links")
     public String links(@PathVariable String kind, @PathVariable long ownerId,
                         @RequestParam(defaultValue = "9223372036854775807") long before, Model model) {
@@ -83,6 +94,7 @@ public class AttachmentController {
 
     @GetMapping("/file/{id}")
     public String preview(@PathVariable long id, @RequestParam(defaultValue = "auto") String mode,
+                          @RequestParam(defaultValue = "false") boolean embedded,
                           @RequestParam(required = false) String editReturn, Model model) {
         var file = storage.find(id);
         model.addAttribute("file", file);
@@ -106,11 +118,11 @@ public class AttachmentController {
         } catch (IOException failure) {
             model.addAttribute("previewError", "The file could not be read in this preview format.");
         }
-        boolean annotate = "annotate".equals(mode) && file.image();
+        boolean annotate = !embedded && "annotate".equals(mode) && file.image();
         model.addAttribute("annotate", annotate);
         model.addAttribute("limitMiB", settings.limitMiB());
         model.addAttribute("inlineMedia", (annotate || "auto".equals(mode)) && (file.image() || file.audio()));
-        return "attachments/preview";
+        return embedded ? "attachments/preview :: content" : "attachments/preview";
     }
 
     @GetMapping("/file/{id}/content")

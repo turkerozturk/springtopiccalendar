@@ -26,8 +26,8 @@ public class TimeCoverage {
         }
     }
 
-    public record Row(Long entryId, String topic, String start, String end, long seconds) {}
-    public record Block(boolean recorded, double percent, String label) {}
+    public record Row(Long entryId, String topic, String start, String end, long seconds, long startMs, long endMs) {}
+    public record Block(boolean recorded, double percent, String label, long startMs, long endMs) {}
     public record Day(List<Row> rows, List<Block> blocks, long recordedSeconds, long unrecordedSeconds) {}
 
     /** Only known intervals belonging to the selected entries. Unknown coverage is distinct from zero. */
@@ -47,6 +47,12 @@ public class TimeCoverage {
             }
             return millis == 0 ? OptionalLong.empty() : OptionalLong.of(millis / 1000);
         });
+    }
+
+    public long availableThrough() {
+        Long pending = db.queryForObject("SELECT MIN(credited_at) FROM entry_stopwatches WHERE keep_idle=0", Long.class);
+        long now = System.currentTimeMillis();
+        return pending == null ? now : Math.min(now, pending);
     }
 
     public Day report(LocalDate date, DayBoundary boundary) {
@@ -103,7 +109,7 @@ public class TimeCoverage {
         if (cursor < end) addGap(cursor, end, end - start, time, table, blocks);
         table.sort(Comparator.comparingLong(Span::start));
         return new Day(table.stream().map(span -> new Row(span.entryId(), span.topic(), label(span.start(), time),
-                label(span.end(), time), Math.round((span.end() - span.start()) / 1000.0))).toList(),
+                label(span.end(), time), Math.round((span.end() - span.start()) / 1000.0), span.start(), span.end())).toList(),
                 List.copyOf(blocks), covered / 1000, (end - start - covered) / 1000);
     }
 
@@ -114,7 +120,7 @@ public class TimeCoverage {
     }
 
     private static Block block(boolean recorded, long start, long end, long total, DateTimeFormatter time) {
-        return new Block(recorded, (end - start) * 100.0 / total, label(start, time) + " – " + label(end, time));
+        return new Block(recorded, (end - start) * 100.0 / total, label(start, time) + " – " + label(end, time), start, end);
     }
 
     private static String label(long timestamp, DateTimeFormatter time) {

@@ -20,7 +20,7 @@
            th:href="@{/entry-filter/form(focusTopicId=${entryTopicId})}">Category tracker</a>
         <a class="btn btn-sm btn-outline-secondary" th:href="@{/entries(topicId=${entryTopicId})}">Topic entries</a>
         <a class="btn btn-sm btn-outline-secondary" th:href="@{/entries/edit/{id}(id=${detailEntry.id},returnPage='entries',topicId=${entryTopicId})}">Edit entry</a>
-        <a class="btn btn-sm btn-outline-secondary" th:href="@{/attachments/entry/{id}(id=${detailEntry.id})}">
+        <a data-open-entry-files class="btn btn-sm btn-outline-secondary" th:href="@{/attachments/entry/{id}(id=${detailEntry.id})}">
             <i class="fa-solid fa-paperclip" aria-hidden="true"></i> Attachments
         </a>
     </nav>
@@ -29,7 +29,7 @@
         <p th:if="${noteHtml.isBlank()}" class="text-body-secondary mb-0">No note for this entry.</p>
         <div data-topic-text class="entry-note-markdown text-break" th:utext="${noteHtml}"></div>
     </section>
-    <div th:unless="${entryAttachments.files().isEmpty()}">
+    <div data-note-file-links th:unless="${entryAttachments.files().isEmpty()}">
         <div th:replace="~{attachments/links :: fileLinks('entry', ${detailEntry.id}, ${entryAttachments}, false)}"></div>
     </div>
     <div th:replace="~{entries/entry-related :: related(${relatedEvents}, ${entryTopicId}, false)}"></div>

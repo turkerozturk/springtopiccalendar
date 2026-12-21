@@ -37,6 +37,9 @@
     let busy = false;
     let savedChoice;
     let idleClaim;
+    let range;
+    const heading = dialog.querySelector("#tracker-quick-add-title");
+    const defaultHeading = heading.textContent;
     let listsRequest;
     const draftKey = "dtt.quick-add-draft:" + location.pathname + location.search;
     function draft() {
@@ -98,6 +101,8 @@
 
     function updateActions() {
         const hasTopic = selectedOption || (canCreate && categories.value);
+        go.hidden = Boolean(range);
+        destination.parentElement.hidden = Boolean(range);
         go.disabled = busy || !selectedOption || Boolean(splitMode());
         repeat.hidden = !idleClaim?.lastTarget || Boolean(splitMode());
         repeat.disabled = busy;
@@ -122,6 +127,11 @@
             submit.disabled = busy || !hasTopic;
             submit.textContent = idleClaim ? (selectedOption ? "Add idle time" : "Create topic & add time")
                 : canCreate && !selectedOption ? "Create topic & add for today" : "Add for today";
+        }
+        if (range) {
+            submit.textContent = selectedOption ? "Add interval" : "Create topic & add interval";
+            submit.disabled = busy || !hasTopic || !range.value();
+            range.editor.disabled = busy;
         }
         [...splitRows.children].forEach((item, index) => {
             const row = allocations[index];
@@ -347,9 +357,15 @@
         return listsRequest;
     }
 
-    function show(claim = null) {
+    function show(claim = null, interval = null) {
         if (dialog.open || document.querySelector("dialog[open], .modal.show, .offcanvas.show")) return;
-        savedChoice = draft();
+        range = interval;
+        if (range) {
+            heading.textContent = "Add time · " + range.editor.dataset.day;
+            name.labels[0].before(range.editor);
+            range.editor.hidden = range.editor.disabled = false;
+        }
+        savedChoice = range ? null : draft();
         idleClaim = claim ?? savedChoice?.idle ?? null;
         const recoveredSplit = idleClaim && savedChoice?.idle?.since === idleClaim.since
             && savedChoice.idle.through === idleClaim.through && savedChoice.allocations?.length;
@@ -367,11 +383,13 @@
             idleCaption.textContent = "Idle time to add · " + window.dttDuration(seconds)
                 + (idleClaim.acrossDays ? " · Multiple days. Choose one topic." : "");
         }
+        if (range) dialog.querySelector("#tracker-quick-add-keyboard").textContent =
+            "Use the Up or Down arrow to select a result. Enter adds the interval.";
         void loadShortcuts();
         dialog.showModal();
         updateActions();
         const savedChoiceForOpen = savedChoice;
-        void loadLists().then(() => {
+        if (!range) void loadLists().then(() => {
             if (dialog.open && savedChoiceForOpen?.destination &&
                 [...destination.options].some(option => option.value === savedChoiceForOpen.destination)) {
                 destination.value = savedChoiceForOpen.destination;
@@ -384,7 +402,8 @@
         name.focus();
     }
 
-    window.dttTopicFinder = { open: show };
+    window.dttTopicFinder = { open: show, openInterval(interval) { show(null, interval); } };
+    dialog.addEventListener("coverage-change", updateActions);
     document.querySelectorAll("[data-topic-finder-open]").forEach(button => {
         button.hidden = false;
         button.addEventListener("click", () => show());
@@ -397,6 +416,11 @@
     });
     dialog.addEventListener("close", () => {
         shortcutsRequest?.abort();
+        if (range) {
+            range.editor.hidden = range.editor.disabled = true;
+            range = null;
+            heading.textContent = defaultHeading;
+        }
         idleClaim = null;
         allocations = [];
         amountsEdited = false;
@@ -427,7 +451,7 @@
         if (event.key === "Enter" && (selectedOption || splitMode())) {
             event.preventDefault();
             if (splitMode()) queueTopic();
-            else if (idleClaim) form.requestSubmit(submit);
+            else if (idleClaim || range) form.requestSubmit(submit);
             else go.click();
         } else if ((event.key === "ArrowDown" || event.key === "ArrowUp") && matches.childElementCount) {
             event.preventDefault();
@@ -457,6 +481,8 @@
 
     async function saveSelection(repeating, shortcutId = null) {
         if (busy || (shortcutId != null ? shortcuts.hidden : repeating ? repeat.hidden : submit.disabled)) return;
+        const interval = range?.value();
+        if (range && !interval) return;
         const isSplit = !repeating && Boolean(splitMode());
         busy = true;
         name.disabled = true;
@@ -468,6 +494,19 @@
         status.textContent = "Adding…";
 
         try {
+            if (range) {
+                const response = await window.dttSession.write(endpoint + "/interval", {
+                    method: "POST", headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ ...selection(), ...interval })
+                });
+                const result = await response.json();
+                if (!response.ok) {
+                    status.textContent = result.message || "Could not add this interval. Refresh the report.";
+                    return;
+                }
+                range.saved(interval, result);
+                return;
+            }
             const idle = idleClaim ? { since: idleClaim.since, through: idleClaim.through } : null;
             const response = await window.dttSession.write(endpoint + (repeating ? "/repeat" : isSplit ? "/split" : ""), {
                 method: "POST",
@@ -529,6 +568,10 @@
             location.assign(next);
             return;
         } catch (error) {
+            if (range && error instanceof window.dttSession.SessionExpired) {
+                window.dttSession.notice(error, form);
+                return;
+            }
             if (error instanceof window.dttSession.SessionExpired) {
                 try {
                     sessionStorage.setItem(draftKey, JSON.stringify({

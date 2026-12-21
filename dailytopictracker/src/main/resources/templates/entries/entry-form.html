@@ -25,9 +25,10 @@
     <link rel="stylesheet" type="text/css" href="/webjars/easymde/2.18.0/dist/easymde.min.css">
 
 
-    <script defer th:src="@{/js/entry-link-picker.js}"></script>
+    <script defer th:src="@{/js/entry-link-picker.js(v=2)}"></script>
     <script defer th:src="@{/js/display-date.js}"></script>
     <script defer th:src="@{/js/entry-duration-preview.js(v=2)}"></script>
+    <script defer th:src="@{/js/entry-form-draft.js}"></script>
     <th:block th:replace="~{fragments/entry-colors :: entryColors}"></th:block>
     <style>
         .entry-form-page { max-width: 65rem; }
@@ -78,10 +79,13 @@
     <form data-session-protected th:action="@{/entries/save}" th:object="${entry}" method="post"
           th:with="nativeEntryDate=${topicEntryForm == true or entryReturnPath != null}"
           class="entry-form-card border rounded p-2 p-sm-3 bg-body-tertiary">
+        <div th:replace="~{fragments/application-tools :: draft}"></div>
         <fieldset>
 
             <legend class="h5 mb-3" th:text="${entry.id == null ? 'Add entry' : 'Edit entry · ' + entry.id}"></legend>
 
+
+        <input type="hidden" name="entryDraftToken">
 
         <!-- Kaynak URL'deki parametreyle gelen categoryId'yi burada saklıyoruz -->
         <!-- <input type="hidden" name="origCategoryId" th:value="${categoryId}"/> -->
@@ -226,6 +230,8 @@
                       th:attr="tabindex=${nativeEntryDate ? null : 10}"></textarea>
         </div>
         <div th:replace="~{entries/entry-link-picker :: picker}"></div>
+        <button th:if="${entry.id == null}" type="submit" class="btn btn-sm btn-outline-primary"
+                name="attachAfterSave" value="true">Save entry &amp; add attachments</button>
         </fieldset>
     </form>
 
@@ -254,7 +260,11 @@
        class="btn btn-outline-secondary mt-3">Entry history</a>
 
     <a th:if="${entry.id != null}" th:href="@{/attachments/entry/{id}(id=${entry.id})}"
-       class="btn btn-outline-secondary mt-3">Attachments</a>
+       class="btn btn-outline-secondary mt-3" th:data-entry-files-open="${entry.id}" target="_blank" rel="noopener"
+       aria-expanded="false" aria-controls="entry-attachments">Attachments</a>
+    <th:block th:if="${entry.id != null}">
+        <th:block th:replace="~{attachments/entry-panel :: panel}"></th:block>
+    </th:block>
 
     <!-- Eğer entry.id null değilse, bir "Delete" linki göster -->
     <form th:if="${entry.id != null and entryReturnPath != null}"
@@ -304,18 +314,6 @@ WebJars path'leri şu yapıyı izler:
 <noscript>
     Please enable JavaScript.
 </noscript>
-<script>
-    // Webbrowser'in back dugmesine tiklandiginda bu sayfadaki cancelForm dugmesine
-    // tiklanmasini saglayan script. Cunku geldigi sayfa geri gidince calismaya uygun olmayabiliyor.
-    // Ama bu yolla istenildigi bicimde tracker sayfasina donmus oluyor.
-    if (performance.navigation.type === 2) { // 2 = Back/Forward
-        const form = document.getElementById('cancelForm');
-        if (form) form.submit();
-    }
-</script>
-
-
-
 <script>
     /**
      * Kategori seçimi veya arama metni değiştiğinde
@@ -368,7 +366,10 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
+    let topicsRequest;
     async function loadTopicsByCategory(categoryId) {
+        topicsRequest?.abort();
+        const request = topicsRequest = new AbortController();
         // Kategori seçimi boşaldıysa topic listesini temizleyebilir veya tüm topicleri tekrar çağırabilirsiniz.
         if (!categoryId) {
             clearTopicSelect();
@@ -378,13 +379,14 @@ document.addEventListener('DOMContentLoaded', () => {
         try {
 
             const response =
-                await fetch('/entries/api/topicsByCategory?categoryId=' + categoryId);
+                await fetch('/entries/api/topicsByCategory?categoryId=' + encodeURIComponent(categoryId), { signal: request.signal });
 
             if (!response.ok)
                 throw new Error('Topic listesi çekilemedi.');
 
             const data = await response.json(); // JSON array of topics
 
+            if (request.signal.aborted) return;
             populateTopicSelect(data);
 
             // Yeni listeyi hafızaya al
@@ -395,10 +397,13 @@ document.addEventListener('DOMContentLoaded', () => {
                 text: option.textContent
             }));
 
-            filterTopics(); // kategori degistigi icin arama kutusu filtresini yeni topiclere gore tekrar calistiriyoruz.
+            filterTopics();
+            topicSelect.dispatchEvent(new Event("change", { bubbles: true }));
+            return true;
 
         } catch (err) {
-            console.error(err);
+            if (!request.signal.aborted) console.error(err);
+            return false;
         }
     }
 
@@ -531,7 +536,7 @@ document.addEventListener('DOMContentLoaded', () => {
             document.querySelectorAll('input[name="status"]')
         );
 
-        const saveButton = document.querySelector('button[type="submit"]');
+        const saveButton = document.querySelector('.entry-form-card button[type="submit"]');
 
         function restoreFocus() {
             if (

@@ -57,12 +57,14 @@
     window.dttSession = { SessionExpired, notice, write };
 
     document.querySelectorAll("form[data-session-protected]").forEach(form => {
+        const entryDraft = form.matches(".entry-form-card");
         const key = "dtt.edit-draft:" + location.pathname + location.search;
         const fields = [...form.elements].filter(field =>
             (field.name || field.type === "date") && ["INPUT", "TEXTAREA", "SELECT"].includes(field.tagName)
             && field.type !== "file" && (field.type !== "hidden" || field.matches(
                 '[data-icon-value], [name="baseDateMillisYmd"], [name="endDateMillisYmd"]')));
         function restore() {
+            if (entryDraft && window.dttEntryDrafts) return;
             try {
                 const draft = JSON.parse(sessionStorage.getItem(key));
                 if (!draft) return;
@@ -107,7 +109,7 @@
                 form.requestSubmit(event.submitter ?? undefined);
             } catch (error) {
                 try {
-                    sessionStorage.setItem(key, JSON.stringify(fields.map(field => ({
+                    if (!entryDraft || !window.dttEntryDrafts) sessionStorage.setItem(key, JSON.stringify(fields.map(field => ({
                         name: field.name || field.id,
                         value: field.type === "checkbox" || field.type === "radio" ? field.checked
                             : field.dttCodeMirror?.getValue() ?? field.value

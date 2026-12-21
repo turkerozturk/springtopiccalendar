@@ -3,18 +3,20 @@
 <div class="modal fade" id="statusModal" tabindex="-1" aria-labelledby="statusModalTitle" aria-hidden="true"
      th:with="datePattern=${@dateDisplay.pattern()}"
      th:attr="data-cell-url=@{/entry-filter/cell},
-              data-relation-date-pattern=${datePattern},data-entry-url=@{/entries},data-attachments-url=@{/attachments/entry},data-entry-new-url=@{/entries/new},data-entry-edit-url=@{/entries/edit}">
+              data-relation-date-pattern=${datePattern},data-entry-url=@{/entries},data-entry-new-url=@{/entries/new},data-entry-edit-url=@{/entries/edit}">
     <div class="modal-dialog modal-sm modal-dialog-centered">
         <div class="modal-content text-center p-3">
-            <h6 class="mb-3 text-truncate" id="statusModalTitle">Entry</h6>
+            <div class="d-flex align-items-center mb-2 gap-2">
+                <h6 class="mb-0 text-truncate flex-grow-1" id="statusModalTitle">Entry</h6>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close entry"></button>
+            </div>
             <time id="tracker-cell-marker-date" class="small text-body-secondary mb-2" hidden></time>
             <div class="d-flex justify-content-around">
                 <!--/* Edit/New Entry formunu yukleme butonu */-->
                 <button class="btn edit-btn" style="width:50px;height:50px;">
                     <i class="fa-solid fa-pencil" style="color:#808080;"></i>
                 </button>
-                <!--/* entry notunu noteModal icinde gosterme butonu */-->
-                <button class="btn note-read-btn" aria-label="Entry details" title="Entry details" style="width:50px;height:50px;" disabled>
+                <button type="button" class="btn note-read-btn" aria-expanded="false" aria-controls="tracker-entry-details" aria-label="Entry details" title="Entry details" style="width:50px;height:50px;" disabled>
                     <i class="fa-brands fa-readme" style="color: blue;"></i>
                 </button>
                 <!--/* status degistirme dugmeleri */-->
@@ -58,6 +60,7 @@
                     </div>
                 </div>
                 <div th:replace="~{fragments/stopwatches :: options}"></div>
+                <div th:replace="~{fragments/application-tools :: draft}"></div>
                 <div class="small text-body-secondary text-start lh-sm mt-2" id="tracker-entry-duration" hidden>
                     <div data-saved-duration></div>
                     <div data-time-additions></div>
@@ -67,10 +70,21 @@
             </form>
             <div class="d-flex flex-wrap justify-content-center gap-2 mt-2">
                 <a id="tracker-cell-history" class="btn btn-sm btn-outline-secondary" hidden>Entry history</a>
-                <a id="tracker-cell-attachments" class="btn btn-sm btn-outline-secondary" hidden>
-                    <i class="fa-solid fa-paperclip" aria-hidden="true"></i> Attachments<span data-cell-attachment-count></span>
-                </a>
+                <button type="button" id="tracker-cell-attachments" class="btn btn-sm btn-outline-secondary"
+                        aria-controls="entry-attachments" aria-expanded="false" hidden>
+                    <i class="fa-solid fa-paperclip" aria-hidden="true"></i> <span data-file-label>Attachments</span><span data-cell-attachment-count></span>
+                </button>
             </div>
+            <div class="small mt-1 text-body-secondary" data-pending-files hidden>Upload or clear selected files before saving the note.</div>
+            <section id="tracker-entry-details" class="text-start mt-2 pt-2 border-top" hidden>
+                <div class="d-flex align-items-center gap-2 mb-2">
+                    <strong class="me-auto">Saved entry details</strong>
+                    <button type="button" class="btn btn-sm btn-outline-secondary" id="copyNoteBtn">Copy note</button>
+                    <button type="button" class="btn-close" data-hide-details aria-label="Collapse details"></button>
+                </div>
+                <div data-details-body></div>
+            </section>
+            <th:block th:replace="~{attachments/entry-panel :: panel}"></th:block>
             <nav th:if="${dayTracker == true}" class="day-tracker-dialog-links border-top pt-2 mt-3"
                  aria-label="Related pages">
                 <a data-day-link="categoryUrl"><i class="fa-solid fa-folder" aria-hidden="true"></i> Category</a>
@@ -107,23 +121,6 @@
     </div>
 </aside>
 
-<!--/* note modal, entry note icerigini gostermek icin. */-->
-<div class="modal fade" id="noteModal" tabindex="-1" aria-labelledby="noteModalLabel" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-lg modal-fullscreen-sm-down">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h5 class="modal-title" id="noteModalLabel">Note Detail</h5>
-                &nbsp;
-                <button type="button" class="btn btn-outline-secondary btn-sm" id="copyNoteBtn">Copy</button>
-
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-            </div>
-            <div class="modal-body" >
-                <!--/* HTMX ile buraya tam içerik gelecek, pre-line sayesinde satirlar yanyana degil altalta gorunuyor */-->
-            </div>
-        </div>
-    </div>
-</div>
 </div>
 
 <span xmlns:th="http://www.thymeleaf.org" th:fragment="noteSymbol(icon)" class="tracker-note-symbol" aria-hidden="true">

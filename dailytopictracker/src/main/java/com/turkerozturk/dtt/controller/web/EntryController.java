@@ -60,6 +60,8 @@ import com.turkerozturk.dtt.repository.EntryRepository;
 import com.turkerozturk.dtt.service.EntryService;
 import com.turkerozturk.dtt.service.EntryBrowseSearch;
 import org.springframework.web.util.UriComponentsBuilder;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import com.turkerozturk.dtt.service.EntryEventService;
 import com.turkerozturk.dtt.followup.EntryFollowups;
 import com.turkerozturk.dtt.helper.EntryTimeMove;
@@ -1599,6 +1601,26 @@ public class EntryController {
                     unlinkEventIds == null ? List.of() : unlinkEventIds);
         }
 
+        // A successful CSRF check alone does not mean the entry was saved.
+        // Acknowledge only this submission, after SQLite has committed the entry and links.
+        String draftToken = request.getParameter("entryDraftToken");
+        if (draftToken != null && draftToken.matches("[0-9a-f]{32}")) {
+            var session = request.getSession();
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override public void afterCommit() {
+                    session.setAttribute("savedEntryDraft", draftToken);
+                }
+            });
+        }
+        if ("true".equals(request.getParameter("attachAfterSave"))) {
+            var next = UriComponentsBuilder.fromPath("/entries/edit/" + formEntry.getId())
+                    .queryParam("topicId", topicId);
+            // Keep the original list or tracker return context without accepting an arbitrary redirect URL.
+            for (String field : List.of("returnPage", "listTopicId", "listPage", "listSize", "browseReturn")) {
+                if (request.getParameter(field) != null) next.queryParam(field, request.getParameter(field));
+            }
+            return "redirect:" + next.fragment("entry-attachments").build().encode().toUriString();
+        }
         if (hasReturnLocation) {
             return "redirect:" + entryReturnPath(returnPage, entryListLocation, browseReturn, formEntry.getId());
         }

@@ -9,6 +9,7 @@ import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 
+import java.time.Instant;
 import java.time.LocalDate;
 
 @Controller
@@ -28,6 +29,16 @@ public class TimeCoverageController {
         model.addAttribute("next", day.getYear() == 9999 && day.getMonthValue() == 12 && day.getDayOfMonth() == 31
                 ? null : day.plusDays(1));
         model.addAttribute("report", coverage.report(day, boundary));
+        model.addAttribute("availableThrough", coverage.availableThrough());
+        // Pass the server's UTC offsets. The browser may use a different time zone.
+        var start = Instant.ofEpochMilli(boundary.start(day));
+        var rules = boundary.zone().getRules();
+        var transition = rules.nextTransition(start);
+        long last = boundary.start(day.plusDays(1));
+        model.addAttribute("offsetMs", rules.getOffset(start).getTotalSeconds() * 1000);
+        model.addAttribute("transitionMs", transition == null ? last + 1 : transition.getInstant().toEpochMilli());
+        model.addAttribute("endOffsetMs", rules.getOffset(Instant.ofEpochMilli(last)).getTotalSeconds() * 1000);
+        model.addAttribute("zone", boundary.zone().getId());
         return "reports/time-coverage";
     }
 }

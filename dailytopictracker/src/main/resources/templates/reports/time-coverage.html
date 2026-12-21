@@ -9,7 +9,14 @@
     <script defer th:src="@{/webjars/bootstrap/js/bootstrap.bundle.min.js}"></script>
     <style>
         .coverage-bar { display: flex; height: 1.75rem; overflow: hidden; background: var(--bs-secondary-bg); }
-        .coverage-bar > span { background: var(--bs-secondary-bg); }
+        .coverage-bar > * { background: var(--bs-secondary-bg); }
+        .coverage-bar > button { border: 0; padding: 0; min-width: 0; }
+        [data-gap-start]:hover { background: var(--bs-primary-bg-subtle); }
+        tr[data-gap-start] { cursor: pointer; }
+        tr[data-gap-start]:hover > td { background-color: var(--bs-primary-bg-subtle); }
+        tr:target > td { background-color: var(--bs-success-bg-subtle); }
+        #coverage-editor input { min-width: 0; }
+        #coverage-editor .btn { white-space: nowrap; }
         .coverage-bar > .coverage-recorded { background: #146c43; }
     </style>
 </head>
@@ -29,9 +36,15 @@
         <a th:if="${next != null}" class="btn btn-sm btn-outline-secondary" rel="next"
            th:href="@{/reports/time/coverage(date=${next})}" aria-label="Next day">→</a>
     </form>
-    <div class="coverage-bar rounded border mb-2" aria-hidden="true">
-        <span th:each="block : ${report.blocks()}" th:classappend="${block.recorded() ? 'coverage-recorded' : ''}"
-              th:style="|width:${block.percent()}%|" th:title="${block.label()}"></span>
+    <div class="coverage-bar rounded border mb-2" role="group" aria-label="Daily time coverage">
+        <th:block th:each="block : ${report.blocks()}"
+                  th:with="available=${!block.recorded() and block.startMs() + 1000 <= availableThrough and block.endMs() - block.startMs() >= 1000}">
+            <button th:if="${available}" type="button" th:style="|width:${block.percent()}%|"
+                    th:data-gap-start="${block.startMs()}" th:data-gap-end="${block.endMs()}"
+                    th:title="|Add entry · ${block.label()}|" th:aria-label="|Add entry · ${block.label()}|"></button>
+            <span th:unless="${available}" th:classappend="${block.recorded() ? 'coverage-recorded' : ''}"
+                  th:style="|width:${block.percent()}%|" th:title="${block.label()}"></span>
+        </th:block>
     </div>
     <div class="d-flex flex-wrap gap-3 mb-2">
         <span><span class="badge text-bg-success">Recorded</span> <b th:text="${@durationDisplay.format(report.recordedSeconds())}"></b></span>
@@ -39,20 +52,48 @@
     </div>
     <p class="small text-body-secondary">Overlapping timers count once in the chart. The table shows each entry's recorded intervals.
         Manual totals, older timer records and time split among topics may lack a recorded interval.</p>
+    <p class="small">Select a past “No record” interval to add all or part of it. The last interval stops at the report time.</p>
+    <p class="alert alert-success py-2" id="coverage-result" role="status" hidden></p>
     <div class="table-responsive">
         <table class="table table-sm align-middle">
             <thead><tr><th scope="col">Start</th><th scope="col">End</th><th scope="col">Duration</th><th scope="col">Entry</th></tr></thead>
             <tbody>
-            <tr th:each="row : ${report.rows()}" th:classappend="${row.entryId() == null ? 'table-secondary' : ''}">
+            <tr th:each="row : ${report.rows()}" th:classappend="${row.entryId() == null ? 'table-secondary' : ''}"
+                th:with="available=${row.entryId() == null and row.startMs() + 1000 <= availableThrough and row.endMs() - row.startMs() >= 1000}"
+                th:data-gap-start="${available ? row.startMs() : null}" th:data-gap-end="${available ? row.endMs() : null}"
+                th:data-coverage-id="${row.entryId()}" th:data-time-start="${row.startMs()}" th:data-time-end="${row.endMs()}">
                 <td class="font-monospace" th:text="${row.start()}"></td>
                 <td class="font-monospace" th:text="${row.end()}"></td>
                 <td class="font-monospace" th:text="${@durationDisplay.format(row.seconds())}"></td>
                 <td><a th:if="${row.entryId() != null}" th:href="@{/entries/edit/{id}(id=${row.entryId()})}" th:text="${row.topic()}"></a>
-                    <span th:if="${row.entryId() == null}">No record</span></td>
+                    <button type="button" class="btn btn-sm btn-outline-primary" th:if="${available}">No record · + Add</button>
+                    <span th:if="${row.entryId() == null and !available}">No record</span></td>
             </tr>
             </tbody>
         </table>
     </div>
+    <fieldset id="coverage-editor" class="border rounded p-2 mb-2" hidden disabled
+              th:data-day="${day}" th:data-through="${availableThrough}"
+              th:data-offset="${offsetMs}" th:data-transition="${transitionMs}" th:data-after="${endOffsetMs}">
+        <legend class="float-none w-auto small fw-semibold mb-0 px-1" th:text="|No record · ${zone}|"></legend>
+        <div class="small text-body-secondary mb-1" data-available-range></div>
+        <div class="mb-1" th:each="part : ${ {'Start','End'} }">
+            <label class="form-label small mb-0" th:for="|range-${part}|" th:text="${part}"></label>
+            <div class="input-group input-group-sm">
+                <input type="datetime-local" step="1" required class="form-control" th:id="|range-${part}|">
+                <button th:each="step : ${ {-5,5} }" type="button" class="btn btn-outline-secondary" th:data-shift="${step}"
+                        th:aria-label="|${part} ${step} minutes|" th:text="${step < 0 ? '−5m' : '+5m'}"></button>
+            </div>
+        </div>
+        <div class="d-flex gap-1 flex-wrap align-items-center my-2">
+            <button type="button" class="btn btn-sm btn-outline-secondary" data-full-gap>Full gap</button>
+            <button th:each="minutes : ${ {5,15,30,60} }" type="button" class="btn btn-sm btn-outline-secondary"
+                    th:data-length="${minutes}" th:text="|${minutes}m|"></button>
+        </div>
+        <output class="fw-semibold font-monospace" data-coverage-duration aria-live="polite"></output>
+        <p class="small text-body-secondary mb-0">Time is added to this day’s entry. Existing notes and status are kept.</p>
+    </fieldset>
 </main>
+<script defer th:src="@{/js/time-coverage.js}"></script>
 </body>
 </html>

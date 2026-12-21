@@ -1,7 +1,7 @@
 (() => {
     const picker = document.getElementById("entry-link-picker");
     if (!picker) return;
-    const sourceDate = document.getElementById("topicEntryDate") || document.getElementById("entryDatePicker");
+    const sourceDate = document.getElementById("entry-date") || document.getElementById("topicEntryDate") || document.getElementById("entryDatePicker");
     const date = document.getElementById("entry-link-date");
     const query = document.getElementById("entry-link-query");
     const message = document.getElementById("entry-link-message");
@@ -41,11 +41,18 @@
         input.type = "hidden";
         input.name = "linkEntryIds";
         input.value = item.dataset.entryId;
-        item.append(element("span", entry.name + " · " + entry.date, "text-break"), input,
+        item.append(element("span", entry.label ?? (entry.name + " · " + entry.date), "text-break"), input,
             button("Undo", "btn btn-sm btn-outline-secondary"));
         pending.append(item);
         selected.add(item.dataset.entryId);
     }
+
+    pending.addEventListener("restore-entry-links", event => {
+        selected.clear();
+        pending.replaceChildren();
+        for (const row of event.detail) add(row);
+        if (picker.open) refresh();
+    });
 
     pending.addEventListener("click", event => {
         const undo = event.target.closest("button");

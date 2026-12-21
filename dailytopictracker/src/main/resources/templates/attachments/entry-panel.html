@@ -1,0 +1,53 @@
+<th:block xmlns:th="http://www.thymeleaf.org" th:fragment="panel">
+    <dtt-entry-files id="entry-attachments" hidden class="text-start border-top mt-2 pt-2"
+                     th:with="limit=${@attachmentSettings.limitMiB()}" th:data-limit="${limit}"
+                     th:data-base="@{/attachments/entry/}">
+        <div class="d-flex flex-wrap gap-2 align-items-center mb-2">
+            <strong>Entry attachments</strong>
+            <a class="small ms-auto" data-manage-files target="_blank" rel="noopener">Manage in new tab ↗</a>
+            <button type="button" class="btn-close" aria-label="Collapse attachments" data-hide-files></button>
+        </div>
+        <div class="d-flex flex-wrap gap-2 align-items-center">
+            <input type="file" class="form-control form-control-sm flex-grow-1 w-auto mw-100"
+                   aria-label="Choose entry attachments" multiple>
+            <button type="button" class="btn btn-sm btn-primary" data-send-files disabled>Upload</button>
+            <button type="button" class="btn btn-sm btn-outline-secondary" data-clear-files hidden>Clear selection</button>
+        </div>
+        <div class="form-text" th:text="|${limit} MiB per file. Uploads are saved immediately, separately from the entry form.|"></div>
+        <div class="small fw-semibold mt-1" data-files-pending hidden>Upload or clear these files before leaving.</div>
+        <ul class="small text-break mt-1 mb-1 ps-3" data-file-results aria-live="polite"></ul>
+        <div data-file-list></div>
+        <div class="mt-2" data-file-viewer hidden>
+            <div class="d-flex flex-wrap gap-2 align-items-center mb-1">
+                <strong class="me-auto text-break" data-file-title></strong>
+                <button type="button" class="btn btn-sm btn-outline-secondary" data-mode="auto">Preview</button>
+                <button type="button" class="btn btn-sm btn-outline-secondary" data-mode="text">Text</button>
+                <button type="button" class="btn btn-sm btn-outline-secondary" data-mode="hex">Hex</button>
+                <button type="button" class="btn-close" data-hide-preview aria-label="Close preview"></button>
+            </div>
+            <div data-file-preview style="max-height:45vh;overflow:auto"></div>
+        </div>
+    </dtt-entry-files>
+    <script type="module" th:src="@{/js/entry-attachments.js}"></script>
+</th:block>
+
+<div xmlns:th="http://www.thymeleaf.org" th:fragment="listing" th:data-file-count="${total}">
+    <p class="small my-2" th:if="${page.files().isEmpty()}">No attachments on this page.</p>
+    <ul class="list-group list-group-flush small overflow-auto" style="max-height:32vh">
+        <li th:each="file : ${page.files()}" class="list-group-item d-flex align-items-center gap-2 px-1">
+            <a data-preview-file th:href="@{/attachments/file/{id}(id=${file.id()})}" target="_blank" rel="noopener"
+               class="d-flex flex-grow-1 align-items-center gap-2 text-break" style="min-width:0">
+                <img th:if="${file.image()}" th:src="@{/attachments/file/{id}/content(id=${file.id()})}" loading="lazy"
+                     class="rounded object-fit-contain" width="50" height="50" alt="">
+                <span th:text="${file.filename()}"></span>
+            </a>
+            <a th:href="@{/attachments/file/{id}/download(id=${file.id()})}" title="Download" download>Download</a>
+        </li>
+    </ul>
+    <div class="d-flex gap-2 align-items-center">
+        <button type="button" class="btn btn-sm btn-link px-0" data-file-page=""
+                th:text="${latest ? 'Latest files' : 'Refresh files'}"></button>
+        <button th:if="${page.older() != null}" type="button" class="btn btn-sm btn-link px-0"
+                th:data-file-page="${page.older()}">Older files</button>
+    </div>
+</div>

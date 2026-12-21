@@ -92,6 +92,18 @@ public class TrackerQuickAddService {
         return creditIdle(topic, idle, credited);
     }
 
+    public record IntervalResult(long entryId, long seconds) {}
+
+    @Transactional
+    public IntervalResult addInterval(Long topicId, String name, Long categoryId, LocalDate date, long start, long end) {
+        var period = idleClock.claimGap(date, start, end);
+        Topic topic = selectTopic(topicId, name, categoryId, null);
+        timeCredits.creditIdleDays(topic.getId(), new IdleClock.Claim(start, end), period);
+        Entry saved = findEntry(topic.getId(), date);
+        if (saved == null) throw new ResponseStatusException(HttpStatus.CONFLICT, "Could not locate the entry.");
+        return new IntervalResult(saved.getId(), (end - start) / 1000);
+    }
+
     @Transactional
     public Result repeat(long topicId, Long listId, IdleClock.Claim idle) {
         if (idle == null) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Choose an idle interval.");
