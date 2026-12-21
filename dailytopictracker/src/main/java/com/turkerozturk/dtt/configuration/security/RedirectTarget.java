@@ -7,6 +7,7 @@ public enum RedirectTarget {
     TOPICS("/topics"),
     ENTRIES("/entries"),
     TRACKER("/entry-filter/form"),
+    UPCOMING("/entry-filter/upcoming"),
     REPORT("/reports/all"),
     SUMMARY("/entries/entry-summary-report");
 
@@ -25,7 +26,7 @@ public enum RedirectTarget {
             return HOME; // default
         }
         try {
-            return RedirectTarget.valueOf(value.toUpperCase());
+            return RedirectTarget.valueOf(value.trim().toUpperCase(java.util.Locale.ROOT));
         } catch (IllegalArgumentException ex) {
             return HOME; // default on invalid value
         }

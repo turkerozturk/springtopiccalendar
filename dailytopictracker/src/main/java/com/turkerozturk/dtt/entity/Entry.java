@@ -55,6 +55,16 @@ public class Entry {
     // status (0=not marked, 1=done, 2=warning)
     private Integer status;
 
+    // SQLite captures this once for every write path, including Quick Commands and direct SQL.
+    @Column(name = "weight_snapshot", insertable = false, updatable = false)
+    @lombok.Setter(lombok.AccessLevel.NONE)
+    private Integer weightSnapshot;
+
+    @Transient
+    public int getEffectiveWeight() {
+        return weightSnapshot != null ? weightSnapshot : topic.getWeight();
+    }
+
     @Column(name = "duration_seconds")
     private Long durationSeconds;
 

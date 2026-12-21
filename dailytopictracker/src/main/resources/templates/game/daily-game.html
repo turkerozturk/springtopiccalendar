@@ -104,8 +104,8 @@
                     <div><dt>Not Marked</dt><dd th:text="${board.score.unmarked}">0</dd></div>
                     <div><dt>Warning</dt><dd th:text="${board.score.warning}">0</dd></div>
                 </dl>
-                <p class="small text-body-secondary mb-0">Each Done entry earns its topic weight plus one, with a minimum of zero.
-                    Counts and points use all entries on this date and reflect subsequent edits.</p>
+                <p class="small text-body-secondary mb-0">Each Done entry earns its saved weight plus one, with a minimum of zero.
+                    The first Done saves the weight. Later changes to topic weight do not change past points.</p>
             </section>
         </div>
     </div>

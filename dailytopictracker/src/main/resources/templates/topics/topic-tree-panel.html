@@ -46,7 +46,8 @@
         <p th:if="${!topicTags.isEmpty()}" class="small mb-2">
             <span th:each="tag : ${topicTags}" class="badge text-bg-light me-1" th:text="${tag}">Tag</span>
         </p>
-        <div th:if="${!#strings.isEmpty(descriptionHtml)}" th:utext="${descriptionHtml}"></div>
+        <button th:replace="~{fragments/application-tools :: topicLinks}"></button>
+        <div data-topic-text th:if="${!#strings.isEmpty(descriptionHtml)}" th:utext="${descriptionHtml}"></div>
         <p th:if="${#strings.isEmpty(descriptionHtml)}" class="text-body-secondary">No description.</p>
     </section>
 </section>

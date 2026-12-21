@@ -147,13 +147,13 @@ public class DayViewRestController {
 
             List<Entry> weightedEntries = new ArrayList<>();
             for(Entry e : allEntriesByCategoryAndOneDay) {
-                if(e.getTopic().getWeight() >= 0) {
+                if(e.getEffectiveWeight() >= 0) {
                     weightedEntries.add(e);
                 } else {
                     Topic topic = e.getTopic();
 
                     reportForNegativeWeight.append(String.format(stringFormatSb.toString(),
-                            topic.getWeight(),
+                            e.getEffectiveWeight(),
                             e.getStatus(),
                             topic.getId(),
                             topic.getName(),
@@ -179,15 +179,15 @@ public class DayViewRestController {
                 for(Entry entry : weightedEntries) {
 
                     Topic topic = entry.getTopic();
-                    if(topic.getWeight() > 0) {
+                    if(entry.getEffectiveWeight() > 0) {
                         if(entry.getStatus().equals(1)) {
 
-                            totalWeight += topic.getWeight();
-                            categoryWeight += topic.getWeight();
+                            totalWeight += entry.getEffectiveWeight();
+                            categoryWeight += entry.getEffectiveWeight();
                         }
 
                         reportForPositiveWeight.append(String.format(stringFormatSb.toString(),
-                                topic.getWeight(),
+                                entry.getEffectiveWeight(),
                                 entry.getStatus(),
                                 topic.getId(),
                                 topic.getName(),
@@ -201,9 +201,9 @@ public class DayViewRestController {
                         );
 
 
-                    } else if(topic.getWeight() == 0) {
+                    } else if(entry.getEffectiveWeight() == 0) {
                         reportForZeroWeight.append(String.format(stringFormatSb.toString(),
-                                topic.getWeight(),
+                                entry.getEffectiveWeight(),
                                 entry.getStatus(),
                                 topic.getId(),
                                 topic.getName(),

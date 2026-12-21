@@ -1,14 +1,18 @@
 <th:block xmlns:th="http://www.thymeleaf.org" th:fragment="tools">
+    <script defer th:src="@{/js/topic-links.js}" th:data-topics="@{/topics}"
+            th:data-failed="#{topic.links.failed}" th:data-choose="#{topic.links.choose}"></script>
     <span hidden data-session-writes th:data-token="@{/session/write-token}" th:data-login="@{/login}"></span>
     <script defer th:src="@{/js/session-writes.js(v=2)}"></script>
-    <th:block th:replace="~{fragments/stopwatches :: panel}"></th:block>
+    <div class="dtt-timer-panels">
+        <th:block th:replace="~{fragments/stopwatches :: panel}"></th:block>
+        <th:block th:replace="~{fragments/countdown :: widget}"></th:block>
+        <th:block th:replace="~{fragments/idle-clock :: panel}"></th:block>
+    </div>
     <script th:if="${@voiceSettings.dictationEnabled()}" defer th:src="@{/js/dictation.js}"></script>
-    <th:block th:replace="~{fragments/countdown :: widget}"></th:block>
-    <th:block th:replace="~{fragments/idle-clock :: panel}"></th:block>
     <link rel="stylesheet" th:href="@{/css/topic-finder.css(v=2)}">
     <dialog th:replace="~{view-tracker/quick-add :: dialog}"></dialog>
     <script defer th:src="@{/js/tracker-highlights.js}"></script>
-    <script defer th:src="@{/js/tracker-quick-add.js(v=11)}"></script>
+    <script defer th:src="@{/js/tracker-quick-add.js(v=12)}"></script>
 </th:block>
 
 <button xmlns:th="http://www.thymeleaf.org" th:fragment="finderButton(classes)" type="button"
@@ -16,3 +20,7 @@
         aria-haspopup="dialog" aria-keyshortcuts="/" title="Find or add topic (/)">
     <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
 </button>
+
+<button xmlns:th="http://www.thymeleaf.org" th:fragment="topicLinks" type="button"
+        class="btn btn-sm btn-outline-primary" data-topic-links-toggle aria-pressed="false"
+        th:text="#{topic.links}" th:title="#{topic.links.hint}" hidden>Topic links</button>

@@ -60,7 +60,9 @@
         </ul>
     </section>
     <div th:if="${!markdownDescription.isBlank()}">
-        <h3 class="h6">Description</h3>
-        <div class="topic-overview-description" th:utext="${markdownDescription}"></div>
+        <div class="d-flex gap-2 align-items-center mb-2"><h3 class="h6 mb-0">Description</h3>
+            <button th:replace="~{fragments/application-tools :: topicLinks}"></button>
+        </div>
+        <div data-topic-text class="topic-overview-description" th:utext="${markdownDescription}"></div>
     </div>
 </section>

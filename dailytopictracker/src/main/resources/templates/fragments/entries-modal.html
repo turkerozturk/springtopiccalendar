@@ -24,6 +24,7 @@
         <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
             <span class="small text-body-secondary" th:text="|${rows.size()} entries|"></span>
             <div class="d-flex flex-wrap gap-2">
+                <button th:replace="~{fragments/application-tools :: topicLinks}"></button>
                 <button type="button" class="btn btn-sm btn-outline-primary" data-day-summary-copy
                         th:if="${!rows.isEmpty()}">Copy table</button>
                 <a class="btn btn-sm btn-outline-secondary" th:href="${pdfUrl}">Download PDF</a>
@@ -45,7 +46,7 @@
                         <span class="badge rounded-pill mb-1"
                               th:classappend="${row.entryStatus == 1 ? 'text-bg-success' : (row.entryStatus == 2 ? 'text-bg-warning' : 'text-bg-secondary')}"
                               th:text="${row.entryStatus == 1 ? 'Done' : (row.entryStatus == 2 ? 'Warning' : 'Not marked')}"></span>
-                        <div class="tracker-day-summary-note text-break" th:utext="${row.noteContent}"></div>
+                        <div data-topic-text class="tracker-day-summary-note text-break" th:utext="${row.noteContent}"></div>
                     </td>
                     <td class="text-end text-nowrap font-monospace" th:text="${row.durationLabel}"></td>
                 </tr>
@@ -57,9 +58,14 @@
         </div>
     </div>
     <footer class="modal-footer justify-content-between bg-body-tertiary">
-        <div class="fw-semibold d-flex align-items-center flex-wrap gap-2">
-            <span>Total duration</span>
-            <output class="font-monospace" data-day-summary-total th:text="${totalDuration}"></output>
+        <div>
+            <div class="fw-semibold">Sum of entry times
+                <output class="font-monospace" data-day-summary-total th:text="${totalDuration}"></output>
+            </div>
+            <div class="fw-semibold">Time without overlaps
+                <output class="font-monospace" data-day-summary-recorded th:text="${recordedDuration}"></output>
+            </div>
+            <div class="small text-body-secondary">The second figure counts only intervals with known start and end times.</div>
         </div>
         <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
         <span class="w-100 small text-body-secondary" role="status" data-day-summary-feedback hidden></span>

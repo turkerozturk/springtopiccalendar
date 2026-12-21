@@ -5,6 +5,8 @@
     const modal = document.getElementById("statusModal");
     const key = "dtt.countdown." + widget.dataset.scope;
     const tabId = runId();
+    const watchKey = key + ".watch-audio";
+    let watch;
     const defaultSeconds = Number(widget.dataset.defaultSeconds);
     let storageAvailable = true;
     let state = readState();
@@ -107,22 +109,23 @@
         const sound = actions.querySelector("[data-countdown-sound]");
         stop.hidden = !timer || Boolean(result);
         reset.hidden = !timer;
-        save.hidden = !result || elapsed(timer) < 1;
+        save.hidden = !result || timer.keepIdle || elapsed(timer) < 1;
         const soundActive = timer?.audioOwner === tabId && !audioFailed && audio?.state === "running";
         sound.hidden = !alarmEnabled || !timer || timer.phase === "stopped" || soundActive;
         setText(sound, timer?.phase === "finished" ? "Play completion audio" : "Enable sound");
         actions.querySelector("[data-countdown-silence]").hidden = !(ringing || pendingAlarm || cue || runningSequence) || !timer;
         stop.disabled = reset.disabled = save.disabled = saving || reserving;
-        setText(reset, result ? "Discard" : "Reset");
+        setText(reset, result ? (timer.keepIdle ? "Close" : "Discard") : "Reset");
     }
 
     function render() {
+        window.dttStopwatches?.setCountdown(state);
         widget.hidden = !state;
         if (state) {
             setText(widget.querySelector("[data-countdown-topic]"), state.title);
             const date = widget.querySelector("[data-countdown-date]");
             date.dateTime = state.localDate;
-            setText(date, state.localDate);
+            setText(date, state.localDate + (state.keepIdle ? " · " + widget.dataset.passive : ""));
             renderControls(widget, state);
         }
         const matched = state && currentEntry && String(currentEntry.id) === String(state.id) ? state : null;
@@ -213,7 +216,7 @@
         return clip;
     }
 
-    function startCue(clip, phase, offset = 0) {
+    function startCue(clip, phase, offset = 0, owner = null) {
         if (!clip.buffer || clip.buffer.duration <= 0 || (!clip.loop && offset >= clip.buffer.duration)) return null;
         const source = audio.createBufferSource();
         source.buffer = clip.buffer;
@@ -232,9 +235,75 @@
             };
         });
         source.start(0, source.loop ? offset % clip.buffer.duration : offset);
-        cue = playing;
+        if (owner) owner.source = source;
+        else cue = playing;
         render();
         return playing;
+    }
+
+    // A playback request belongs to this tab. A polling response must never start audio.
+    function ownerToken() {
+        try { return localStorage.getItem(watchKey); }
+        catch { return watch?.token; }
+    }
+
+    function muteWatch() {
+        const old = watch;
+        if (!old) return;
+        watch = null;
+        old.abort.abort();
+        old.source?.disconnect();
+        old.source?.stop();
+        if (ownerToken() === old.token) {
+            try { localStorage.removeItem(watchKey); } catch { /* local playback only */ }
+        }
+        document.dispatchEvent(new Event("dtt-watch-sound"));
+    }
+
+    async function playWatch(timer) {
+        const Audio = window.AudioContext || window.webkitAudioContext;
+        if (!Audio || !alarmEnabled || state?.phase === "running") return false;
+        muteWatch();
+        silence();
+        const token = timer.runId + ":" + tabId;
+        const owner = { token, runId: timer.runId, abort: new AbortController() };
+        watch = owner;
+        const signal = owner.abort.signal;
+        let shared = false;
+        try {
+            localStorage.setItem(watchKey, token);
+            shared = true;
+        } catch { /* Web Locks can still prevent overlapping audio. */ }
+        document.dispatchEvent(new Event("dtt-watch-sound"));
+        const current = () => watch === owner && (!shared || ownerToken() === token);
+        async function play() {
+            if (!current()) return true;
+            const music = loadCue(timer, "DURING", signal);
+            const start = await loadCue(timer, "START", signal);
+            if (!current()) return true;
+            await startCue(start, "START", 0, owner)?.ended;
+            let clip = await music;
+            while (current() && clip.buffer) {
+                const playing = startCue(clip, "DURING", 0, owner);
+                if (!playing) break;
+                await playing.ended;
+                if (!current() || !clip.shuffle) break;
+                clip = await loadCue({ ...timer, cuePreviousTrack: clip.track }, "DURING", signal);
+            }
+            return Boolean(start.buffer || clip.buffer);
+        }
+        try {
+            audio ??= new Audio();
+            await audio.resume();
+            if (audio.state !== "running") return false;
+            // Use the countdown audio lock too. The previous owner disconnects before we start.
+            return navigator.locks ? await navigator.locks.request(key + ".audio",
+                shared ? { signal } : { ifAvailable: true }, lock => lock ? play() : false) : await play();
+        } catch {
+            return signal.aborted;
+        } finally {
+            if (watch === owner) muteWatch();
+        }
     }
 
     async function playRunning() {
@@ -407,6 +476,9 @@
         const Audio = window.AudioContext || window.webkitAudioContext;
         const timer = state;
         if (!alarmEnabled || !Audio || !timer) return;
+        if (timer.phase === "paused" && ownerToken()) return;
+        muteWatch();
+        try { localStorage.removeItem(watchKey); } catch { /* no shared state */ }
         try {
             audio ??= new Audio();
             await audio.resume();
@@ -498,6 +570,7 @@
         const durationMs = previous?.remainingMs ?? (entry.countdownSeconds ?? defaultSeconds) * 1000;
         const id = previous?.runId ?? runId();
         const reservationId = runId();
+        const keepIdle = previous ? Boolean(previous.keepIdle) : Boolean(window.dttStopwatches?.keepIdle(entry.topicId));
         reserving = true;
         render();
         try {
@@ -507,7 +580,7 @@
             }
             const response = await window.dttSession.write(widget.dataset.timersUrl + "/countdown", {
                 method: "POST", headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ runId: reservationId, entryId: Number(previous?.id ?? entry.id), seconds: Math.ceil(durationMs / 1000) })
+                body: JSON.stringify({ runId: reservationId, keepIdle, entryId: Number(previous?.id ?? entry.id), seconds: Math.ceil(durationMs / 1000) })
             });
             if (response.status === 409) {
                 errorMessage = "Stop all active stopwatches or the other countdown first.";
@@ -518,7 +591,7 @@
             if (!response.ok) throw new Error();
             const { deadline } = await response.json();
             document.dispatchEvent(new Event("dtt-timer-changed"));
-            storeState({ ...(previous ?? { ...entry, runId: id, durationMs, remainingMs: durationMs, intervals: [],
+            storeState({ ...(previous ?? { ...entry, keepIdle, runId: id, durationMs, remainingMs: durationMs, intervals: [],
                 cueStage: "START", cueOffset: 0 }), reservationId, phase: "running", deadline: deadline - (Math.ceil(durationMs / 1000) * 1000 - durationMs) });
             void enableSound();
         } catch (error) {
@@ -533,7 +606,7 @@
     async function saveTime() {
         const timer = state;
         const seconds = timer ? elapsed(timer) : 0;
-        if (saving || seconds < 1 || !["stopped", "finished"].includes(timer.phase)) return;
+        if (saving || timer?.keepIdle || seconds < 1 || !["stopped", "finished"].includes(timer.phase)) return;
         const check = new CustomEvent("countdown-before-save", { cancelable: true, detail: { id: timer.id } });
         if (!document.dispatchEvent(check)) return;
 
@@ -593,6 +666,14 @@
     }
 
     window.dttCountdown = {
+        soundEnabled: alarmEnabled,
+        playWatch,
+        muteWatch,
+        get audibleWatch() { return watch?.runId; },
+        hasAudio() {
+            return Boolean(watch || ringing || pendingAlarm || (state?.phase === "running" && state.audioOwner)
+                || window.dttStopwatches?.hasRun(ownerToken()?.split(":")[0]));
+        },
         async beforeStopwatch() {
             tick();
             if (reserving || state?.phase === "running") return false;
@@ -606,6 +687,12 @@
     };
 
     window.addEventListener("storage", event => {
+        if (event.key === watchKey) {
+            const token = ownerToken();
+            if (watch && token !== watch.token) muteWatch();
+            if (token && !watch && (audioLease || ringing || pendingAlarm)) silence();
+            return;
+        }
         if (event.key !== key) return;
         const previousRun = state?.runId;
         state = readState();
@@ -613,6 +700,7 @@
         syncAudio(previousRun);
     });
     window.addEventListener("pagehide", () => {
+        muteWatch();
         if (!ownsAudio(state)) return;
         const offset = cueOffset(state);
         silence();

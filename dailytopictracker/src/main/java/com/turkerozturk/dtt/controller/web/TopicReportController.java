@@ -237,7 +237,7 @@ public class TopicReportController {
         Iterator<DatedTopicViewModel> iterator = allItems.iterator();
         while (iterator.hasNext()) {
             DatedTopicViewModel t = iterator.next();
-            if (t.getTopic().getWeight() < 0) {
+            if (t.getWeight() < 0) {
                 negativeWeightItems.add(t);
                 iterator.remove(); // Güvenli şekilde siler
             }
@@ -377,7 +377,7 @@ public class TopicReportController {
         Iterator<DatedTopicViewModel> iterator = allItems.iterator();
         while (iterator.hasNext()) {
             DatedTopicViewModel t = iterator.next();
-            if (t.getTopic().getWeight() < 0) {
+            if (t.getWeight() < 0) {
                 negativeWeightItems.add(t);
                 iterator.remove(); // Güvenli şekilde siler
             }
@@ -438,7 +438,7 @@ public class TopicReportController {
             sb.append(d.getTopic().getCategory().getName()); // ilk 10 karakter
             sb.append("\t");
 
-            sb.append(d.getTopic().getWeight()); // 2 basamaga tamamlansin yani zero padding.
+            sb.append(d.getWeight()); // 2 basamaga tamamlansin yani zero padding.
             sb.append("\t");
 
             sb.append(d.getDateLocal()); // 2025-08-25 Mon formatinda olsun.
@@ -607,7 +607,7 @@ public class TopicReportController {
             table.addCell(fitTextToCell(d.getTopic().getCategory().getName(), cellFont, 90f));
 
             // Weight
-            PdfPCell cell3 = fitTextToCell(String.format("%02d", d.getTopic().getWeight()), cellFontCourier, 30f);
+            PdfPCell cell3 = fitTextToCell(String.format("%02d", d.getWeight()), cellFontCourier, 30f);
             cell3.setHorizontalAlignment(Element.ALIGN_CENTER);
             cell3.setVerticalAlignment(Element.ALIGN_MIDDLE);
             table.addCell(cell3);

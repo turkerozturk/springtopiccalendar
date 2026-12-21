@@ -8,6 +8,8 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.ConnectionCallback;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
@@ -41,6 +43,25 @@ public class TopicListService {
         this.jdbc = jdbc;
         this.timeZone = timeZone;
         this.locale = Locale.forLanguageTag(language);
+    }
+
+    public record LinkTarget(long id, String name, String category) {}
+
+    public List<LinkTarget> linkTargets(Long profileId, List<Long> ids) {
+        if (ids != null && ids.isEmpty()) return List.of();
+        String query = """
+                SELECT t.id, t.name, c.name
+                FROM topics t JOIN categories c ON c.id = t.category_id
+                WHERE c.is_archived = 0 AND trim(t.name) <> ''
+                AND (:profile IS NULL OR c.id IN (SELECT category_id FROM category_profile_categories WHERE profile_id = :profile))
+                """;
+        var params = new MapSqlParameterSource("profile", profileId);
+        if (ids != null) {
+            query += " AND t.id IN (:ids)";
+            params.addValue("ids", ids);
+        }
+        return new NamedParameterJdbcTemplate(jdbc).query(query + " ORDER BY t.id", params,
+                (row, index) -> new LinkTarget(row.getLong(1), row.getString(2), row.getString(3)));
     }
 
     public record TopicRow(long id, String name, String categoryName, boolean pinned, int weight, String iconKey) {}

@@ -8,6 +8,11 @@
     const destination = form.querySelector("#tracker-quick-add-destination");
     const idleCaption = form.querySelector("[data-idle-claim]");
     const repeat = form.querySelector("[data-idle-repeat]");
+    const pin = form.querySelector("[data-idle-pin]");
+    const shortcuts = form.querySelector("[data-idle-shortcuts]");
+    const pinKey = "dtt.idle-pins." + document.getElementById("dtt-idle")?.dataset.scope;
+    let pinned = new Set();
+    let shortcutsRequest;
     const splitSection = form.querySelector("[data-idle-split]");
     const splitToggle = form.querySelector("[data-idle-split-toggle]");
     const splitPlan = form.querySelector("[data-idle-split-plan]");
@@ -49,11 +54,58 @@
         };
     }
 
+    // Only remember IDs locally. A renamed, archived or out-of-profile topic must not leave a stale button.
+    async function loadShortcuts() {
+        shortcutsRequest?.abort();
+        shortcuts.replaceChildren();
+        pinned = new Set();
+        if (!idleClaim) return;
+        const request = shortcutsRequest = new AbortController();
+        try {
+            const ids = JSON.parse(localStorage.getItem(pinKey) || "[]");
+            pinned = new Set(ids.filter(Number.isSafeInteger));
+            if (!pinned.size) return;
+            const query = new URLSearchParams({ ids: [...pinned].join(",") });
+            const response = await fetch(shortcuts.dataset.url + "?" + query, { signal: request.signal, cache: "no-store" });
+            if (!response.ok) throw new Error();
+            const rows = await response.json();
+            if (request.signal.aborted) return;
+            for (const row of rows) {
+                if (row.id === idleClaim.lastTarget?.id) continue;
+                const button = document.createElement("button");
+                button.type = "button";
+                button.className = "btn btn-sm btn-outline-primary text-break me-1 mb-2";
+                button.textContent = shortcuts.dataset.label.replace("{0}", () => row.name) + " · " + row.category;
+                button.addEventListener("click", () => void saveSelection(false, row.id));
+                shortcuts.append(button);
+            }
+            updateActions();
+        } catch {
+            if (!request.signal.aborted) status.textContent = pin.dataset.error;
+        }
+    }
+    pin.addEventListener("click", () => {
+        if (!selectedOption || !idleClaim || busy) return;
+        const id = Number(selectedOption.dataset.topicId);
+        const next = new Set(pinned);
+        if (!next.delete(id)) next.add(id);
+        try {
+            localStorage.setItem(pinKey, JSON.stringify([...next]));
+            void loadShortcuts();
+            updateActions();
+        } catch { status.textContent = pin.dataset.error; }
+    });
+
     function updateActions() {
         const hasTopic = selectedOption || (canCreate && categories.value);
         go.disabled = busy || !selectedOption || Boolean(splitMode());
         repeat.hidden = !idleClaim?.lastTarget || Boolean(splitMode());
         repeat.disabled = busy;
+        pin.hidden = !idleClaim || !selectedOption || Boolean(splitMode());
+        pin.disabled = busy;
+        pin.textContent = pinned.has(Number(selectedOption?.dataset.topicId)) ? pin.dataset.unpin : pin.dataset.pin;
+        shortcuts.hidden = !idleClaim || !shortcuts.childElementCount || Boolean(splitMode()) || Boolean(name.value.trim());
+        for (const button of shortcuts.children) button.disabled = busy;
         if (!repeat.hidden) repeat.textContent = repeat.dataset.label.replace("{0}", idleClaim.lastTarget.name ?? "#" + idleClaim.lastTarget.id);
         splitPlan.hidden = !splitMode();
         splitToggle.disabled = busy || idleClaim?.acrossDays || captured() < 2;
@@ -315,6 +367,7 @@
             idleCaption.textContent = "Idle time to add · " + window.dttDuration(seconds)
                 + (idleClaim.acrossDays ? " · Multiple days. Choose one topic." : "");
         }
+        void loadShortcuts();
         dialog.showModal();
         updateActions();
         const savedChoiceForOpen = savedChoice;
@@ -343,6 +396,7 @@
         if (busy) event.preventDefault();
     });
     dialog.addEventListener("close", () => {
+        shortcutsRequest?.abort();
         idleClaim = null;
         allocations = [];
         amountsEdited = false;
@@ -401,8 +455,8 @@
     });
     repeat.addEventListener("click", () => { void saveSelection(true); });
 
-    async function saveSelection(repeating) {
-        if (busy || (repeating ? repeat.hidden : submit.disabled)) return;
+    async function saveSelection(repeating, shortcutId = null) {
+        if (busy || (shortcutId != null ? shortcuts.hidden : repeating ? repeat.hidden : submit.disabled)) return;
         const isSplit = !repeating && Boolean(splitMode());
         busy = true;
         name.disabled = true;
@@ -420,7 +474,8 @@
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify(isSplit ? { listId, idle, allocations: allocations.map(
                     ({ topicId, name, categoryId, seconds }) => ({ topicId, name, categoryId, seconds })) }
-                    : repeating ? { topicId: idleClaim.lastTarget.id, listId, idle } : { ...selection(), listId, idle })
+                    : repeating ? { topicId: idleClaim.lastTarget.id, listId, idle }
+                    : shortcutId != null ? { topicId: shortcutId, listId, idle } : { ...selection(), listId, idle })
             });
             if (response.status === 422) {
                 status.textContent = "Idle time changed. Close this dialog and use + to select the current time.";

@@ -100,6 +100,12 @@ public class TopicWebController {
         this.attachments = attachments;
     }
 
+    @GetMapping("/link-targets")
+    @ResponseBody
+    public List<TopicListService.LinkTarget> linkTargets(@RequestParam(required = false) List<Long> ids) {
+        return topicListService.linkTargets(profileService.getActiveProfileId().orElse(null), ids);
+    }
+
     @PostMapping("/{id}/weight")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void updateWeight(@PathVariable long id, @RequestParam int weight) {

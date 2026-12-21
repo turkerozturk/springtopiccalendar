@@ -116,7 +116,7 @@ public class ReportRestController {
         // --- SQL sorgusu ---
         String sql = """
             select count(*) as counter,
-                   sum(topics.weight) as score,
+                   sum(coalesce(entries.weight_snapshot, topics.weight)) as score,
                    category_groups.name as categoryGroupName
             from entries
             left join topics on entries.topic_id = topics.id
@@ -125,7 +125,7 @@ public class ReportRestController {
             where 
                 entries.date_millis_ymd between ? and ? 
                 and categories.is_archived = 0
-                and topics.weight > 0
+                and coalesce(entries.weight_snapshot, topics.weight) > 0
             group by categoryGroupName
             order by score desc, counter desc
         """;

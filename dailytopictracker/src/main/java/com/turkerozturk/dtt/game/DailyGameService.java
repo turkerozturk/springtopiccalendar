@@ -43,7 +43,7 @@ public class DailyGameService {
         Map<String, Object> dates = dayParams(day);
         boolean closed = closed(dates);
         Score score = jdbc.queryForObject("""
-                SELECT coalesce(sum(CASE WHEN e.status = 1 THEN max(0, t.weight + 1) ELSE 0 END), 0) AS points,
+                SELECT coalesce(sum(CASE WHEN e.status = 1 THEN max(0, coalesce(e.weight_snapshot, t.weight) + 1) ELSE 0 END), 0) AS points,
                        count(*) AS total,
                        count(CASE WHEN e.status = 1 THEN 1 END) AS done,
                        count(CASE WHEN e.status = 0 THEN 1 END) AS unmarked,

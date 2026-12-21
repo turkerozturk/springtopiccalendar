@@ -1,13 +1,7 @@
 #dtt-countdown {
-    position: fixed;
-    inset-inline-end: .5rem;
-    bottom: max(.5rem, env(safe-area-inset-bottom));
-    width: min(23rem, calc(100% - 1rem));
-    z-index: 1040;
-}
-
-body.modal-open #dtt-countdown {
-    display: none;
+    order: 1;
+    margin-inline-start: auto;
+    width: min(23rem, 100%);
 }
 
 #tracker-countdown-toggle,

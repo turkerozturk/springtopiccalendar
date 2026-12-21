@@ -2005,7 +2005,7 @@ new source repository URL is https://git.sheetjs.com/sheetjs/sheetjs*/-->
 
 
 <div th:replace="~{fragments/entries-modal :: shell}"></div>
-<script defer th:src="@{/js/tracker-day-summary.js}"></script>
+<script defer th:src="@{/js/tracker-day-summary.js(v=2)}"></script>
 <dialog id="tracker-weight-dialog" class="border rounded shadow p-3" aria-labelledby="tracker-weight-title">
     <form>
         <h2 id="tracker-weight-title" class="h5">Edit topic weight</h2>
@@ -2046,7 +2046,7 @@ new source repository URL is https://git.sheetjs.com/sheetjs/sheetjs*/-->
         <button type="submit" value="CLEAR" class="btn btn-sm btn-outline-danger">Move and clear time</button>
     </form>
 </dialog>
-<script defer th:src="@{/js/tracker-cell.js(v=15)}"></script>
+<script defer th:src="@{/js/tracker-cell.js(v=16)}"></script>
 <script defer th:src="@{/js/tracker-move.js}"></script>
 </body>
 </html>

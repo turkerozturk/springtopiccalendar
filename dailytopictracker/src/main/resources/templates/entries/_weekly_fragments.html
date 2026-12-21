@@ -10,7 +10,8 @@
              style="max-height:135px; object-fit:cover;" />
     </div>
     <div style="font-size:0.9rem; text-align:left; padding:12px;">
-        <p th:utext="${topic.descriptionAsHtml}">Topic description</p>
+        <button th:replace="~{fragments/application-tools :: topicLinks}"></button>
+        <div data-topic-text th:utext="${topic.descriptionAsHtml}">Topic description</div>
     </div>
 </div>
 

@@ -3,6 +3,7 @@ package com.turkerozturk.dtt.service;
 import com.turkerozturk.dtt.helper.TimerDaySettings.DayBoundary;
 import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Service;
 
 import java.time.Instant;
@@ -11,6 +12,8 @@ import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
+import java.util.OptionalLong;
 
 @Service
 @RequiredArgsConstructor
@@ -26,6 +29,25 @@ public class TimeCoverage {
     public record Row(Long entryId, String topic, String start, String end, long seconds) {}
     public record Block(boolean recorded, double percent, String label) {}
     public record Day(List<Row> rows, List<Block> blocks, long recordedSeconds, long unrecordedSeconds) {}
+
+    /** Only known intervals belonging to the selected entries. Unknown coverage is distinct from zero. */
+    public OptionalLong recordedSeconds(List<Long> entryIds) {
+        if (entryIds.isEmpty()) return OptionalLong.empty();
+        return new NamedParameterJdbcTemplate(db).query("""
+                SELECT started_at, ended_at FROM entry_time_intervals
+                WHERE entry_id IN (:ids) ORDER BY started_at, ended_at
+                """, Map.of("ids", entryIds), rows -> {
+            long through = Long.MIN_VALUE;
+            long millis = 0;
+            while (rows.next()) {
+                long start = Math.max(through, rows.getLong(1));
+                long end = rows.getLong(2);
+                if (end > start) millis += end - start;
+                through = Math.max(through, end);
+            }
+            return millis == 0 ? OptionalLong.empty() : OptionalLong.of(millis / 1000);
+        });
+    }
 
     public Day report(LocalDate date, DayBoundary boundary) {
         long start = boundary.start(date);

@@ -21,7 +21,7 @@ public class IdleClock {
         long now = System.currentTimeMillis();
         var period = days.current();
         return jdbc.queryForObject("""
-                SELECT CASE WHEN idle_since <= ? AND NOT EXISTS(SELECT 1 FROM entry_stopwatches)
+                SELECT CASE WHEN idle_since <= ? AND NOT EXISTS(SELECT 1 FROM entry_stopwatches WHERE keep_idle = 0)
                        THEN idle_since END AS idle_since, t.id, t.name
                 FROM idle_clock c LEFT JOIN topics t ON t.id = c.last_topic_id WHERE c.id = 1
                 """, (rs, i) -> {
@@ -49,7 +49,7 @@ public class IdleClock {
                 || (claim.through() - claim.since()) % 1000 != 0
                 || jdbc.update("""
                         UPDATE idle_clock SET idle_since = ?
-                        WHERE id = 1 AND idle_since = ? AND NOT EXISTS (SELECT 1 FROM entry_stopwatches)
+                        WHERE id = 1 AND idle_since = ? AND NOT EXISTS (SELECT 1 FROM entry_stopwatches WHERE keep_idle = 0)
                         """, claim.through(), claim.since()) != 1) {
             throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY, "Idle time has changed.");
         }

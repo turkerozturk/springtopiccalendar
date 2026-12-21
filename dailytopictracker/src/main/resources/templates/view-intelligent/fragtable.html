@@ -46,22 +46,22 @@ https://github.com/turkerozturk/springtopiccalendar
 
 
             <!--/* thymeleaf in satir no indeksi ozelligi(sifirdan baslar)*/-->
-            <td th:if="${item.topic.weight < 0}"
+            <td th:if="${item.weight < 0}"
                 th:text="${#numbers.formatInteger(iStats.index + 1, 3)}"
-                th:title="'Topic Weight = ' + ${item.topic.weight}"
-                th:classappend="${item.topic.weight} < 0 ? 'negative-weighted-entry' : ''">
+                th:title="'Weight = ' + ${item.weight}"
+                th:classappend="${item.weight} < 0 ? 'negative-weighted-entry' : ''">
             </td>
 
-            <td th:if="${item.topic.weight == 0}"
+            <td th:if="${item.weight == 0}"
                 th:text="${#numbers.formatInteger(iStats.index + 1, 3)}"
-                th:title="'Topic Weight = ' + ${item.topic.weight}"
-                th:classappend="${item.topic.weight} == 0 ? 'normal-weighted-entry' : ''">
+                th:title="'Weight = ' + ${item.weight}"
+                th:classappend="${item.weight} == 0 ? 'normal-weighted-entry' : ''">
             </td>
 
-            <td th:if="${item.topic.weight > 0}"
+            <td th:if="${item.weight > 0}"
                 th:text="${#numbers.formatInteger(iStats.index + 1, 3)}"
-                th:title="'Topic Weight = ' + ${item.topic.weight}"
-                th:classappend="${item.topic.weight} > 0 ? 'positive-weighted-entry' : ''">
+                th:title="'Weight = ' + ${item.weight}"
+                th:classappend="${item.weight} > 0 ? 'positive-weighted-entry' : ''">
             </td>
 
 

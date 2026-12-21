@@ -1,10 +1,26 @@
 <th:block xmlns:th="http://www.thymeleaf.org" th:fragment="panel">
-    <link rel="stylesheet" th:href="@{/css/stopwatches.css}">
+    <link rel="stylesheet" th:href="@{/css/stopwatches.css(v=2)}">
     <details id="dtt-stopwatches" class="border rounded shadow bg-body p-2"
-             th:data-url="@{/entry-timers}" hidden>
+             th:with="browserScope=${@countdownSettings.browserScope()}"
+             th:data-url="@{/entry-timers}" th:data-scope="${browserScope}"
+             th:data-play="#{timer.soundPlay}" th:data-mute="#{timer.soundMute}"
+             th:data-failed="#{timer.soundFailed}" th:data-passive="#{timer.noCredit}" hidden>
         <summary class="fw-semibold">Stopwatches <span data-stopwatch-count></span></summary>
         <ul class="list-unstyled mt-2 mb-0" data-stopwatch-list></ul>
         <p class="small mb-0" data-stopwatch-message role="status"></p>
     </details>
-    <script defer th:src="@{/js/stopwatches.js(v=3)}"></script>
+    <script defer th:src="@{/js/stopwatches.js(v=5)}"></script>
 </th:block>
+
+<div xmlns:th="http://www.thymeleaf.org" th:fragment="options" class="small text-start mt-1"
+     data-timer-options hidden>
+    <label class="d-flex align-items-center gap-2" th:title="#{timer.keepIdleHelp}">
+        <input type="checkbox" class="form-check-input mt-0" data-timer-keep-idle>
+        <span th:text="#{timer.keepIdle}"></span>
+    </label>
+    <label th:if="${@countdownSettings.alarmEnabled()}" class="d-flex align-items-center gap-2"
+           th:title="#{timer.soundHelp}">
+        <input type="checkbox" class="form-check-input mt-0" data-stopwatch-sound>
+        <span th:text="#{timer.sound}"></span>
+    </label>
+</div>

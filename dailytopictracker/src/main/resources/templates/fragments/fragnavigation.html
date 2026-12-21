@@ -12,6 +12,8 @@ https://github.com/turkerozturk/springtopiccalendar
 
             <!-- Sol tarafta logo veya Home -->
             <a class="navbar-brand" href="/">🏠 Home</a>
+            <a th:if="${hasTopics and trackerMode != 'upcoming'}" th:href="@{/entry-filter/upcoming}"
+               class="btn btn-sm btn-outline-light me-2">Upcoming</a>
 
             <th:block th:unless="${trackerQuickAdd == true}">
                 <button th:replace="~{fragments/application-tools :: finderButton('btn-outline-light ms-auto me-2')}"></button>

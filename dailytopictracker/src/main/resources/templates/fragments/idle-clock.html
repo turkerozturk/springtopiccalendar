@@ -1,5 +1,5 @@
 <th:block xmlns:th="http://www.thymeleaf.org" th:fragment="panel">
-    <link rel="stylesheet" th:href="@{/css/idle-clock.css}">
+    <link rel="stylesheet" th:href="@{/css/idle-clock.css(v=2)}">
     <aside id="dtt-idle" class="bg-body border rounded shadow-sm p-2" th:aria-label="#{idle.panel.title}" hidden
            th:with="browserScope=${@countdownSettings.browserScope()}, idleMinutes=${@idleSettings.minutes()},
                     alarm=${@idleSettings.alarm()}, speech=${@idleSettings.speech() and @voiceSettings.speechEnabled()}"
@@ -16,5 +16,5 @@
             <button type="button" class="btn btn-sm btn-outline-secondary" data-idle-sound hidden th:text="#{idle.panel.sound}">Enable sound</button>
         </div>
     </aside>
-    <script defer th:src="@{/js/idle-clock.js(v=4)}"></script>
+    <script defer th:src="@{/js/idle-clock.js(v=5)}"></script>
 </th:block>

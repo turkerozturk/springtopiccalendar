@@ -83,13 +83,13 @@ public class ChartRestController {
 
             List<Entry> weightedEntries = new ArrayList<>();
             for(Entry e : doneEntries) {
-                if(e.getTopic().getWeight() >= 0) {
+                if(e.getEffectiveWeight() >= 0) {
                     weightedEntries.add(e);
                 } else {
                     Topic topic = e.getTopic();
 
                     reportForNegativeWeight.append("<div style='text-align: left;'>");
-                    reportForNegativeWeight.append(topic.getWeight());
+                    reportForNegativeWeight.append(e.getEffectiveWeight());
 
                     reportForNegativeWeight.append("ⓘ");
                     reportForNegativeWeight.append("<a class='topic-name' ")
@@ -123,13 +123,13 @@ public class ChartRestController {
                 for(Entry entry : weightedEntries) {
 
                     Topic topic = entry.getTopic();
-                    if(topic.getWeight() > 0) {
-                        totalWeight += topic.getWeight();
-                        categoryWeight += topic.getWeight();
+                    if(entry.getEffectiveWeight() > 0) {
+                        totalWeight += entry.getEffectiveWeight();
+                        categoryWeight += entry.getEffectiveWeight();
 
                           //System.out.println(topic.getWeight() + "\t" +  topic.getName());
                         reportForPositiveWeight.append("<div style='text-align: left;'>");
-                        reportForPositiveWeight.append(topic.getWeight());
+                        reportForPositiveWeight.append(entry.getEffectiveWeight());
 
                         reportForPositiveWeight.append("ⓘ");
                         reportForPositiveWeight.append("<a class='topic-name' ")
@@ -149,9 +149,9 @@ public class ChartRestController {
                         reportForPositiveWeight.append("</a>");
 
                         reportForPositiveWeight.append("</div>");
-                    } else if(topic.getWeight() == 0) {
+                    } else if(entry.getEffectiveWeight() == 0) {
                         reportForZeroWeight.append("<div style='text-align: left;'>");
-                        reportForZeroWeight.append(topic.getWeight());
+                        reportForZeroWeight.append(entry.getEffectiveWeight());
 
                         reportForZeroWeight.append("ⓘ");
                         reportForZeroWeight.append("<a class='topic-name' ")

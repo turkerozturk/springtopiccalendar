@@ -411,7 +411,7 @@
             showDuration(entry.durationSeconds, entry.durationCount);
             attachmentCount.textContent = entry.attachmentCount > 0 ? " (" + entry.attachmentCount + ")" : "";
             opened.originalNote = editor.value;
-            window.dttStopwatches?.setEntry({ entryId: entry.id });
+            window.dttStopwatches?.setEntry({ entryId: entry.id, topicId });
             window.dttCountdown?.setEntry({ id: entry.id, topicId, localDate: dateLocal, title: title.textContent,
                 countdownSeconds: entry.countdownSeconds, alarmSound: entry.countdownAlarmSound });
             opened.focusAtEnd = Boolean(editor.value);

@@ -20,6 +20,9 @@
         <p class="mb-2 fw-semibold" data-idle-claim hidden></p>
         <button type="button" class="btn btn-sm btn-outline-primary mb-2" data-idle-repeat hidden
                 th:data-label="#{idle.repeat.label}" th:data-unavailable="#{idle.repeat.unavailable}"></button>
+        <button type="button" class="btn btn-sm btn-outline-secondary mb-2" data-idle-pin hidden
+                th:data-pin="#{idle.pin}" th:data-unpin="#{idle.unpin}" th:data-error="#{idle.pin.error}"></button>
+        <div data-idle-shortcuts hidden th:data-url="@{/topics/link-targets}" th:data-label="#{idle.shortcut}"></div>
         <div data-quick-add-new hidden>
             <label for="tracker-quick-add-category" class="form-label mb-1">Category for the new topic</label>
             <select class="form-select mb-2" id="tracker-quick-add-category">

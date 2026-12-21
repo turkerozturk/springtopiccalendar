@@ -214,7 +214,8 @@
                 </select>
             </div>
             <button type="button" class="btn btn-sm btn-outline-primary mt-2" th:if="${entry.id != null}"
-                    data-entry-stopwatch th:data-entry-id="${entry.id}">Start stopwatch</button>
+                    data-entry-stopwatch th:data-entry-id="${entry.id}" th:data-topic-id="${entry.topic?.id}">Start stopwatch</button>
+            <div th:replace="~{fragments/stopwatches :: options}"></div>
             <span class="small" data-entry-stopwatch-message role="status"></span>
         </div>
 

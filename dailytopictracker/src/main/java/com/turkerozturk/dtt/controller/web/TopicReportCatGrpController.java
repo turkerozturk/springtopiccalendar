@@ -205,7 +205,7 @@ public class TopicReportCatGrpController {
         Iterator<DatedTopicViewModel> iterator = allItems.iterator();
         while (iterator.hasNext()) {
             DatedTopicViewModel t = iterator.next();
-            if (t.getTopic().getWeight() < 0) {
+            if (t.getWeight() < 0) {
                 negativeWeightItems.add(t);
                 iterator.remove(); // Güvenli şekilde siler
             }

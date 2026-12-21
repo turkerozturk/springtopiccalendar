@@ -67,10 +67,11 @@ public class EntryModalService {
 
     private final TopicRepository topicRepository; // mevcut Topic repository
     private final EntryRepository entryRepository; // mevcut Entry repository
-    // entryRepository içinde tarih bazlı sorgu ekleyeceğiz
+    private final TimeCoverage coverage;
 
     public EntryModalService(MarkdownService markdownService, TopicRepository topicRepository,
-                             EntryRepository entryRepository, DateDisplay dateDisplay) {
+                             EntryRepository entryRepository, DateDisplay dateDisplay, TimeCoverage coverage) {
+        this.coverage = coverage;
         this.markdownService = markdownService;
         this.dateDisplay = dateDisplay;
         this.topicRepository = topicRepository;
@@ -131,6 +132,12 @@ public class EntryModalService {
         var total = rows.stream().map(TopicEntryView::getDurationSeconds).filter(Objects::nonNull)
                 .map(BigInteger::valueOf).reduce(BigInteger.ZERO, BigInteger::add);
         return DurationDisplay.formatTotal(total);
+    }
+
+    public String recordedDuration(List<TopicEntryView> rows) {
+        var seconds = coverage.recordedSeconds(rows.stream().map(TopicEntryView::getEntryId)
+                .filter(Objects::nonNull).distinct().toList());
+        return seconds.isEmpty() ? "—" : DurationDisplay.formatTotal(BigInteger.valueOf(seconds.getAsLong()));
     }
 
     private BaseFont loadFont(String resourcePath) throws IOException, DocumentException {
@@ -228,10 +235,15 @@ public class EntryModalService {
                 table.addCell(new Phrase(row.getDurationSeconds() == null ? "" : row.getDurationLabel(), cellFont));
             }
 
-            PdfPCell totalLabel = new PdfPCell(new Phrase("Total duration", headerFont));
+            PdfPCell totalLabel = new PdfPCell(new Phrase("Sum of entry times", headerFont));
             totalLabel.setColspan(2);
             table.addCell(totalLabel);
             table.addCell(new Phrase(totalDuration(rows), cellFont));
+            PdfPCell coverageLabel = new PdfPCell(new Phrase(
+                    "Known intervals only (overlaps counted once)", headerFont));
+            coverageLabel.setColspan(2);
+            table.addCell(coverageLabel);
+            table.addCell(new Phrase(recordedDuration(rows), cellFont));
             document.add(table);
             document.close();
 

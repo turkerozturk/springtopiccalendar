@@ -1,9 +1,15 @@
-#dtt-stopwatches {
+.dtt-timer-panels {
     position: fixed;
-    bottom: .5rem;
-    left: .5rem;
     z-index: 1040;
-    max-width: min(90vw, 24rem);
+    bottom: max(.5rem, env(safe-area-inset-bottom));
+    inset-inline: .5rem;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: end;
+    gap: .4rem;
+    pointer-events: none;
 }
+.dtt-timer-panels > :is(aside, details) { pointer-events: auto; max-width: 100%; }
+body.modal-open .dtt-timer-panels { display: none; }
+#dtt-stopwatches { max-width: min(100%, 26rem); }
 #dtt-stopwatches ul { max-height: 37vh; overflow: auto; }
-body.modal-open #dtt-stopwatches { display: none; }

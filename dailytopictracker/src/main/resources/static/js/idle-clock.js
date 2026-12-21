@@ -128,7 +128,7 @@
         const due = overdue && urls.length > 0 && !isMuted();
         mute.hidden = !due;
         sound.hidden = !due || !AudioEngine || audio?.state === "running";
-        const mayPlay = due && audio?.state === "running" && !finder?.open &&
+        const mayPlay = due && !window.dttCountdown?.hasAudio() && audio?.state === "running" && !finder?.open &&
             (!navigator.locks ? document.hasFocus() : true);
         if (!mayPlay || (reminder && reminder.since !== state.since)) reminder?.abort.abort();
         if (!mayPlay || reminder) return;
@@ -162,6 +162,7 @@
     });
     window.addEventListener("pagehide", () => reminder?.abort.abort());
     window.addEventListener("pageshow", () => { void refresh(); });
+    document.addEventListener("dtt-watch-sound", update);
     document.addEventListener("dtt-timer-changed", refresh);
     setInterval(refresh, 5000);
     setInterval(update, 500);

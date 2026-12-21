@@ -41,7 +41,7 @@ public class EntryTimerController {
     @PostMapping("/entry-timers/stopwatch")
     public EntryStopwatches.Running start(@RequestBody Start request) {
         if (request.runId() == null || request.entryId() < 1) throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
-        return stopwatches.start(request.entryId(), request.runId(), days.cutoff());
+        return stopwatches.start(request.entryId(), request.runId(), days.cutoff(), request.keepIdle());
     }
 
     @DeleteMapping("/entry-timers/stopwatch/{runId}")
@@ -54,7 +54,7 @@ public class EntryTimerController {
         if (request.runId() == null || request.seconds() < 1 || request.seconds() > CountdownSettings.MAX_SECONDS) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
         }
-        return Map.of("deadline", stopwatches.reserveCountdown(request.runId(), request.seconds(), request.entryId()));
+        return Map.of("deadline", stopwatches.reserveCountdown(request.runId(), request.seconds(), request.entryId(), request.keepIdle()));
     }
 
     @DeleteMapping("/entry-timers/countdown/{runId}")
@@ -63,6 +63,6 @@ public class EntryTimerController {
         stopwatches.releaseCountdown(runId);
     }
 
-    public record Start(UUID runId, long entryId) {}
-    public record Countdown(UUID runId, int seconds, Long entryId) {}
+    public record Start(UUID runId, long entryId, boolean keepIdle) {}
+    public record Countdown(UUID runId, int seconds, Long entryId, boolean keepIdle) {}
 }

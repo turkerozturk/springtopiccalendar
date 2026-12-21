@@ -196,7 +196,7 @@ public class TopicMergeService {
     private List<EntryRow> datedEntries(long topicId) {
         var zone = timeZone.getZoneId();
         return jdbc.query("""
-                SELECT id, date_millis_ymd, status, duration_seconds, duration_count FROM entries WHERE topic_id = ?
+                SELECT id, date_millis_ymd, status, duration_seconds, duration_count, weight_snapshot FROM entries WHERE topic_id = ?
                 ORDER BY date_millis_ymd, id
                 """, (row, number) -> {
                     long millis = row.getLong("date_millis_ymd");
@@ -206,7 +206,8 @@ public class TopicMergeService {
                     Integer statusCode = row.wasNull() ? null : status;
                     long seconds = row.getLong("duration_seconds");
                     Long duration = row.wasNull() ? null : seconds;
-                    return new EntryRow(row.getLong("id"), timestamp, day, statusCode, duration, row.getLong("duration_count"));
+                    return new EntryRow(row.getLong("id"), timestamp, day, statusCode, duration, row.getLong("duration_count"),
+                            (Integer) row.getObject("weight_snapshot"));
                 }, topicId);
     }
 
@@ -230,7 +231,7 @@ public class TopicMergeService {
         var entry = transfer.entry();
         var contents = jdbc.query("SELECT id, content FROM notes WHERE entry_id = ?",
                 (row, number) -> new NoteArchive(row.getLong("id"), row.getString("content")), entry.id());
-        return new EntryArchive(sourceTopicId, entry.id(), entry.timestamp(), entry.day(), entry.status(), entry.durationSeconds(), entry.durationCount(),
+        return new EntryArchive(sourceTopicId, entry.id(), entry.timestamp(), entry.day(), entry.status(), entry.durationSeconds(), entry.durationCount(), entry.snapshot(),
                 contents.isEmpty() ? null : contents.get(0), events.eventsForArchive(entry.id()));
     }
 
@@ -276,10 +277,10 @@ public class TopicMergeService {
     }
 
     private record TopicData(TopicLabel label, String description, Map<String, Object> properties) {}
-    private record EntryRow(long id, Long timestamp, LocalDate day, Integer status, Long durationSeconds, long durationCount) {}
+    private record EntryRow(long id, Long timestamp, LocalDate day, Integer status, Long durationSeconds, long durationCount, Integer snapshot) {}
     private record Transfer(EntryRow entry, EntryRow survivor) {}
     private record Plan(TopicData source, TopicData target, List<Transfer> transfers, Preview preview) {}
     private record NoteArchive(long id, String content) {}
     private record EntryArchive(long sourceTopicId, long entryId, Long dateMillisYmd, LocalDate date, Integer status,
-                                Long durationSeconds, long durationCount, NoteArchive note, List<EntryEventService.Event> events) {}
+                                Long durationSeconds, long durationCount, Integer weightSnapshot, NoteArchive note, List<EntryEventService.Event> events) {}
 }

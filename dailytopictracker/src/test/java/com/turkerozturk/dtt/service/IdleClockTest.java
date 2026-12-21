@@ -18,6 +18,56 @@ class IdleClockTest {
     @TempDir Path directory;
 
     @Test
+    void optionalTimersLeaveIdleAvailableAndNeverCreditTheirTime() {
+        var source = new SQLiteDataSource();
+        source.setUrl("jdbc:sqlite:" + directory.resolve("optional.db"));
+        Flyway.configure().dataSource(source).load().migrate();
+        var db = new JdbcTemplate(source);
+        db.update("INSERT INTO category_groups(id,name,priority,background_color) VALUES (1,'Group',0,'#ffffff')");
+        db.update("INSERT INTO categories(id,name,category_group_number) VALUES (1,'Category',1)");
+        db.update("INSERT INTO topics(id,name,category_id) VALUES (1,'A',1), (2,'B',1)");
+        db.update("INSERT INTO entries(id,topic_id,date_millis_ymd,status) VALUES (1,1,1000,1), (2,2,1000,0)");
+        var days = EntryTimeCreditsTest.settings(java.time.ZoneOffset.UTC, "00:00");
+        var timers = new EntryStopwatches(db, new EntryTimeCredits(db, days, null), days);
+        var idle = new IdleClock(db, days);
+        long start = System.currentTimeMillis() - 90_000;
+        db.update("UPDATE idle_clock SET idle_since = ?", start);
+        var watch = UUID.randomUUID();
+        assertTrue(timers.start(1, watch, days.cutoff(), true).keepIdle());
+        db.update("UPDATE entry_stopwatches SET started_at = ?, credited_at = ?", start, start);
+        timers.checkpoint();
+        assertEquals(start, idle.state().since());
+        assertEquals(10, idle.claim(new IdleClock.Claim(start, start + 10_000)));
+        var timed = UUID.randomUUID();
+        timers.start(2, timed, days.cutoff());
+        assertNull(idle.state().since());
+        assertThrows(ResponseStatusException.class, () -> idle.claim(new IdleClock.Claim(start + 10_000, start + 20_000)));
+        timers.stop(timed);
+        Long resumed = idle.state().since();
+        assertNotNull(resumed);
+        var stopped = timers.stop(watch);
+        assertNull(stopped.durationSeconds());
+        assertEquals(0, stopped.durationCount());
+        assertEquals(resumed, idle.state().since());
+        assertEquals(1, db.queryForObject("SELECT COUNT(*) FROM idle_time_history", Integer.class));
+        assertEquals(0, db.queryForObject("SELECT COUNT(*) FROM entry_time_intervals WHERE entry_id=1", Integer.class));
+
+        var countdown = UUID.randomUUID();
+        timers.reserveCountdown(countdown, 90, 1L, true);
+        timers.reserveCountdown(countdown, 60, 1L, true);
+        assertEquals(resumed, idle.state().since());
+        timers.releaseCountdown(countdown);
+        assertEquals(resumed, idle.state().since());
+
+        var coverage = new TimeCoverage(db);
+        assertTrue(coverage.recordedSeconds(java.util.List.of(1L)).isEmpty());
+        db.update("INSERT INTO entry_time_intervals(entry_id,started_at,ended_at) VALUES " +
+                "(1,1000,61000), (1,5000,6000), (2,31000,91000), (2,94000,99000)");
+        assertEquals(60, coverage.recordedSeconds(java.util.List.of(1L)).orElseThrow());
+        assertEquals(95, coverage.recordedSeconds(java.util.List.of(1L, 2L)).orElseThrow());
+    }
+
+    @Test
     void followsBothTimerTypesAndClaimsOneIntervalOnlyOnce() {
         var source = new SQLiteDataSource();
         source.setUrl("jdbc:sqlite:" + directory.resolve("idle.db"));

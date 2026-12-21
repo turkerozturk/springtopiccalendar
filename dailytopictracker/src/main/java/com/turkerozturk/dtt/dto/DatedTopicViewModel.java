@@ -60,6 +60,10 @@ public class DatedTopicViewModel {
         return status;
     }
 
+    public int getWeight() {
+        return entry == null ? topic.getWeight() : entry.getEffectiveWeight();
+    }
+
     public Entry getEntry() {
         return entry;
     }

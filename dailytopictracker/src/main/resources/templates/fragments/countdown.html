@@ -1,10 +1,11 @@
 <th:block xmlns:th="http://www.thymeleaf.org" th:fragment="widget">
-    <link rel="stylesheet" th:href="@{/css/countdown.css}">
+    <link rel="stylesheet" th:href="@{/css/countdown.css(v=2)}">
     <aside id="dtt-countdown" class="border rounded shadow bg-body text-body p-2" aria-label="Entry countdown"
            th:with="browserScope=${@countdownSettings.browserScope()}, defaultSeconds=${@countdownSettings.defaultSeconds()},
                     alarmEnabled=${@countdownSettings.alarmEnabled()}, alarmSeconds=${@countdownSettings.alarmSeconds()},
                     alarmGapSeconds=${@countdownSettings.alarmGapSeconds()}"
            th:data-scope="${browserScope}"
+           th:data-passive="#{timer.noCredit}"
            th:data-default-seconds="${defaultSeconds}"
            th:data-timer-message-url="@{/voice/timer/}"
            th:data-alarm-enabled="${alarmEnabled}"
@@ -23,7 +24,7 @@
         </div>
         <div th:replace="~{fragments/countdown :: actions}"></div>
     </aside>
-    <script defer th:src="@{/js/countdown.js(v=10)}"></script>
+    <script defer th:src="@{/js/countdown.js(v=12)}"></script>
 </th:block>
 
 <div xmlns:th="http://www.thymeleaf.org" th:fragment="actions" class="mt-2" data-countdown-actions hidden>

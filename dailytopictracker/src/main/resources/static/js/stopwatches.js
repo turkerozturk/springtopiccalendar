@@ -7,6 +7,34 @@
     const cellButton = document.querySelector("[data-cell-stopwatch]");
     const editorButton = document.querySelector("[data-entry-stopwatch]");
     const channel = typeof BroadcastChannel === "function" ? new BroadcastChannel("dtt-entry-timers:" + endpoint) : null;
+    const options = document.querySelector("[data-timer-options]");
+    const passive = options?.querySelector("[data-timer-keep-idle]");
+    const sound = options?.querySelector("[data-stopwatch-sound]");
+    const preference = "dtt.timer-mode." + panel.dataset.scope + ".";
+    const local = new Map();
+    let countdown;
+
+    function setting(checkbox, prefix, value) {
+        checkbox?.addEventListener("change", () => {
+            const id = entry?.topicId ?? editorButton?.dataset.topicId;
+            if (!id) return;
+            const key = preference + prefix + id;
+            local.set(key, checkbox.checked);
+            try {
+                if (checkbox.checked) localStorage.setItem(key, value);
+                else localStorage.removeItem(key);
+            } catch { /* Page-only setting. */ }
+        });
+        return id => {
+            if (!id) return false;
+            const key = preference + prefix + id;
+            try { return localStorage.getItem(key) === value; }
+            catch { return local.get(key) ?? false; }
+        };
+    }
+    const keepIdle = setting(passive, "", "idle");
+    const withSound = setting(sound, "sound.", "on");
+
     let running = [];
     let entry;
     let busy = false;
@@ -17,6 +45,18 @@
     window.dttDuration = format;
 
     function controls() {
+        const selected = entry ?? editorButton?.dataset;
+        if (options) {
+            options.hidden = !selected?.topicId;
+            const timer = running.find(item => String(item.entryId) === String(selected?.entryId))
+                ?? (countdown && String(countdown.id) === String(selected?.entryId) ? countdown : null);
+            if (sound) {
+                sound.checked = withSound(selected?.topicId);
+                sound.disabled = busy || Boolean(timer?.entryId);
+            }
+            passive.disabled = busy || Boolean(timer);
+            passive.checked = timer ? Boolean(timer.keepIdle) : keepIdle(selected?.topicId);
+        }
         for (const [button, target] of [[cellButton, entry], [editorButton, editorButton?.dataset]]) {
             if (!button) continue;
             button.hidden = !target;
@@ -32,7 +72,17 @@
         }
     }
 
+    function play(timer) {
+        void window.dttCountdown?.playWatch(timer).then(ok => {
+            if (!ok && running.some(item => item.runId === timer.runId)) feedback(panel.dataset.failed);
+        });
+    }
+
     function render() {
+        const player = window.dttCountdown;
+        if (player?.audibleWatch && !running.some(timer => timer.runId === player.audibleWatch)) {
+            player.muteWatch();
+        }
         panel.hidden = !running.length;
         panel.querySelector("[data-stopwatch-count]").textContent = "(" + running.length + ")";
         list.replaceChildren(...running.map(timer => {
@@ -41,6 +91,12 @@
             const name = document.createElement("span");
             name.className = "text-break";
             name.textContent = timer.topicName;
+            if (timer.keepIdle) {
+                const label = document.createElement("small");
+                label.className = "d-block text-body-secondary";
+                label.textContent = panel.dataset.passive;
+                name.append(label);
+            }
             const time = document.createElement("span");
             time.className = "font-monospace";
             time.dataset.startedAt = timer.startedAt;
@@ -51,7 +107,19 @@
             stop.disabled = busy;
             stop.setAttribute("aria-label", "Stop stopwatch for " + timer.topicName);
             stop.addEventListener("click", () => void change(timer.entryId, timer));
-            row.append(name, time, stop);
+            row.append(name, time);
+            if (player?.soundEnabled) {
+                const audio = document.createElement("button");
+                audio.type = "button";
+                audio.className = "btn btn-sm btn-outline-secondary";
+                audio.disabled = busy;
+                const active = player.audibleWatch === timer.runId;
+                audio.textContent = active ? panel.dataset.mute : panel.dataset.play;
+                audio.setAttribute("aria-label", audio.textContent + " · " + timer.topicName);
+                audio.addEventListener("click", () => active ? player.muteWatch() : play(timer));
+                row.append(audio);
+            }
+            row.append(stop);
             return row;
         }));
         clock();
@@ -81,7 +149,7 @@
         }
     }
 
-    async function change(entryId, timer) {
+    async function change(entryId, timer, topicId) {
         if (busy || !entryId) return;
         busy = true;
         render();
@@ -90,10 +158,11 @@
                 feedback("Stop or pause the active countdown first.");
                 return;
             }
+            const runId = timer?.runId ?? crypto.randomUUID?.() ?? uuid();
             const response = await window.dttSession.write(endpoint + "/stopwatch" + (timer ? "/" + timer.runId : ""), {
                 method: timer ? "DELETE" : "POST",
                 headers: { "Content-Type": "application/json" },
-                body: timer ? undefined : JSON.stringify({ entryId: Number(entryId), runId: crypto.randomUUID?.() ?? uuid() })
+                body: timer ? undefined : JSON.stringify({ entryId: Number(entryId), keepIdle: keepIdle(topicId), runId })
             });
             if (response.status === 409) {
                 feedback("A countdown or a stopwatch for this topic is already active, or the entry was removed.");
@@ -108,8 +177,10 @@
                 document.dispatchEvent(new CustomEvent("stopwatch-saved", { detail: result }));
             } else {
                 running = [...running.filter(value => value.runId !== result.runId), result];
+                if (result.runId === runId && sound && withSound(result.topicId)) play(result);
             }
-            feedback(timer ? "Stopwatch stopped." : "Stopwatch started.");
+            feedback((timer ? "Stopwatch stopped." : "Stopwatch started.") +
+                ((timer ?? result).keepIdle ? " " + panel.dataset.passive : ""));
             channel?.postMessage("refresh");
             document.dispatchEvent(new Event("dtt-timer-changed"));
         } catch (error) {
@@ -130,7 +201,7 @@
     }
 
     function toggle(target) {
-        if (target) void change(target.entryId, running.find(timer => String(timer.entryId) === String(target.entryId)));
+        if (target) void change(target.entryId, running.find(timer => String(timer.entryId) === String(target.entryId)), target.topicId);
     }
 
     function refreshEditor({ detail }) {
@@ -143,6 +214,7 @@
         }
     }
 
+    document.addEventListener("dtt-watch-sound", render);
     document.addEventListener("stopwatch-saved", refreshEditor);
     document.addEventListener("countdown-saved", refreshEditor);
     cellButton?.addEventListener("click", () => toggle(entry));
@@ -150,6 +222,18 @@
     if (channel) channel.onmessage = refresh;
     window.addEventListener("focus", refresh);
     setInterval(clock, 1000);
-    window.dttStopwatches = { setEntry(value) { entry = value; controls(); } };
+    // A stopwatch may have been stopped on another device.
+    setInterval(() => { if (window.dttCountdown?.audibleWatch && !busy) void refresh(); }, 10000);
+    window.addEventListener("storage", event => { if (event.key?.startsWith(preference)) controls(); });
+    window.dttStopwatches = {
+        keepIdle,
+        hasRun(id) { return running.some(item => item.runId === id); },
+        setEntry(value) { entry = value; controls(); },
+        setCountdown(value) {
+            if (value === countdown) return;
+            countdown = value;
+            controls();
+        }
+    };
     void refresh();
 })();

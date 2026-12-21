@@ -67,6 +67,7 @@ public class EntriesModalController {
         ctx.setVariable("day", day);
         ctx.setVariable("rows", rows);
         ctx.setVariable("totalDuration", EntryModalService.totalDuration(rows));
+        ctx.setVariable("recordedDuration", entryModalService.recordedDuration(rows));
         ctx.setVariable("pdfUrl", UriComponentsBuilder.fromPath(request.getContextPath() + "/api/entries-modal/pdf")
                 .queryParam("day", day)
                 .queryParam("topicIds", ids.stream().map(String::valueOf).collect(Collectors.joining(",")))

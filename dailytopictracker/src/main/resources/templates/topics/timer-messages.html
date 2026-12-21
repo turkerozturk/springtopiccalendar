@@ -18,6 +18,7 @@
         <a class="btn btn-sm btn-outline-secondary" th:href="@{/settings/voice#default-timer-messages}">Default message settings</a>
         <a class="btn btn-sm btn-outline-secondary" th:href="@{/settings/voice#timer-messages}" target="_blank" rel="noopener">Manage messages</a>
     </nav>
+    <p class="small text-body-secondary" th:text="#{timer.soundSettings}"></p>
     <p th:if="${assignmentStatus != null}" class="alert alert-success" role="status" th:text="${assignmentStatus}"></p>
     <p th:if="${assignmentError != null}" class="alert alert-danger" role="alert" th:text="${assignmentError}"></p>
     <form class="vstack gap-3 border rounded p-3 dtt-edit-panel" method="post" th:action="@{/topics/{id}/timer-messages(id=${topic.id})}">
