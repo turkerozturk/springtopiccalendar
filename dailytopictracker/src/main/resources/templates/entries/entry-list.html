@@ -106,6 +106,7 @@
                 <div class="d-flex flex-wrap gap-2">
                     <a th:if="${topicId == null}" class="btn btn-sm btn-outline-secondary"
                        th:href="@{${searchCriteria.listPath(entry.topic.id, null, entriesPage.size)}}">Topic entries</a>
+                    <button th:replace="~{fragments/entry-split :: splitButton(${entry.id})}"></button>
                     <a class="btn btn-sm btn-outline-secondary entry-edit"
                        th:href="@{/entries/edit/{id}(id=${entry.id},categoryId=${entry.topic.category.id},
                                                       returnPage='entryBrowse',browseReturn=${entryResultsPath})}">Edit</a>

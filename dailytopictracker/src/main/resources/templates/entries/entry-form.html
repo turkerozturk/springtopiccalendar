@@ -27,8 +27,8 @@
 
     <script defer th:src="@{/js/entry-link-picker.js(v=2)}"></script>
     <script defer th:src="@{/js/display-date.js}"></script>
-    <script defer th:src="@{/js/entry-duration-preview.js(v=2)}"></script>
-    <script defer th:src="@{/js/entry-form-draft.js}"></script>
+    <script defer th:src="@{/js/entry-duration-preview.js(v=3)}"></script>
+    <script defer th:src="@{/js/entry-form-draft.js(v=2)}"></script>
     <th:block th:replace="~{fragments/entry-colors :: entryColors}"></th:block>
     <style>
         .entry-form-page { max-width: 65rem; }
@@ -219,6 +219,8 @@
             </div>
             <button type="button" class="btn btn-sm btn-outline-primary mt-2" th:if="${entry.id != null}"
                     data-entry-stopwatch th:data-entry-id="${entry.id}" th:data-topic-id="${entry.topic?.id}">Start stopwatch</button>
+            <button type="button" th:if="${entry.id != null}" class="btn btn-sm btn-outline-primary mt-2"
+                    th:data-split-entry="${entry.id}" aria-haspopup="dialog">Split entry</button>
             <div th:replace="~{fragments/stopwatches :: options}"></div>
             <span class="small" data-entry-stopwatch-message role="status"></span>
         </div>

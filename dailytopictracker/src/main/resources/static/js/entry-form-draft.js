@@ -66,7 +66,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     form.addEventListener("input", draft.capture);
     form.addEventListener("change", draft.capture);
     new MutationObserver(draft.capture).observe(links, { childList: true });
-    for (const event of ["stopwatch-saved", "countdown-saved"]) {
+    for (const event of ["stopwatch-saved", "countdown-saved", "entry-split-saved"]) {
         document.addEventListener(event, () => queueMicrotask(() => {
             draft.acknowledgeTime({ duration: duration.value, count: count.value });
         }));

@@ -20,6 +20,7 @@
         <tr th:each="pair : ${pairs}">
             <td th:each="member : ${ {pair.source(), pair.target()} }" class="text-break">
                 <a class="text-decoration-none" th:href="@{/entries/edit/{id}(id=${member.entryId()})}" th:text="${member.name()}"></a>
+                <button th:replace="~{fragments/entry-split :: splitButton(${member.entryId()})}"></button>
                 <time class="d-block small text-body-secondary" th:if="${member.date() != null}"
                       th:datetime="${member.date()}" th:text="${@dateDisplay.format(member.date())}"></time>
             </td>

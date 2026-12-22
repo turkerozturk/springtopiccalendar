@@ -11,7 +11,7 @@
             <span class="badge bg-body-secondary text-body" th:if="${detailEntry.weightSnapshot != null}"
                   th:text="|Saved weight ${detailEntry.weightSnapshot}|"></span>
             <span class="font-monospace" th:if="${detailEntry.durationSeconds != null}"
-                  th:text="${@durationDisplay.format(detailEntry.durationSeconds)}" aria-label="Saved duration"></span>
+                  th:text="${@durationDisplay.format(detailEntry.durationSeconds)}" aria-label="Saved duration" th:data-split-duration="${detailEntry.id}"></span>
         </div>
     </header>
     <nav class="d-flex flex-wrap gap-2 mb-3" aria-label="Entry navigation">
@@ -20,6 +20,7 @@
            th:href="@{/entry-filter/form(focusTopicId=${entryTopicId})}">Category tracker</a>
         <a class="btn btn-sm btn-outline-secondary" th:href="@{/entries(topicId=${entryTopicId})}">Topic entries</a>
         <a class="btn btn-sm btn-outline-secondary" th:href="@{/entries/edit/{id}(id=${detailEntry.id},returnPage='entries',topicId=${entryTopicId})}">Edit entry</a>
+        <button th:replace="~{fragments/entry-split :: splitButton(${detailEntry.id})}"></button>
         <a data-open-entry-files class="btn btn-sm btn-outline-secondary" th:href="@{/attachments/entry/{id}(id=${detailEntry.id})}">
             <i class="fa-solid fa-paperclip" aria-hidden="true"></i> Attachments
         </a>

@@ -69,6 +69,9 @@
                 <td class="font-monospace" th:text="${row.end()}"></td>
                 <td class="font-monospace" th:text="${@durationDisplay.format(row.seconds())}"></td>
                 <td><a th:if="${row.entryId() != null}" th:href="@{/entries/edit/{id}(id=${row.entryId()})}" th:text="${row.topic()}"></a>
+                    <button type="button" th:if="${row.entryId() != null}" class="btn btn-sm btn-outline-secondary ms-1"
+                            th:data-split-entry="${row.entryId()}" th:data-run-start="${row.startMs()}"
+                            aria-haspopup="dialog" data-reload-split>Split entry</button>
                     <button type="button" class="btn btn-sm btn-outline-primary" th:if="${available}">No record · + Add</button>
                     <span th:if="${row.entryId() == null and !available}">No record</span></td>
             </tr>

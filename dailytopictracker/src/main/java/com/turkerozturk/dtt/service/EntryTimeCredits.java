@@ -9,6 +9,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -94,17 +95,24 @@ public class EntryTimeCredits {
     }
 
     private boolean creditDay(long topicId, LocalDate date, DayCredit credit, String stopwatch, DayBoundary period) {
-        long start = date.atStartOfDay(period.zone()).toInstant().toEpochMilli();
-        long end = date.plusDays(1).atStartOfDay(period.zone()).toInstant().toEpochMilli();
+        var target = dayEntry(topicId, date, period.zone(), false);
+        saveCredit(target.id(), credit, stopwatch);
+        return target.created();
+    }
+
+    record DayEntry(long id, boolean created) {}
+
+    DayEntry dayEntry(long topicId, LocalDate date, ZoneId zone, boolean done) {
+        long start = date.atStartOfDay(zone).toInstant().toEpochMilli();
+        long end = date.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli();
         var found = db.queryForList("""
                 SELECT id FROM entries WHERE topic_id=? AND date_millis_ymd>=? AND date_millis_ymd<?
                 ORDER BY date_millis_ymd,id LIMIT 1
                 """, Long.class, topicId, start, end);
         long id = found.isEmpty() ? db.queryForObject("""
-                INSERT INTO entries(topic_id,date_millis_ymd,status) VALUES (?,?,0) RETURNING id
-                """, Long.class, topicId, start) : found.get(0);
-        saveCredit(id, credit, stopwatch);
-        return found.isEmpty();
+                INSERT INTO entries(topic_id,date_millis_ymd,status) VALUES (?,?,?) RETURNING id
+                """, Long.class, topicId, start, done ? 1 : 0) : found.get(0);
+        return new DayEntry(id, found.isEmpty());
     }
 
     private static Map<LocalDate, DayCredit> allocate(List<Interval> intervals, DayBoundary period) {
@@ -130,8 +138,18 @@ public class EntryTimeCredits {
 
     private void saveCredit(long id, DayCredit credit, String stopwatch) {
         add(id, credit.seconds, stopwatch);
+        storeIntervals(id, credit.intervals);
+    }
+
+    void creditShare(long id, long seconds, List<Interval> intervals) {
+        add(id, seconds, null);
+        storeIntervals(id, intervals);
+    }
+
+    void storeIntervals(long id, List<Interval> intervals) {
+        if (intervals.isEmpty()) return;
         db.batchUpdate("INSERT INTO entry_time_intervals(entry_id,started_at,ended_at) VALUES (?,?,?)",
-                credit.intervals.stream().map(part -> new Object[]{id, part.start(), part.end()}).toList());
+                intervals.stream().map(part -> new Object[]{id, part.start(), part.end()}).toList());
     }
 
     private void add(long id, long seconds, String stopwatch) {

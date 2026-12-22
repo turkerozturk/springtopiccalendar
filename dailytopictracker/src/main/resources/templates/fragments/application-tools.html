@@ -5,6 +5,7 @@
     <script defer th:src="@{/js/session-writes.js(v=3)}"></script>
     <script defer th:src="@{/js/entry-drafts.js}" th:with="saved=${session.savedEntryDraft}"
             th:data-saved-entry="${saved}"></script>
+    <th:block th:replace="~{fragments/entry-split :: tools}"></th:block>
     <div class="dtt-timer-panels">
         <th:block th:replace="~{fragments/stopwatches :: panel}"></th:block>
         <th:block th:replace="~{fragments/countdown :: widget}"></th:block>

@@ -46,7 +46,7 @@
     dialog.addEventListener("click", async event => {
         if (!event.target.closest("[data-day-summary-copy]")) return;
         const lines = [...content.querySelectorAll("thead tr, tbody tr:not([data-day-summary-empty])")]
-            .map(row => [...row.cells].map(cell => cell.innerText.trim().replace(/\s*\n\s*/g, " ")).join("\t"));
+            .map(row => [...row.cells].map(cell => (cell.querySelector("[data-day-time]") || cell).innerText.trim().replace(/\s*\n\s*/g, " ")).join("\t"));
         lines.push("Sum of entry times\t\t" + content.querySelector("[data-day-summary-total]").textContent);
         lines.push("Known intervals only (overlaps counted once)\t\t" +
             content.querySelector("[data-day-summary-recorded]").textContent);
@@ -60,6 +60,9 @@
         feedback.hidden = false;
     });
 
+    document.addEventListener("entry-split-saved", () => {
+        if (dialog.classList.contains("show") && trigger) trigger.click();
+    });
     dialog.addEventListener("hide.bs.modal", () => {
         pending?.abort();
         pending = null;

@@ -79,19 +79,22 @@
         <p class="text-body-secondary" th:if="${shownEntries.isEmpty()}"
            th:text="${entryHistory != null ? 'No entries in this date range.' : 'No dated entries yet.'}"></p>
         <ul class="list-group" th:unless="${shownEntries.isEmpty()}">
-            <li class="list-group-item" th:each="entry : ${shownEntries}"
+            <li class="list-group-item d-flex flex-wrap gap-2 align-items-start" th:each="entry : ${shownEntries}"
                 th:with="status=${entry.status == 1 ? 'Done' : (entry.status == 2 ? 'Warning' : 'Not marked')}">
-                <details th:if="${entry.note != null and !entry.note.isBlank()}">
+                <details class="flex-grow-1" th:if="${entry.note != null and !entry.note.isBlank()}">
                     <summary class="entry-summary">
                         <time th:attr="datetime=${entry.date}" th:text="${entry.date}"></time>
                         <span class="ms-2 badge entry-status-fill" th:data-entry-status="${entry.status == 1 or entry.status == 2 ? entry.status : 0}" th:text="${status}"></span>
                     </summary>
                     <div data-topic-text class="entry-note mt-2" th:text="${entry.note}"></div>
                 </details>
-                <div th:unless="${entry.note != null and !entry.note.isBlank()}">
+                <div class="flex-grow-1" th:unless="${entry.note != null and !entry.note.isBlank()}">
                     <time th:attr="datetime=${entry.date}" th:text="${entry.date}"></time>
                     <span class="ms-2 badge entry-status-fill" th:data-entry-status="${entry.status == 1 or entry.status == 2 ? entry.status : 0}" th:text="${status}"></span>
                 </div>
+                <span class="small font-monospace pt-1" th:if="${entry.durationSeconds != null}"
+                      th:data-split-duration="${entry.id}" th:text="${@durationDisplay.format(entry.durationSeconds)}"></span>
+                <button th:replace="~{fragments/entry-split :: splitButton(${entry.id})}"></button>
             </li>
         </ul>
         <nav class="d-flex flex-wrap align-items-center gap-2 mt-3" aria-label="Entry history pages"

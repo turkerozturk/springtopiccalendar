@@ -28,7 +28,7 @@ public class TopicDetailsService {
         this.timeZone = timeZone;
     }
 
-    public record RecentEntry(LocalDate date, Integer status, String note) {}
+    public record RecentEntry(long id, LocalDate date, Integer status, String note, Long durationSeconds) {}
 
     public record TopicDetails(long id, String name, String description, long categoryId, String categoryName,
                                List<RecentEntry> recentEntries) {
@@ -70,7 +70,7 @@ public class TopicDetailsService {
     private List<RecentEntry> findEntries(long topicId, long fromMillis, long throughMillis, Pageable page) {
         var zone = timeZone.getZoneId();
         return jdbc.query("""
-                SELECT e.date_millis_ymd, e.status, n.content
+                SELECT e.id, e.date_millis_ymd, e.status, n.content, e.duration_seconds
                 FROM entries e
                 LEFT JOIN notes n ON n.entry_id = e.id
                 """ + ENTRY_DATE_RANGE + """
@@ -80,8 +80,11 @@ public class TopicDetailsService {
                 """, (row, number) -> {
             int statusValue = row.getInt("status");
             Integer status = row.wasNull() ? null : statusValue;
-            return new RecentEntry(Instant.ofEpochMilli(row.getLong("date_millis_ymd")).atZone(zone).toLocalDate(),
-                    status, row.getString("content"));
+            long seconds = row.getLong("duration_seconds");
+            Long duration = row.wasNull() ? null : seconds;
+            return new RecentEntry(row.getLong("id"),
+                    Instant.ofEpochMilli(row.getLong("date_millis_ymd")).atZone(zone).toLocalDate(),
+                    status, row.getString("content"), duration);
         }, topicId, fromMillis, throughMillis, page.getPageSize(), page.getOffset());
     }
 }

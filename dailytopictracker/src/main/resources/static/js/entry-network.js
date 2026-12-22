@@ -124,6 +124,11 @@
                     const row = element("li");
                     row.append(link(member.name, page.dataset.topicUrl + member.topicId), " · ",
                         link(member.date || "Entry", page.dataset.entryUrl + member.entryId + "?returnPage=entries&topicId=" + member.topicId));
+                    const split = element("button", "Split entry", "btn btn-sm btn-outline-secondary ms-2");
+                    split.type = "button";
+                    split.dataset.splitEntry = member.entryId;
+                    split.setAttribute("aria-haspopup", "dialog");
+                    row.append(split);
                     members.append(row);
                 }
                 item.append(members);
@@ -170,6 +175,8 @@
     async function load() {
         try {
             const data = await getJson(page.dataset.dataUrl, params);
+            const previous = selected;
+            pairs.replaceChildren();
             edges = data.edges;
             nodes = new Map();
             edges.forEach((edge, index) => {
@@ -186,7 +193,9 @@
             status.textContent = !edges.length ? "No shared events in this view."
                 : data.truncated ? "Showing the 80 strongest connections. Select a topic or narrow the dates to explore further."
                     : `${edges.length} connections`;
-            draw();
+            const active = previous && edges.find(e => e.firstId === previous.firstId && e.secondId === previous.secondId);
+            if (active) selectEdge(active);
+            else draw();
         } catch {
             status.textContent = "Could not load the network. Reload to retry.";
         }
@@ -194,5 +203,6 @@
 
     if ("ResizeObserver" in window) new ResizeObserver(draw).observe(canvas);
     else window.addEventListener("resize", draw);
+    document.addEventListener("entry-split-saved", load);
     load();
 })();

@@ -1,0 +1,99 @@
+<th:block xmlns:th="http://www.thymeleaf.org" th:fragment="tools">
+    <link rel="stylesheet" th:href="@{/css/entry-split.css}">
+    <script defer th:src="@{/js/entry-split.js}"></script>
+    <dialog id="entry-split" aria-labelledby="entry-split-title" class="text-start"
+            th:data-entries="@{/entries}" th:data-categories="@{/entry-filter/quick-add/categories}">
+        <header class="d-flex align-items-start gap-3">
+            <div class="me-auto">
+                <h2 id="entry-split-title" class="h5 mb-1">Split entry</h2>
+                <div class="text-break small" data-source></div>
+            </div>
+            <button type="button" class="btn-close" aria-label="Close split" data-close></button>
+        </header>
+        <div class="split-scroll">
+            <p role="status" class="my-2" data-loading>Loading entry…</p>
+            <fieldset data-edit hidden>
+                <div class="split-totals">
+                    <div>Saved <strong data-saved></strong></div>
+                    <div>To details <strong data-used></strong></div>
+                    <div>Left on source <strong data-left aria-live="polite"></strong></div>
+                </div>
+                <div data-run-settings class="mt-2">
+                    <div class="d-flex gap-2 flex-wrap align-items-end">
+                        <label class="split-run">Take time from
+                            <select data-window class="form-select form-select-sm"></select>
+                        </label>
+                        <div data-offset>
+                            <div class="small">Leave at start</div>
+                            <div class="d-flex align-items-center gap-1">
+                                <input aria-label="Leave minutes" type="number" min="0" step="1" inputmode="numeric"
+                                       class="form-control form-control-sm" data-skip-minutes value="0">m
+                                <input aria-label="Leave seconds" type="number" min="0" max="59" step="1" inputmode="numeric"
+                                       class="form-control form-control-sm" data-skip-seconds value="0">s
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <p class="small text-body-secondary mt-1 mb-2" data-explanation></p>
+                <div class="split-columns">
+                    <section class="split-find">
+                        <h3 class="h6 mb-1">Detail topics</h3>
+                        <p class="small mb-2 text-break text-body-secondary" data-shared></p>
+                        <input class="form-control form-control-sm" data-query aria-label="Find a topic" type="search"
+                               maxlength="255" placeholder="Search all topics or add a new one" autocomplete="off">
+                        <div class="mt-2" data-create hidden>
+                            <select class="form-select form-select-sm" aria-label="New topic category" data-categories></select>
+                            <button type="button" class="btn btn-sm btn-outline-primary mt-1 text-break" data-new></button>
+                        </div>
+                        <div class="split-matches mt-2">
+                            <div data-results></div>
+                            <button type="button" class="btn btn-sm btn-link" data-more hidden>More topics</button>
+                        </div>
+                    </section>
+                    <section class="split-parts">
+                        <h3 class="h6 mb-1"><span data-allocation-heading>Allocate time</span> <span class="small text-body-secondary" data-part-count></span></h3>
+                        <p class="small text-body-secondary mb-2" data-allocation-hint>Leave a row at zero to add an entry without moving time.</p>
+                        <div data-lines></div>
+                        <p data-empty class="small rounded border p-3">Choose a topic to begin. Any unused time stays on the source.</p>
+                    </section>
+                </div>
+                <div class="split-options">
+                    <label><input type="checkbox" data-link checked> Link details to the source</label>
+                    <label><input type="checkbox" data-done> Mark new entries Done</label>
+                </div>
+                <div class="small text-body-secondary">Existing entries keep their notes and status. Each timed share adds one to its target’s counter.</div>
+            </fieldset>
+            <section data-success hidden>
+                <h3 class="h6 text-success mt-1">Details saved</h3>
+                <div data-receipt></div>
+                <div class="fw-semibold mt-3 text-break" data-kept></div>
+            </section>
+        </div>
+        <footer class="d-flex flex-wrap gap-2 align-items-center">
+            <span data-feedback class="me-auto small text-danger" role="alert"></span>
+            <button type="button" class="btn btn-sm btn-outline-secondary" data-close>Cancel</button>
+            <button type="button" class="btn btn-sm btn-primary" data-save disabled>Save details</button>
+        </footer>
+        <template data-line>
+            <div class="split-line">
+                <div class="d-flex align-items-center gap-1">
+                    <strong class="me-auto text-break" data-name></strong>
+                    <button type="button" class="btn btn-sm btn-outline-secondary" data-up aria-label="Move earlier" title="Move earlier">^</button>
+                    <button type="button" class="btn btn-sm btn-outline-secondary" data-remove aria-label="Remove topic" title="Remove">×</button>
+                </div>
+                <div class="d-flex gap-1 align-items-center flex-wrap my-1" data-amount>
+                    <input type="number" aria-label="Minutes" class="form-control form-control-sm" inputmode="numeric" data-minutes min="0" step="1" value="0">m
+                    <input type="number" aria-label="Seconds" class="form-control form-control-sm" inputmode="numeric" data-seconds min="0" max="59" step="1" value="0">s
+                    <button type="button" class="btn btn-sm btn-outline-secondary" data-add="5">+5m</button>
+                    <button type="button" class="btn btn-sm btn-outline-secondary" data-add="15">+15m</button>
+                    <button type="button" class="btn btn-sm btn-outline-primary" data-rest>Rest</button>
+                    <button type="button" class="btn btn-sm btn-link" data-zero>Zero</button>
+                </div>
+                <div class="small text-body-secondary text-break" data-preview></div>
+            </div>
+        </template>
+    </dialog>
+</th:block>
+
+<button xmlns:th="http://www.thymeleaf.org" th:fragment="splitButton(id)" type="button"
+        class="btn btn-sm btn-outline-secondary" th:data-split-entry="${id}" aria-haspopup="dialog">Split entry</button>

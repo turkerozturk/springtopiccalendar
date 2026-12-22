@@ -48,7 +48,10 @@
                               th:text="${row.entryStatus == 1 ? 'Done' : (row.entryStatus == 2 ? 'Warning' : 'Not marked')}"></span>
                         <div data-topic-text class="tracker-day-summary-note text-break" th:utext="${row.noteContent}"></div>
                     </td>
-                    <td class="text-end text-nowrap font-monospace" th:text="${row.durationLabel}"></td>
+                    <td class="text-end text-nowrap">
+                        <div class="font-monospace" data-day-time th:text="${row.durationLabel}"></div>
+                        <button th:replace="~{fragments/entry-split :: splitButton(${row.entryId})}"></button>
+                    </td>
                 </tr>
                 <tr th:if="${rows.isEmpty()}" data-day-summary-empty>
                     <td colspan="3" class="text-body-secondary">No entries for these topics on this date.</td>

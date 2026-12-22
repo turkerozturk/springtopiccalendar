@@ -10,6 +10,7 @@
     const duration = document.getElementById("tracker-entry-duration");
     const savedDuration = duration.querySelector("[data-saved-duration]");
     const additions = duration.querySelector("[data-time-additions]");
+    const splitButton = dialog.querySelector("[data-cell-split]");
     const idleButton = dialog.querySelector("[data-cell-add-idle]");
     const editor = document.getElementById("tracker-cell-note");
     const save = document.getElementById("tracker-cell-note-save");
@@ -105,6 +106,8 @@
         const noteChanged = active.entryId ? editor.value !== active.originalNote : Boolean(editor.value.trim());
         save.disabled = editor.disabled || files.pending || (!noteChanged && active.selectedStatus === active.originalStatus);
         remove.hidden = !active.entryId;
+        splitButton.hidden = !active.entryId || locked || !active.noteReady;
+        splitButton.dataset.splitEntry = active.entryId || "";
         idleButton.hidden = !active.entryId;
         idleButton.disabled = locked || !active.noteReady || !window.dttIdle?.capture();
         historyLink.hidden = !active.entryId || locked;
@@ -495,6 +498,31 @@
         if (opened?.trigger.classList.contains("day-tracker-topic")) opened.trigger.focus({ preventScroll: true });
         if (opened?.relations === highlighted) relationPanel?.querySelector("[data-relation-clear]").focus({ preventScroll: true });
         if (opened?.marker) opened.trigger.querySelector(".tracker-day-entry")?.focus({ preventScroll: true });
+    });
+
+    document.addEventListener("entry-split-saved", async ({ detail }) => {
+        if (String(active?.entryId) === String(detail.entryId)) {
+            showDuration(detail.durationSeconds, detail.durationCount);
+            active.relations = relationsOf({ ...detail, id: detail.entryId });
+            showRelations(relationList, active.relations);
+            relationSection.hidden = !active.relations.length;
+            showMessage("Details saved. Your note and status are unchanged.");
+        }
+        // Fill newly created cells without reloading the page or losing the open note draft.
+        for (const part of detail.details) {
+            if (!part.created) continue;
+            const cell = container.querySelector('[data-topic-id="' + part.topicId
+                + '"][data-date-local="' + detail.date + '"]:not([data-entry-id])');
+            if (!cell) continue;
+            try {
+                const entry = await request(dialog.dataset.cellUrl + "/" + part.entryId);
+                const statuses = container.dataset.trackerStatuses;
+                if (statuses && !statuses.split(",").includes(String(entry.status))) continue;
+                if (cell.isConnected && !cell.dataset.entryId) paintCell(cell, entry, entry.predictionDate, entry.stats);
+            } catch {
+                if (active) showMessage("Details saved. Refresh the tracker to update the other cells.");
+            }
+        }
     });
 
     document.addEventListener("stopwatch-feedback", event => {

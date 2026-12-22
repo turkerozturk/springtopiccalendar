@@ -30,6 +30,8 @@
                        th:href="${searchCriteria != null} ? @{${searchCriteria.listPath(r.topicId, null, null)}} : @{/entries(topicId=${r.topicId})}">Topic entries</a>
                     <a th:if="${searchCriteria != null and r.entryId != null}" class="btn btn-sm btn-outline-secondary"
                        th:href="@{/attachments/entry/{id}(id=${r.entryId})}">Attachments</a>
+                    <button th:if="${r.entryId != null}" type="button" class="btn btn-sm btn-outline-secondary"
+                            th:data-split-entry="${r.entryId}" aria-haspopup="dialog">Split entry</button>
                     <a th:if="${r.entryId != null}" class="btn btn-sm btn-outline-secondary"
                        th:href="@{/entries/edit/{id}(id=${r.entryId},categoryId=${r.categoryId},returnPage='entryBrowse',
                                                        browseReturn=${resultReturnPath})}">Edit</a>

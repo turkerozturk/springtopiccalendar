@@ -159,7 +159,7 @@ public class TrackerQuickAddService {
         return new SplitResult(addedTopics.get(0), credited, allocations.size(), List.copyOf(addedTopics), day);
     }
 
-    private Topic selectTopic(Long topicId, String name, Long categoryId, Long listId) {
+    Topic selectTopic(Long topicId, String name, Long categoryId, Long listId) {
         Topic topic;
         if (topicId != null) {
             topic = topics.findById(topicId).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));

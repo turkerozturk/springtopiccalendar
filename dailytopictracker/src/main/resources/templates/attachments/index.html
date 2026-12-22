@@ -12,6 +12,9 @@
     <div th:replace="~{fragments/fragnavigation :: fragnavigation}"></div>
     <header class="d-flex align-items-start justify-content-between flex-wrap gap-2 mb-3">
         <h1 class="h4 mb-0 text-break" th:text="|Attachments · ${ownerTitle}|">Attachments</h1>
+        <th:block th:if="${owner.key() == 'entry'}">
+            <button th:replace="~{fragments/entry-split :: splitButton(${ownerId})}"></button>
+        </th:block>
         <a class="btn btn-sm btn-outline-secondary" th:href="@{${editReturn == null ? owner.page(ownerId) : editReturn}}"
            th:text="${editReturn == null ? 'Back to ' + owner.label() : 'Back to edit topic'}">Back</a>
     </header>
