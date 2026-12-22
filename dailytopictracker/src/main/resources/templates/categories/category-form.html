@@ -34,6 +34,8 @@
 
 
         <a th:href="@{${categoryListPath != null ? categoryListPath : '/categories'}}" class="btn btn-sm">Categories</a>
+        <a th:if="${categoryDTO.id != null}" th:href="@{/goals/new(scope='CATEGORY',target=${categoryDTO.id})}"
+           class="btn btn-sm btn-outline-secondary" target="_blank" rel="noopener">New goal</a>
         <a th:if="${categoryDTO.id != null}" th:href="@{/attachments/category/{id}(id=${categoryDTO.id})}"
            class="btn btn-sm btn-outline-secondary" target="_blank" rel="noopener">Attachments</a>
     </div>

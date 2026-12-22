@@ -12,11 +12,16 @@
     <link rel="stylesheet" th:href="@{/css/entity-icons.css}">
     <link rel="stylesheet" th:href="@{/css/tracker-cells.css(v=9)}">
     <th:block th:replace="~{fragments/entry-colors :: entryColors}"></th:block>
+    <link rel="stylesheet" th:href="@{/css/tracker-goals.css}">
+    <script defer th:src="@{/js/tracker-goals.js}"></script>
 </head>
 <body class="dtt-tracker-page">
 <div th:replace="~{fragments/fragnavigation :: fragnavigation}"></div>
 <main class="day-tracker px-2 pb-4 mx-auto">
-    <h1 class="h3 text-center">Day Tracker</h1>
+    <header class="d-flex justify-content-center align-items-center gap-3 mb-2">
+        <h1 class="h3 mb-0">Day Tracker</h1>
+        <a th:replace="~{goals/tracker :: link(${selectedDate})}"></a>
+    </header>
     <details id="day-tracker-controls" class="day-tracker-controls border rounded mb-3" open>
         <summary class="px-3 py-2">
             <span class="day-tracker-summary">
@@ -95,7 +100,10 @@
                          data-category-url=(@{/categories(groupId=${row.groupId},q=${row.categoryName})} + '#category-' + ${row.categoryId}),data-topic-url=@{/topics/{id}(id=${row.topicId})},
                          data-tracker-url=@{/entry-filter/form(categoryId=${row.categoryId})},
                          data-report-url=@{/reports/cg(categoryGroupId=${row.groupId})}">
-            <span class="day-tracker-topic-name" data-topic-name th:text="${row.topicName}">Topic</span>
+            <span class="day-tracker-topic-name">
+                <span class="goal-mark" th:data-goal-topic="${row.topicId}" hidden></span>
+                <span data-topic-name th:text="${row.topicName}">Topic</span>
+            </span>
             <span class="visually-hidden" th:if="${scheduleNames != null}" th:text="|Scheduled: ${scheduleNames}|"></span>
             <span data-entry-status-label class="visually-hidden" th:text="${row.statusLabel()}">No entry</span>
             <span data-entry-note-icon th:with="noteIcon=${entityIconsEnabled == true ? @entityIcons.find(row.iconKey) : null}" th:hidden="${!row.hasNote}" title="Has note">

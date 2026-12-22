@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{goals/index :: head('Daily goal')}"></head>
+<body class="goals-page">
+<main class="container py-3 pb-5">
+    <div th:replace="~{fragments/fragnavigation :: fragnavigation}"></div>
+    <div class="goal-editor mx-auto">
+        <h1 class="h3 mb-3" th:text="${goal.id() == null ? 'New daily goal' : 'Edit daily goal'}"></h1>
+        <div th:if="${problem}" class="alert alert-danger" role="alert" th:text="${problem}"></div>
+        <form id="goal-editor" data-session-protected th:action="@{/goals}" method="post">
+            <input type="hidden" name="id" th:if="${goal.id() != null}" th:value="${goal.id()}">
+            <input type="hidden" name="date" th:value="${day}">
+            <section class="goal-box mb-3">
+                <label class="form-label fw-semibold" for="goal-name">Name</label>
+                <input id="goal-name" name="name" class="form-control mb-3" th:value="${goal.name()}"
+                       maxlength="100" placeholder="Housework" required>
+                <label class="form-label fw-semibold" for="goal-scope">What counts?</label>
+                <select class="form-select mb-2" name="scope" id="goal-scope">
+                    <option value="TAGS" th:selected="${goal.scope().name() == 'TAGS'}">Any of these tags</option>
+                    <option value="TOPIC" th:selected="${goal.scope().name() == 'TOPIC'}">One topic</option>
+                    <option value="CATEGORY" th:selected="${goal.scope().name() == 'CATEGORY'}">One category</option>
+                    <option value="GROUP" th:selected="${goal.scope().name() == 'GROUP'}">One category group</option>
+                </select>
+                <input id="goal-filter" type="search" class="form-control form-control-sm mb-2" placeholder="Filter options"
+                       aria-label="Filter options" autocomplete="off" hidden>
+                <fieldset data-scope="TAGS" th:disabled="${goal.scope().name() != 'TAGS'}" th:hidden="${goal.scope().name() != 'TAGS'}">
+                    <legend class="visually-hidden">Choose tags</legend>
+                    <p class="small mb-2">Matching more than one tag still counts the entry once.</p>
+                    <div class="goal-tags">
+                        <label th:each="tag : ${options}" class="goal-tag">
+                            <input type="checkbox" name="tag" th:value="${tag}" th:checked="${goal.tags().contains(tag)}">
+                            <span class="text-break" th:text="${tag}"></span>
+                            <small th:unless="${currentTags.contains(tag)}" class="text-danger">missing</small>
+                        </label>
+                        <a th:if="${options.isEmpty()}" th:href="@{/topics/tags}" target="_blank" rel="noopener">Add topic tags</a>
+                    </div>
+                    <div class="small mt-1 text-body-secondary" data-tag-count aria-live="polite"></div>
+                </fieldset>
+                <th:block th:each="type : ${ {'TOPIC','CATEGORY','GROUP'} }">
+                    <select class="form-select" name="target" th:data-scope="${type}" th:aria-label="${type}"
+                            th:disabled="${goal.scope().name() != type}" th:hidden="${goal.scope().name() != type}" required>
+                        <option value="">Choose…</option>
+                        <option th:each="item : ${type == 'TOPIC' ? topics : (type == 'CATEGORY' ? categories : groups)}"
+                                th:value="${item.id()}" th:text="${item.name()}"
+                                th:selected="${goal.scope().name() == type and item.id() == goal.target()}"></option>
+                    </select>
+                </th:block>
+            </section>
+            <section class="goal-box mb-3">
+                <label for="goal-rule" class="form-label fw-semibold">Daily rule</label>
+                <select id="goal-rule" name="rule" class="form-select">
+                    <option value="ANY" th:selected="${goal.rule().name() == 'ANY'}">Reach any target (OR)</option>
+                    <option value="ALL" th:selected="${goal.rule().name() == 'ALL'}">Reach all targets (AND)</option>
+                    <option value="LIMIT" th:selected="${goal.limited()}">Stay within every upper limit</option>
+                </select>
+                <p class="small mt-2 mb-2" id="goal-help">Leave unused fields empty. Each entry counts once.</p>
+                <div class="row g-2">
+                    <label class="col-sm-4">Done entries
+                        <input name="done" class="form-control" type="number" min="0" max="2147483647" th:value="${goal.done()}" data-threshold>
+                    </label>
+                    <label class="col-sm-4">Time in minutes
+                        <input name="minutes" class="form-control" type="number" min="0" max="2147483647" th:value="${goal.minutes()}" data-threshold>
+                    </label>
+                    <label class="col-sm-4">Time additions
+                        <input name="additions" class="form-control" type="number" min="0" max="2147483647" th:value="${goal.additions()}" data-threshold>
+                    </label>
+                </div>
+                <p class="small mt-2 mb-0 text-body-secondary">Time additions use the entry counter. All saved time and additions count, even without Done.</p>
+            </section>
+            <section class="goal-box mb-3">
+                <h2 class="h6">Optional rewards and dates</h2>
+                <div class="row g-2">
+                    <label class="col-sm-4">Points
+                        <input name="points" class="form-control" type="number" min="0" max="9999" th:value="${goal.points()}">
+                    </label>
+                    <label class="col-sm-8">Badge
+                        <input name="badge" class="form-control" maxlength="40" th:value="${goal.badge()}" placeholder="? Your badge">
+                    </label>
+                    <label class="col-sm-6">From
+                        <input name="starts" class="form-control" type="date" min="0001-01-01" max="9999-12-31" th:value="${goal.starts()}">
+                    </label>
+                    <label class="col-sm-6">Through
+                        <input name="ends" class="form-control" type="date" min="0001-01-01" max="9999-12-31" th:value="${goal.ends()}">
+                    </label>
+                </div>
+                <p class="small mt-2 mb-0 text-body-secondary">Blank dates include all days. Changes also affect past results.</p>
+            </section>
+            <div class="d-flex gap-2 align-items-center">
+                <button type="submit" class="btn btn-primary">Save goal</button>
+                <a class="btn btn-outline-secondary" th:href="@{/goals(date=${day})}">Cancel</a>
+            </div>
+        </form>
+        <details th:if="${goal.id() != null}" class="mt-4">
+            <summary class="text-danger">Delete goal</summary>
+            <form method="post" class="mt-2" th:action="@{/goals/{id}/delete(id=${goal.id()})}">
+                <input type="hidden" name="date" th:value="${day}">
+                <p>Remove this rule and its rewards for all dates? Your entries will stay unchanged.</p>
+                <button class="btn btn-danger btn-sm" type="submit">Confirm deletion</button>
+            </form>
+        </details>
+    </div>
+</main>
+</body>
+</html>

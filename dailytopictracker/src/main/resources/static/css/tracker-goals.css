@@ -1,0 +1,22 @@
+.goal-mark:not([hidden]) {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.25rem;
+    height: 1.25rem;
+    background: #16734e;
+    color: white;
+    font: bold .9rem/1 system-ui, sans-serif;
+    border-radius: 50%;
+    vertical-align: middle;
+    text-decoration: none;
+}
+.goal-mark[data-goal-state="PARTIAL"] { background: #245e99; }
+.goal-mark[data-goal-state="AT_LIMIT"] { background: #8c5609; }
+.goal-mark[data-goal-state="OVER"] { background: #b3283c; }
+#pivot-table .goal-mark:not([hidden]) + .topic-info-trigger {
+    display: inline-block;
+    width: calc(100% - 1.65rem);
+    vertical-align: middle;
+}
+#pivot-table .goal-mark:focus-visible { outline: 2px solid #2368ab; }

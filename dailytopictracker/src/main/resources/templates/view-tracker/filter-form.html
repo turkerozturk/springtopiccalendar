@@ -670,6 +670,8 @@ background: radial-gradient(circle, var(--dtt-neutral-tint, var(--dtt-neutral)) 
     <link rel="stylesheet" th:href="@{/css/tracker-cells.css(v=10)}">
     <link rel="stylesheet" th:href="@{/css/tracker-row-stats.css}">
     <link th:if="${selectedList != null}" rel="stylesheet" th:href="@{/css/custom-topic-lists.css}">
+    <link rel="stylesheet" th:href="@{/css/tracker-goals.css}">
+    <script defer th:src="@{/js/tracker-goals.js}"></script>
 </head>
 <body class="dtt-tracker-page">
 <script defer th:src="@{/js/tracker-controls.js}"></script>
@@ -709,6 +711,7 @@ background: radial-gradient(circle, var(--dtt-neutral-tint, var(--dtt-neutral)) 
             </th:block>
 
 
+            <th:block th:unless="${topicView}"><a th:replace="~{goals/tracker :: link(${today})}"></a></th:block>
             <!--/* frozen columnlari kaydiran Prev/Next butonları sadece mobilde görünsün */-->
             <div th:replace="~{view-tracker/topic-view-controls :: mobileColumns}"></div>
 
@@ -1312,6 +1315,7 @@ background: radial-gradient(circle, var(--dtt-neutral-tint, var(--dtt-neutral)) 
             <td class="left-frozen-topic" id="topic-name" style="width: 100px;"
                 th:classappend="${focusedTopicId != null and topic.id == focusedTopicId ? 'tracker-topic-located' : null}"
                 th:tabindex="${focusedTopicId != null and topic.id == focusedTopicId ? '-1' : null}">
+                <a class="goal-mark" th:data-goal-topic="${topic.id}" hidden></a>
                 <button type="button" class="topic-info-trigger"
                         th:hx-get="@{/topics/info/{id}(id=${topic.id},trackerReturn=${trackerReturn})}"
                         hx-target="#topicInfoContent" hx-sync="#topicInfoContent:replace"

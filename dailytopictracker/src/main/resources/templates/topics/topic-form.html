@@ -41,6 +41,8 @@
                        rounded border bg-body p-3 mb-3 shadow-sm">
             <h1 class="h4 mb-0" th:text="${topic.id == null ? 'Create topic' : 'Edit topic'}">Edit topic</h1>
             <div class="d-flex flex-wrap gap-2">
+                <a th:if="${topic.id != null}" th:href="@{/goals/new(scope='TOPIC',target=${topic.id})}"
+                   class="btn btn-outline-secondary" target="_blank" rel="noopener">New goal</a>
                 <a th:if="${topic.id != null}" th:href="@{/attachments/topic/{id}(id=${topic.id},editReturn=${topicEditBack})}"
                    class="btn btn-outline-secondary" data-topic-edit-detour>Attachments</a>
                 <th:block th:switch="${topicListPath != null ? 'listReturn' : returnPage}">

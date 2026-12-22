@@ -32,6 +32,8 @@
             <div class="card card-body">
                 <div class="d-flex flex-wrap justify-content-between align-items-start gap-2">
                     <h2 class="h6 text-break" id="tag-topics-heading" th:text="${tag != null} ? |Topics tagged “${tag}”| : 'All topics'">Topics</h2>
+                    <a th:if="${tag != null}" class="btn btn-sm btn-outline-primary ms-auto"
+                       th:href="@{/goals/new(tag=${tag})}">New goal</a>
                     <a th:if="${tag != null}" class="btn btn-sm btn-outline-primary"
                        th:href="@{/topics/tags/manage(tag=${tag})}">Manage this tag</a>
                 </div>
