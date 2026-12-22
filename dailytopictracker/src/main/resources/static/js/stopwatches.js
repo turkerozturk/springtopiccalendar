@@ -216,6 +216,7 @@
 
     document.addEventListener("dtt-watch-sound", render);
     document.addEventListener("entry-split-saved", refreshEditor);
+    document.addEventListener("idle-time-saved", refreshEditor);
     document.addEventListener("stopwatch-saved", refreshEditor);
     document.addEventListener("countdown-saved", refreshEditor);
     cellButton?.addEventListener("click", () => toggle(entry));

@@ -2,3 +2,13 @@
     border-color: var(--bs-warning) !important;
     background: var(--bs-warning-bg-subtle) !important;
 }
+
+#idle-sounds {
+    width: min(26rem, 96vw);
+    max-height: 92dvh;
+    margin: auto;
+    overflow-y: auto;
+    pointer-events: auto;
+}
+#idle-sounds::backdrop { background: rgb(0 0 0 / 35%); }
+#dtt-idle [data-open-sounds] { font-size: 1rem; line-height: 1.25; min-width: 2rem; }

@@ -90,6 +90,11 @@ class EntryTimeCreditsTest {
         credits.credit(1, idle.since(), List.of(new EntryTimeCredits.Interval(idle.since(), idle.through())), 5, null);
         assertEquals(new EntryTimeCredits.Totals(4L, 2), credits.totals(previous));
         assertEquals(new EntryTimeCredits.Totals(16L, 3), credits.totals(1));
+
+        // An in-place idle save must publish the new total and entry id for each affected date.
+        var updates = credits.creditIdleDays(1, new IdleClock.Claim(boundary - 1000, boundary + 2000), days.current());
+        assertEquals(List.of(new EntryTimeCredits.Credit(previous, 1, date.minusDays(1), 5L, 3),
+                new EntryTimeCredits.Credit(1, 1, date, 18L, 4)), updates);
     }
 
     static TimerDaySettings settings(ZoneId zone, String cutoff) {

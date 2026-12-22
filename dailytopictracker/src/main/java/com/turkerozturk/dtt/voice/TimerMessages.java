@@ -179,6 +179,17 @@ public class TimerMessages {
                 }, topicId, phase.name()).stream().findFirst();
     }
 
+    public Track shuffleTrack(String requestedTrack, String previousTrack) throws IOException {
+        var folder = new Message(-3, "Default countdown music", Kind.AUDIO_FOLDER, ".", settings.defaultMusicIncludesSubfolders());
+        try {
+            return sound(folder, requestedTrack, previousTrack);
+        } catch (IOException missing) {
+            if (settings.defaultMusicFolder().equals(settings.musicRoot())) throw missing;
+            return sound(new Message(0, "Music library", Kind.AUDIO_FOLDER, ".", folder.includeSubfolders()),
+                    requestedTrack, previousTrack);
+        }
+    }
+
     public Track sound(Message message, String requestedTrack, String previousTrack) throws IOException {
         String folder = message.isDefault() ? settings.defaultMusicFolder() : settings.musicRoot();
         Path root = Path.of(folder).toRealPath();

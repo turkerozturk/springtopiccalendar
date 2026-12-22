@@ -120,6 +120,28 @@ class TimerMessagesTest {
     }
 
     @Test
+    void idleMusicUsesTheDefaultFolderThenFallsBackToTheLibraryAndSkipsTheLastTrack() throws IOException {
+        var defaults = Files.createDirectory(directory.resolve("defaults"));
+        var library = Files.createDirectory(directory.resolve("library"));
+        var service = new TimerMessages(null, new VoiceSettings(null, null) {
+            @Override public String defaultMusicFolder() { return defaults.toString(); }
+            @Override public String musicRoot() { return library.toString(); }
+            @Override public boolean defaultMusicIncludesSubfolders() { return false; }
+        });
+        Files.createFile(defaults.resolve("readme.txt"));
+        Files.createFile(directory.resolve("outside.wav"));
+        assertThrows(IOException.class, () -> service.shuffleTrack(null, null));
+        var song = Files.createFile(library.resolve("İki.wav"));
+        assertEquals(song.toRealPath(), service.shuffleTrack(null, null).file());
+        var first = Files.createFile(defaults.resolve("Bir.wav"));
+        var track = service.shuffleTrack(null, null);
+        assertEquals(first.toRealPath(), track.file());
+        var second = Files.createFile(defaults.resolve("Üç.wav"));
+        assertEquals(second.toRealPath(), service.shuffleTrack(null, track.key()).file());
+        assertEquals(track, service.shuffleTrack(track.key(), null));
+    }
+
+    @Test
     void readsSupportedFilesAndFoldersWithinTheMusicRoot() throws IOException {
         Path root = Files.createDirectory(directory.resolve("music"));
         Path track = Files.createFile(root.resolve("Alarm.WAV"));

@@ -73,7 +73,7 @@
         timer = setTimeout(refresh, 100);
     }
     for (const event of ["tracker-status-updated", "day-tracker-entry-updated", "stopwatch-saved",
-        "entry-split-saved", "countdown-saved", "dtt-topic-tags-saved", "tracker-scope-changed"]) {
+        "entry-split-saved", "idle-time-saved", "countdown-saved", "dtt-topic-tags-saved", "tracker-scope-changed"]) {
         document.addEventListener(event, schedule);
     }
     const list = document.getElementById("day-tracker-list");

@@ -12,6 +12,16 @@
     let state = readState();
     let currentEntry;
     let audio;
+    let output;
+    function mixer() {
+        if (!output) {
+            output = audio.createGain();
+            output.connect(audio.destination);
+        }
+        output.gain.value = window.dttMusic?.active ? 0 : 1;
+        return output;
+    }
+    document.addEventListener("dtt-music-changed", () => { if (output) mixer(); });
     let audioLease;
     let ringing;
     let pendingAlarm;
@@ -223,7 +233,7 @@
         source.loop = phase === "DURING" && clip.loop;
         const gain = audio.createGain();
         gain.gain.value = clip.volume;
-        source.connect(gain).connect(audio.destination);
+        source.connect(gain).connect(mixer());
         const playing = { source, phase, offset, startedAt: audio.currentTime };
         playing.ended = new Promise(resolve => {
             source.onended = () => {
@@ -426,7 +436,7 @@
             const source = audio.createBufferSource();
             source.buffer = buffer;
             source.loop = true;
-            source.connect(audio.destination);
+            source.connect(mixer());
             source.onended = () => {
                 source.disconnect();
                 if (ringing === source) ringing = null;

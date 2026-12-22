@@ -502,6 +502,20 @@
         if (opened?.marker) opened.trigger.querySelector(".tracker-day-entry")?.focus({ preventScroll: true });
     });
 
+    async function fillNewCell(part, date) {
+        const cell = container.querySelector('[data-topic-id="' + part.topicId
+            + '"][data-date-local="' + date + '"]:not([data-entry-id])');
+        if (!cell) return;
+        try {
+            const entry = await request(dialog.dataset.cellUrl + "/" + part.entryId);
+            const statuses = container.dataset.trackerStatuses;
+            if (statuses && !statuses.split(",").includes(String(entry.status))) return;
+            if (cell.isConnected && !cell.dataset.entryId) paintCell(cell, entry, entry.predictionDate, entry.stats);
+        } catch {
+            if (active) showMessage("Saved. Refresh the tracker to update the other cells.");
+        }
+    }
+    document.addEventListener("idle-time-saved", ({ detail }) => void fillNewCell(detail, detail.date));
     document.addEventListener("entry-split-saved", async ({ detail }) => {
         if (String(active?.entryId) === String(detail.entryId)) {
             showDuration(detail.durationSeconds, detail.durationCount);
@@ -512,18 +526,7 @@
         }
         // Fill newly created cells without reloading the page or losing the open note draft.
         for (const part of detail.details) {
-            if (!part.created) continue;
-            const cell = container.querySelector('[data-topic-id="' + part.topicId
-                + '"][data-date-local="' + detail.date + '"]:not([data-entry-id])');
-            if (!cell) continue;
-            try {
-                const entry = await request(dialog.dataset.cellUrl + "/" + part.entryId);
-                const statuses = container.dataset.trackerStatuses;
-                if (statuses && !statuses.split(",").includes(String(entry.status))) continue;
-                if (cell.isConnected && !cell.dataset.entryId) paintCell(cell, entry, entry.predictionDate, entry.stats);
-            } catch {
-                if (active) showMessage("Details saved. Refresh the tracker to update the other cells.");
-            }
+            if (part.created) await fillNewCell(part, detail.date);
         }
     });
 

@@ -20,7 +20,8 @@
     <link rel="stylesheet" th:href="@{/webjars/bootstrap/css/bootstrap.min.css}">
     <link rel="stylesheet" th:href="@{/webjars/font-awesome/css/all.min.css}">
     <link th:if="${entriesCount > 0}" rel="stylesheet" th:href="@{/webjars/bootstrap-datepicker/dist/css/bootstrap-datepicker.css}">
-    <link rel="stylesheet" th:href="@{/css/home.css}">
+    <link rel="stylesheet" th:href="@{/css/home.css(v=2)}">
+    <script th:if="${entriesCount > 0}" defer th:src="@{/js/home-view.js}"></script>
     <style>
         body {
             background-color: [[${htmlBackgroundColor}]];
@@ -36,7 +37,9 @@
             <a th:href="@{/}" aria-current="page" class="text-body text-decoration-none"
                th:text="${buildName != null ? buildName : #messages.msg('software.name')}">Daily Topic Tracker</a>
         </h1>
-        <div class="d-flex align-items-center gap-2">
+        <div class="d-flex align-items-center flex-wrap gap-2">
+            <button th:if="${entriesCount > 0}" type="button" class="btn btn-outline-primary" id="home-switch"
+                    aria-controls="daily-view" aria-expanded="false" hidden>Daily view</button>
             <button th:replace="~{fragments/application-tools :: finderButton('btn-outline-secondary')}"></button>
             <form th:action="@{/logout}" method="post">
                 <button type="submit" class="btn btn-outline-secondary">Logout</button>
@@ -48,6 +51,25 @@
         <section th:replace="~{fragments/home-navigation :: setup}"></section>
     </th:block>
     <th:block th:if="${entriesCount > 0}">
+        <nav class="home-shortcuts" id="daily-view" aria-label="Daily view" hidden>
+            <a class="home-shortcut" th:href="@{/game}"><i class="fa-solid fa-play" aria-hidden="true"></i>
+                <span><strong>Now</strong><small>Next Move</small></span></a>
+            <a class="home-shortcut" th:href="@{/entry-filter/upcoming}"><i class="fa-solid fa-calendar-days" aria-hidden="true"></i>
+                <span><strong>Today</strong><small>Upcoming tracker</small></span></a>
+            <a class="home-shortcut" th:href="@{/quick-commands}"><i class="fa-solid fa-terminal" aria-hidden="true"></i>
+                <span><strong>Log</strong><small>Quick Commands</small></span></a>
+            <a class="home-shortcut" th:href="@{/goals}"><i class="fa-solid fa-bullseye" aria-hidden="true"></i>
+                <span><strong>Plan</strong><small>Daily goals</small></span></a>
+            <a class="home-shortcut" th:href="@{/reports/time/review}"><i class="fa-solid fa-chart-column" aria-hidden="true"></i>
+                <span><strong>Review</strong><small>Week &amp; patterns</small></span></a>
+            <div class="daily-more home-panel d-flex flex-wrap gap-3 p-3 small">
+                <a th:href="@{/day-tracker}">Day Tracker</a>
+                <a th:href="@{/topics(hasStep=true)}">Next steps</a>
+                <a th:href="@{/reports/time/coverage}">Fill time gaps</a>
+                <a th:href="@{/reports/time/patterns}">Topic patterns</a>
+                <a th:href="@{/food}">Daily Calorie Tracker</a>
+            </div>
+        </nav>
         <nav th:replace="~{fragments/home-navigation :: shortcuts}"></nav>
     </th:block>
     <nav th:replace="~{fragments/home-navigation :: menu}"></nav>

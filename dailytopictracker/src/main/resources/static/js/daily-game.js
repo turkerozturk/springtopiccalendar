@@ -55,6 +55,7 @@
     async function read() {
         stop();
         if (!AudioEngine) { status.textContent = "Audio is unavailable in this browser."; return; }
+        if (window.dttMusic?.active) { status.textContent = "Stop shuffle music before reading."; return; }
         if (window.dttCountdown?.hasAudio()) { status.textContent = "Pause timer sound before reading."; return; }
         const request = pending = new AbortController();
         button.textContent = "Stop reading";
@@ -101,7 +102,7 @@
         if (auto.checked) read();
         else stop();
     });
-    for (const name of ["dtt-watch-sound", "dtt-timer-changed"]) document.addEventListener(name, stop);
+    for (const name of ["dtt-watch-sound", "dtt-timer-changed", "dtt-music-changed"]) document.addEventListener(name, stop);
     document.addEventListener("click", e => {
         if (e.target.closest("[data-countdown-toggle], [data-dictation-target]")) stop();
     }, true);

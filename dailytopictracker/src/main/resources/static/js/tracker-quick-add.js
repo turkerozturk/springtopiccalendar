@@ -6,6 +6,8 @@
     const name = form.querySelector("input");
     const categories = form.querySelector("#tracker-quick-add-category");
     const destination = form.querySelector("#tracker-quick-add-destination");
+    const categoryFilter = form.querySelector("#quick-category-filter");
+    const destinationFilter = form.querySelector("#quick-destination-filter");
     const idleCaption = form.querySelector("[data-idle-claim]");
     const repeat = form.querySelector("[data-idle-repeat]");
     const pin = form.querySelector("[data-idle-pin]");
@@ -41,6 +43,21 @@
     const heading = dialog.querySelector("#tracker-quick-add-title");
     const defaultHeading = heading.textContent;
     let listsRequest;
+
+    function filterOptions(input, select) {
+        const fallback = select === categories ? "" : idleClaim ? "stay" : "upcoming";
+        const count = window.dttSelectFilter.apply(select, input.value, fallback, idleClaim ? null : "stay");
+        input.nextElementSibling.textContent = input.value.trim() ? count + (count === 1 ? " match" : " matches") : "";
+        updateActions();
+    }
+
+    for (const [input, select] of [[categoryFilter, categories], [destinationFilter, destination]]) {
+        const count = document.createElement("small");
+        count.className = "text-body-secondary";
+        count.setAttribute("role", "status");
+        input.after(count);
+        window.dttSelectFilter.bind(input, select, () => filterOptions(input, select));
+    }
     const draftKey = "dtt.quick-add-draft:" + location.pathname + location.search;
     function draft() {
         try { return JSON.parse(sessionStorage.getItem(draftKey)); } catch { return null; }
@@ -265,6 +282,7 @@
         }
         emptyCategories.hidden = rows.length !== 0;
         categoriesLoaded = true;
+        filterOptions(categoryFilter, categories);
     }
 
     function clearSearch() {
@@ -367,6 +385,10 @@
         }
         savedChoice = range ? null : draft();
         idleClaim = claim ?? savedChoice?.idle ?? null;
+        categoryFilter.value = destinationFilter.value = "";
+        filterOptions(categoryFilter, categories);
+        filterOptions(destinationFilter, destination);
+        destination.value = idleClaim ? "stay" : dialog.dataset.listId ? "list:" + dialog.dataset.listId : "upcoming";
         const recoveredSplit = idleClaim && savedChoice?.idle?.since === idleClaim.since
             && savedChoice.idle.through === idleClaim.through && savedChoice.allocations?.length;
         splitToggle.checked = Boolean(recoveredSplit && !idleClaim.acrossDays);
@@ -390,8 +412,10 @@
         updateActions();
         const savedChoiceForOpen = savedChoice;
         if (!range) void loadLists().then(() => {
-            if (dialog.open && savedChoiceForOpen?.destination &&
-                [...destination.options].some(option => option.value === savedChoiceForOpen.destination)) {
+            if (!dialog.open || savedChoice !== savedChoiceForOpen) return;
+            filterOptions(destinationFilter, destination);
+            if (!idleClaim && savedChoiceForOpen?.destination && !destinationFilter.value &&
+                [...destination.options].some(option => !option.disabled && option.value === savedChoiceForOpen.destination)) {
                 destination.value = savedChoiceForOpen.destination;
             }
         });
@@ -488,6 +512,7 @@
         name.disabled = true;
         categories.disabled = true;
         destination.disabled = true;
+        categoryFilter.disabled = destinationFilter.disabled = true;
         const target = destination.value;
         const listId = target.startsWith("list:") ? Number(target.slice(5)) : null;
         updateActions();
@@ -538,6 +563,14 @@
             if (!response.ok) throw new Error();
             const result = await response.json();
             try { sessionStorage.removeItem(draftKey); } catch {}
+            if (idleClaim && target === "stay") {
+                dialog.close();
+                window.dttIdle?.saved(result);
+                for (const detail of result.credits) {
+                    document.dispatchEvent(new CustomEvent("idle-time-saved", { detail }));
+                }
+                return;
+            }
             const upcoming = new URL(dialog.dataset.upcomingUrl, location.href);
             const sameTracker = listId ? String(listId) === dialog.dataset.listId
                 : target === "upcoming" && location.pathname === upcoming.pathname;
@@ -587,6 +620,7 @@
             name.disabled = false;
             categories.disabled = false;
             destination.disabled = false;
+            categoryFilter.disabled = destinationFilter.disabled = false;
             updateActions();
         }
     }

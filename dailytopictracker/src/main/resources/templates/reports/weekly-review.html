@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:fragment="head(title)">
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title th:text="${title ?: 'Weekly review'}">Weekly review</title>
+    <link rel="stylesheet" th:href="@{/webjars/bootstrap/css/bootstrap.min.css}">
+    <link rel="stylesheet" th:href="@{/webjars/font-awesome/css/all.min.css}">
+    <link rel="stylesheet" th:href="@{/css/time-review.css}">
+    <script defer th:src="@{/webjars/bootstrap/js/bootstrap.bundle.min.js}"></script>
+    <script defer th:src="@{/js/time-review.js}"></script>
+</head>
+<body class="bg-body-tertiary">
+<main class="container time-review py-3" th:with="r=${report}">
+    <div th:replace="~{fragments/fragnavigation :: fragnavigation}"></div>
+    <header class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+        <h1 class="h3 mb-0">Weekly review</h1>
+        <nav class="d-flex gap-3 flex-wrap small">
+            <a th:href="@{/reports/time(from=${r.start},through=${r.end})}">Time statistics</a>
+            <a th:href="@{/reports/time/patterns(through=${r.end})}">Topic patterns</a>
+            <a th:href="@{/entry-filter/upcoming}">Upcoming</a>
+            <a th:href="@{/game}">Next Move</a>
+        </nav>
+    </header>
+    <form method="get" th:action="@{/reports/time/review}" class="review-box d-flex gap-2 flex-wrap align-items-end">
+        <div class="btn-group">
+            <a class="btn btn-outline-secondary" aria-label="Previous week" th:if="${r.start.year > 1}"
+               th:href="@{/reports/time/review(week=${r.start.minusWeeks(1)},rest=${rest})}">←</a>
+            <a class="btn btn-outline-primary" th:href="@{/reports/time/review(rest=${rest})}">This week</a>
+            <a class="btn btn-outline-secondary" aria-label="Next week" th:unless="${r.partial}"
+               th:href="@{/reports/time/review(week=${r.start.plusWeeks(1)},rest=${rest})}">→</a>
+        </div>
+        <label>Week containing
+            <input class="form-control" type="date" name="week" th:value="${r.start}" min="0001-01-01" th:max="${today}" required>
+        </label>
+        <label>Rest tag
+            <select class="form-select" name="rest">
+                <option value="">No tag selected</option>
+                <option th:each="tag : ${tags}" th:value="${tag}" th:text="${tag}" th:selected="${rest == tag}"></option>
+            </select>
+        </label>
+        <button class="btn btn-primary">Review</button>
+    </form>
+
+    <section class="review-box">
+        <div class="d-flex flex-wrap align-items-center gap-2">
+            <h2 class="h5 mb-0" th:text="|${r.start} – ${r.end}|"></h2>
+            <span th:if="${r.partial}" class="badge text-bg-light border">Today in progress</span>
+        </div>
+        <p class="small text-body-secondary mt-1">Compared with the same weekdays
+            <span th:text="|${r.start.minusWeeks(1)} – ${r.end.minusWeeks(1)}|"></span> · All categories</p>
+        <div class="row g-2">
+            <div class="col-sm-6 col-lg-3">
+                <div class="metric">
+                    <span>Saved entry time</span><strong th:text="${r.total.current.time()}"></strong>
+                    <small th:text="|Previous ${r.total.before.time()} · ${r.total.difference()}|"></small>
+                </div>
+            </div>
+            <div class="col-sm-6 col-lg-3">
+                <div class="metric">
+                    <span>Done entries</span><strong th:text="${r.total.current.done}"></strong>
+                    <small th:text="|Previous ${r.total.before.done}|"></small>
+                </div>
+            </div>
+            <div class="col-sm-6 col-lg-3">
+                <div class="metric">
+                    <span>Logged rest</span><strong th:text="${rest.isEmpty() ? '—' : r.rest.current.time()}"></strong>
+                    <small th:text="${rest.isEmpty() ? 'Choose a rest tag above' : '#' + rest + ' · ' + r.rest.difference()}"></small>
+                </div>
+            </div>
+            <div class="col-sm-6 col-lg-3">
+                <div class="metric">
+                    <span>No recorded interval</span><strong th:text="${@durationDisplay.format(r.gaps)}"></strong>
+                    <small><a href="#coverage">Check gaps by day</a></small>
+                </div>
+            </div>
+        </div>
+        <p class="small text-body-secondary mt-2 mb-0">Rest is included in entry time. Entry totals can overlap or lack clock times.
+            Gaps only describe missing intervals and may include sleep or unplaced work.</p>
+    </section>
+    <section class="review-box">
+        <h2 class="h5">What changed?</h2>
+        <ul class="mb-0">
+            <li th:if="${r.total.current.seconds.signum() > 0}" th:with="top=${r.changes[0]}">
+                <a th:href="@{/topics/{id}(id=${top.topic.id},fromDate=${r.start},toDate=${r.end})}" th:text="${top.topic.name}"></a>
+                <span th:text="|accounts for ${top.share(r.total.current)}% of saved time (${top.current.time()}).|"></span>
+            </li>
+            <li th:if="${r.drop != null}">Largest decrease ·
+                <a th:href="@{/topics/{id}(id=${r.drop.topic.id},fromDate=${r.start.minusWeeks(1)},toDate=${r.end})}" th:text="${r.drop.topic.name}"></a>
+                <strong th:text="${r.drop.difference()}"></strong>
+            </li>
+            <li th:if="${r.rise != null}">Largest increase ·
+                <a th:href="@{/topics/{id}(id=${r.rise.topic.id},fromDate=${r.start.minusWeeks(1)},toDate=${r.end})}" th:text="${r.rise.topic.name}"></a>
+                <strong th:text="${r.rise.difference()}"></strong>
+            </li>
+            <li th:if="${r.drop == null and r.rise == null}">No difference in saved time.</li>
+        </ul>
+        <p class="small text-body-secondary my-2">Changes reflect your records. An empty day can also mean you did not log an activity.</p>
+        <details class="mt-2" th:unless="${r.changes.isEmpty()}">
+            <summary th:text="|Compare all ${r.changes.size()} topics with activity|"></summary>
+            <input type="search" class="form-control form-control-sm my-2" data-review-filter
+                   placeholder="Filter topics or categories" aria-label="Filter topic comparisons">
+            <div class="table-responsive">
+                <table class="table table-sm align-middle mb-0">
+                    <thead><tr><th>Topic</th><th>Previous</th><th>Selected</th><th>Change</th><th>Done</th><th>Explore</th></tr></thead>
+                    <tbody>
+                    <tr th:each="row : ${r.changes}">
+                        <th scope="row">
+                            <a th:href="@{/topics/{id}(id=${row.topic.id},fromDate=${r.start.minusWeeks(1)},toDate=${r.end})}" th:text="${row.topic.name}"></a>
+                            <small class="d-block fw-normal" th:text="${row.topic.category}"></small>
+                        </th>
+                        <td th:text="${row.before.time()}"></td><td th:text="${row.current.time()}"></td>
+                        <td th:text="${row.difference()}"></td>
+                        <td th:text="|${row.before.done} → ${row.current.done}|"></td>
+                        <td><a th:href="@{/reports/time/patterns(a=${row.topic.id},through=${r.end})}">Patterns</a></td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+        </details>
+    </section>
+    <section class="review-box">
+        <h2 class="h5">What needs attention?</h2>
+        <p class="small text-body-secondary">Only active topics, excluding events and behaviours to avoid. Review an item or edit its next step.</p>
+        <th:block th:each="group : ${ {'unstarted','repeated','dormant'} }" th:with="items=${group == 'unstarted' ? r.unstarted : (group == 'repeated' ? r.repeated : r.dormant)}">
+            <details class="border-top py-2">
+                <summary><span th:switch="${group}">
+                    <span th:case="'unstarted'">Open without a Done or time this week</span>
+                    <span th:case="'repeated'">Open or skipped on 3+ days since last activity in the past 28 days</span>
+                    <span th:case="*">No Done or time for at least a year</span>
+                </span> <span class="badge text-bg-secondary" th:text="${items.size()}"></span></summary>
+                <p class="small mt-2 mb-0" th:if="${items.isEmpty()}">No matching topics.</p>
+                <ul class="list-unstyled review-list mb-0">
+                    <li th:each="item : ${items}" class="d-flex flex-wrap gap-2 py-1 small">
+                        <a th:href="@{/topics/{id}(id=${item.topic.id})}" th:text="${item.topic.name}"></a>
+                        <span class="me-auto text-body-secondary" th:text="${item.topic.category}"></span>
+                        <span th:text="${item.days > 0 ? item.days + ' d · ' + item.date : 'Last activity ' + item.date}"></span>
+                        <a th:href="@{/topics/edit/{id}(id=${item.topic.id})}">Edit plan</a>
+                    </li>
+                </ul>
+            </details>
+        </th:block>
+    </section>
+    <section class="review-box" id="coverage">
+        <h2 class="h5">Daily coverage</h2>
+        <p class="small text-body-secondary">Overlapping intervals count once. Select a day to review and fill missing intervals.</p>
+        <div class="table-responsive">
+            <table class="table table-sm mb-0 align-middle">
+                <thead><tr><th>Day</th><th>Coverage</th><th>Recorded</th><th>No interval</th></tr></thead>
+                <tbody><tr th:each="d : ${r.days}">
+                    <th><a th:href="@{/reports/time/coverage(date=${d.date})}" th:text="${d.date}"></a></th>
+                    <td><progress max="100" th:value="${d.percent}" aria-label="Recorded"></progress> <small th:text="|${d.percent}%|"></small></td>
+                    <td th:text="${@durationDisplay.format(d.known)}"></td>
+                    <td th:text="${@durationDisplay.format(d.gap)}"></td>
+                </tr></tbody>
+            </table>
+        </div>
+    </section>
+</main>
+</body>
+</html>

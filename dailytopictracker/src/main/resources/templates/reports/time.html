@@ -23,6 +23,8 @@
             <a th:href="@{/entry-filter/upcoming}" class="btn btn-sm btn-outline-secondary">Upcoming tracker</a>
             <a th:href="@{/goals(date=${through})}" class="btn btn-sm btn-outline-primary">Daily goals</a>
             <a th:href="@{/reports/time/coverage(date=${through})}" class="btn btn-sm btn-outline-primary">Daily time coverage</a>
+            <a th:href="@{/reports/time/review(week=${through})}" class="btn btn-sm btn-primary">Weekly review</a>
+            <a th:href="@{/reports/time/patterns(from=${from == through ? null : from},through=${through})}" class="btn btn-sm btn-outline-primary">Topic patterns</a>
         </div>
     </header>
 

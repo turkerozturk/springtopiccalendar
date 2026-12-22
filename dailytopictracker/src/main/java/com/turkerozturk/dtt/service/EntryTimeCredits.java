@@ -66,7 +66,7 @@ public class EntryTimeCredits {
             if (date.equals(anchor.date())) {
                 saveCredit(entryId, piece.getValue(), stopwatch);
             } else {
-                created |= creditDay(anchor.topicId(), date, piece.getValue(), stopwatch, period);
+                created |= creditDay(anchor.topicId(), date, piece.getValue(), stopwatch, period).created();
             }
         }
         if (created) topics.updateTopicStatus(anchor.topicId());
@@ -84,20 +84,26 @@ public class EntryTimeCredits {
         creditIdleDays(topicId, claim, period);
     }
 
-    public List<LocalDate> creditIdleDays(long topicId, IdleClock.Claim claim, DayBoundary period) {
+    public record Credit(long entryId, long topicId, LocalDate date, Long durationSeconds, long durationCount) {}
+
+    public List<Credit> creditIdleDays(long topicId, IdleClock.Claim claim, DayBoundary period) {
         var parts = allocate(List.of(new Interval(claim.since(), claim.through())), period);
+        var result = new ArrayList<Credit>();
         boolean created = false;
         for (var piece : parts.entrySet()) {
-            created |= creditDay(topicId, piece.getKey(), piece.getValue(), null, period);
+            var target = creditDay(topicId, piece.getKey(), piece.getValue(), null, period);
+            created |= target.created();
+            var saved = totals(target.id());
+            result.add(new Credit(target.id(), topicId, piece.getKey(), saved.durationSeconds(), saved.durationCount()));
         }
         if (created) topics.updateTopicStatus(topicId);
-        return List.copyOf(parts.keySet());
+        return List.copyOf(result);
     }
 
-    private boolean creditDay(long topicId, LocalDate date, DayCredit credit, String stopwatch, DayBoundary period) {
+    private DayEntry creditDay(long topicId, LocalDate date, DayCredit credit, String stopwatch, DayBoundary period) {
         var target = dayEntry(topicId, date, period.zone(), false);
         saveCredit(target.id(), credit, stopwatch);
-        return target.created();
+        return target;
     }
 
     record DayEntry(long id, boolean created) {}

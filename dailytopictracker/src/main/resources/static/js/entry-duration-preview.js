@@ -24,6 +24,7 @@
     }
     input.addEventListener("input", render);
     document.addEventListener("entry-split-saved", () => queueMicrotask(render));
+    document.addEventListener("idle-time-saved", () => queueMicrotask(render));
     document.addEventListener("stopwatch-saved", () => queueMicrotask(render));
     render();
 })();

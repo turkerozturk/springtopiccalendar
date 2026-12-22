@@ -119,9 +119,10 @@ public class TrackerQuickAddService {
         var boundary = days.current();
         var lastDate = boundary.date(idle.through() - 1);
         boolean created = findEntry(topic.getId(), lastDate) == null;
-        var creditedDates = timeCredits.creditIdleDays(topic.getId(), idle, boundary);
+        var credits = timeCredits.creditIdleDays(topic.getId(), idle, boundary);
         idleClock.remember(topic.getId());
-        return new Result(topic.getId(), created, credited, lastDate, creditedDates);
+        return new Result(topic.getId(), created, credited, lastDate,
+                credits.stream().map(EntryTimeCredits.Credit::date).toList(), credits);
     }
 
     @Transactional
@@ -147,6 +148,7 @@ public class TrackerQuickAddService {
         var day = boundary.date(idle.since());
         var topicIds = new HashSet<Long>();
         var addedTopics = new ArrayList<Long>();
+        var credits = new ArrayList<EntryTimeCredits.Credit>();
         for (Allocation part : allocations) {
             Topic topic = selectTopic(part.topicId(), part.name(), part.categoryId(), listId);
             Result result = addForDay(topic, part.seconds(), day);
@@ -154,9 +156,10 @@ public class TrackerQuickAddService {
                 throw new ResponseStatusException(HttpStatus.CONFLICT, "Choose each topic only once.");
             }
             addedTopics.add(result.topicId());
+            credits.addAll(result.credits());
         }
         idleClock.remember(null);
-        return new SplitResult(addedTopics.get(0), credited, allocations.size(), List.copyOf(addedTopics), day);
+        return new SplitResult(addedTopics.get(0), credited, allocations.size(), List.copyOf(addedTopics), day, List.copyOf(credits));
     }
 
     Topic selectTopic(Long topicId, String name, Long categoryId, Long listId) {
@@ -206,7 +209,8 @@ public class TrackerQuickAddService {
         }
         if (created || credited > 0) entries.saveAndFlush(entry);
         if (created) topicService.updateTopicStatus(topic.getId());
-        return new Result(topic.getId(), created, credited, date, List.of(date));
+        return new Result(topic.getId(), created, credited, date, List.of(date), List.of(
+                new EntryTimeCredits.Credit(entry.getId(), topic.getId(), date, entry.getDurationSeconds(), entry.getDurationCount())));
     }
 
     private static String validName(String input) {
@@ -222,6 +226,7 @@ public class TrackerQuickAddService {
     public record ListChoice(long id, String name) {}
     public record Allocation(Long topicId, String name, Long categoryId, long seconds) {}
     public record SplitResult(long topicId, long creditedSeconds, int allocatedEntries,
-                              List<Long> topicIds, LocalDate date) {}
-    public record Result(long topicId, boolean entryCreated, long creditedSeconds, LocalDate date, List<LocalDate> creditDates) {}
+                              List<Long> topicIds, LocalDate date, List<EntryTimeCredits.Credit> credits) {}
+    public record Result(long topicId, boolean entryCreated, long creditedSeconds, LocalDate date,
+                         List<LocalDate> creditDates, List<EntryTimeCredits.Credit> credits) {}
 }

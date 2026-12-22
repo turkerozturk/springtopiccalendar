@@ -25,6 +25,8 @@
         <div data-idle-shortcuts hidden th:data-url="@{/topics/link-targets}" th:data-label="#{idle.shortcut}"></div>
         <div data-quick-add-new hidden>
             <label for="tracker-quick-add-category" class="form-label mb-1">Category for the new topic</label>
+            <input type="search" class="form-control form-control-sm mb-1" id="quick-category-filter"
+                   aria-label="Filter categories" placeholder="Filter by group or category" autocomplete="off">
             <select class="form-select mb-2" id="tracker-quick-add-category">
                 <option value="">Select a category</option>
             </select>
@@ -47,8 +49,11 @@
         </fieldset>
         <div class="mb-2">
             <label class="form-label mb-1" for="tracker-quick-add-destination">After adding, show</label>
+            <input type="search" class="form-control form-control-sm mb-1" id="quick-destination-filter"
+                   aria-label="Filter destinations" placeholder="Filter pages and lists" autocomplete="off">
             <select class="form-select" id="tracker-quick-add-destination">
-                <option value="upcoming">Upcoming tracker</option>
+                <option value="stay" hidden disabled>Stay on this page</option>
+                <option value="upcoming" th:selected="${selectedList == null}">Upcoming tracker</option>
                 <option value="category">Topic’s category tracker</option>
                 <option th:if="${selectedList != null}" th:value="|list:${selectedList.id}|" selected
                         th:text="|List · ${selectedList.name}|"></option>

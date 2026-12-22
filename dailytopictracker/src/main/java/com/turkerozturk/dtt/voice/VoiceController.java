@@ -126,6 +126,41 @@ public class VoiceController {
         return "redirect:/settings/voice#idle-reminder";
     }
 
+    @GetMapping("/voice/idle-sounds")
+    @ResponseBody
+    public IdleSettings.Sounds idleSounds() {
+        return idle.sounds();
+    }
+
+    @PostMapping("/voice/idle-sounds")
+    @ResponseBody
+    public IdleSettings.Sounds saveIdleSounds(@RequestParam boolean alarm, @RequestParam boolean speech,
+                                              @RequestParam int alarmVolume, @RequestParam int speechVolume,
+                                              @RequestParam int musicVolume) {
+        var saved = idle.saveSounds(alarm, speech, alarmVolume, speechVolume, musicVolume);
+        if (speech && saved.speechAvailable()) speechCache.refresh();
+        return saved;
+    }
+
+    // Only opaque track keys cross the wire. Re-check the configured music directory when streaming.
+    @GetMapping("/voice/idle-music")
+    public ResponseEntity<?> idleMusic(@RequestParam(required = false) String previous,
+                                       @RequestParam(required = false) String track) {
+        try {
+            var selected = messages.shuffleTrack(track, previous);
+            if (track == null) {
+                return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(Map.of(
+                        "key", selected.key(), "name", selected.file().getFileName().toString()));
+            }
+            if (!track.equals(selected.key())) throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+            return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                    .contentType(MediaType.parseMediaType(TimerMessages.mediaType(selected.file())))
+                    .body(new FileSystemResource(selected.file()));
+        } catch (IOException | IllegalArgumentException unavailable) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "No playable music in the configured folders");
+        }
+    }
+
     @GetMapping("/voice/idle-reminder")
     public ResponseEntity<FileSystemResource> idleSpeech(Locale locale) {
         try {

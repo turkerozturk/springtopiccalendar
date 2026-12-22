@@ -1,7 +1,7 @@
 (() => {
     const panel = document.getElementById("dtt-idle");
     if (!panel || window.dttIdle) return;
-    window.dttIdle = { capture, refresh };
+    window.dttIdle = { capture, refresh, configure, saved };
 
     const output = panel.querySelector("[data-idle-time]");
     const add = panel.querySelector("[data-idle-add]");
@@ -9,7 +9,10 @@
     const sound = panel.querySelector("[data-idle-sound]");
     const finder = document.getElementById("tracker-quick-add");
     const threshold = Number(panel.dataset.minutes) * 60;
-    const urls = [panel.dataset.alarm, panel.dataset.speech].filter(Boolean);
+    let urls = [];
+    let levels;
+    let feedbackTimer;
+    let revision = 0;
     const scope = "dtt.idle." + panel.dataset.scope;
     const mutedKey = scope + ".muted";
     const AudioEngine = window.AudioContext ?? window.webkitAudioContext;
@@ -21,6 +24,32 @@
     let audio;
     let reminder;
     const buffers = new Map();
+
+    function configure(data) {
+        const next = [data.alarm && data.alarmVolume > 0 && panel.dataset.alarm,
+            data.speech && data.speechAvailable && data.speechVolume > 0 && panel.dataset.speech].filter(Boolean);
+        const volumes = { [panel.dataset.alarm]: data.alarmVolume, [panel.dataset.speech]: data.speechVolume };
+        if (String(urls) !== String(next) || JSON.stringify(levels) !== JSON.stringify(volumes)) {
+            reminder?.abort.abort();
+            urls = next;
+            levels = volumes;
+            buffers.clear();
+            update();
+        }
+    }
+
+    function saved(result) {
+        const feedback = panel.querySelector("[data-idle-saved]");
+        feedback.textContent = "✓ +" + window.dttDuration(result.creditedSeconds)
+            + (result.credits.length > 1 ? " · " + result.credits.length + " entries" : "");
+        feedback.hidden = false;
+        clearTimeout(feedbackTimer);
+        feedbackTimer = setTimeout(() => { feedback.hidden = true; update(); }, 6000);
+        revision++;
+        state = null;
+        update();
+        void refresh();
+    }
 
     function isMuted() {
         if (locallyMuted === state?.since) return true;
@@ -42,22 +71,26 @@
     async function refresh() {
         if (refreshing) return;
         refreshing = true;
+        const version = revision;
         try {
             const response = await fetch(panel.dataset.url, { cache: "no-store", redirect: "manual",
                 signal: AbortSignal.timeout(4500) });
             if (!response.ok) return;
-            state = await response.json();
+            const data = await response.json();
+            if (version !== revision) return;
+            state = data;
             refreshedAt = performance.now();
         } catch {
             // An unreachable timer service should never trigger a reminder.
         } finally {
             refreshing = false;
             update();
+            if (version !== revision) void refresh();
         }
     }
 
     async function unlockSound() {
-        if (!AudioEngine || !urls.length) return;
+        if (!AudioEngine) return;
         try {
             audio ??= new AudioEngine();
             await audio.resume();
@@ -73,7 +106,6 @@
             const response = await fetch(url, { signal });
             if (!response.ok || response.status === 204) return;
             clip = {
-                volume: Math.max(0, Math.min(100, Number(response.headers.get("X-Countdown-Volume") ?? 100))) / 100,
                 buffer: await audio.decodeAudioData(await response.arrayBuffer())
             };
             buffers.set(url, clip);
@@ -82,7 +114,7 @@
         const source = audio.createBufferSource();
         source.buffer = clip.buffer;
         const gain = audio.createGain();
-        gain.gain.value = clip.volume;
+        gain.gain.value = levels[url] / 100;
         source.connect(gain).connect(audio.destination);
         const stop = () => source.stop();
         await new Promise(resolve => {
@@ -116,7 +148,10 @@
     function update() {
         const fresh = state?.since != null && performance.now() - refreshedAt < 15_000;
         const seconds = elapsed();
-        panel.hidden = !fresh;
+        const music = window.dttMusic?.active;
+        panel.hidden = !fresh && !music && panel.querySelector("[data-idle-saved]").hidden &&
+            panel.querySelector("[data-music-error]").hidden;
+        panel.querySelector("[data-idle-label]").hidden = add.hidden = !fresh;
         if (fresh) output.textContent = window.dttDuration(seconds);
         add.disabled = !fresh || seconds < 1;
         if (available !== !add.disabled) {
@@ -125,10 +160,11 @@
         }
         const overdue = fresh && seconds >= threshold;
         panel.toggleAttribute("data-overdue", overdue);
-        const due = overdue && urls.length > 0 && !isMuted();
+        const due = overdue && urls.length > 0 && !isMuted() && !music;
         mute.hidden = !due;
         sound.hidden = !due || !AudioEngine || audio?.state === "running";
         const mayPlay = due && !window.dttCountdown?.hasAudio() && audio?.state === "running" && !finder?.open &&
+            !document.getElementById("idle-sounds")?.open &&
             (!navigator.locks ? document.hasFocus() : true);
         if (!mayPlay || (reminder && reminder.since !== state.since)) reminder?.abort.abort();
         if (!mayPlay || reminder) return;
@@ -153,7 +189,11 @@
         update();
     });
     sound.addEventListener("click", unlockSound);
+    configure({ alarm: panel.dataset.alarmOn === "true", speech: panel.dataset.speechOn === "true",
+        speechAvailable: true, alarmVolume: Number(panel.dataset.alarmVolume), speechVolume: Number(panel.dataset.speechVolume) });
     if (urls.length) document.addEventListener("pointerdown", unlockSound, { capture: true, once: true });
+    panel.querySelector("[data-open-sounds]").addEventListener("click", unlockSound);
+    document.addEventListener("dtt-music-changed", update);
     finder?.addEventListener("close", () => { void refresh(); });
     window.addEventListener("focus", refresh);
     window.addEventListener("blur", update);

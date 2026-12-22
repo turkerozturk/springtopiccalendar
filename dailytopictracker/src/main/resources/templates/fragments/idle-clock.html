@@ -1,20 +1,63 @@
 <th:block xmlns:th="http://www.thymeleaf.org" th:fragment="panel">
-    <link rel="stylesheet" th:href="@{/css/idle-clock.css(v=2)}">
+    <link rel="stylesheet" th:href="@{/css/idle-clock.css(v=3)}">
     <aside id="dtt-idle" class="bg-body border rounded shadow-sm p-2" th:aria-label="#{idle.panel.title}" hidden
            th:with="browserScope=${@countdownSettings.browserScope()}, idleMinutes=${@idleSettings.minutes()},
-                    alarm=${@idleSettings.alarm()}, speech=${@idleSettings.speech() and @voiceSettings.speechEnabled()}"
+                    sounds=${@idleSettings.sounds()}"
            th:data-url="@{/entry-timers/idle}" th:data-scope="${browserScope}"
            th:data-minutes="${idleMinutes}"
-           th:data-alarm="${alarm} ? @{/alarm-sounds/clip/default.wav} : ${null}"
-           th:data-speech="${speech} ? @{/voice/idle-reminder} : ${null}">
+           th:data-alarm="@{/alarm-sounds/clip/default.wav}" th:data-speech="@{/voice/idle-reminder}"
+           th:data-alarm-on="${sounds.alarm}" th:data-speech-on="${sounds.speech and sounds.speechAvailable}"
+           th:data-alarm-volume="${sounds.alarmVolume}" th:data-speech-volume="${sounds.speechVolume}">
         <div class="d-flex flex-wrap align-items-center gap-2">
-            <span><span th:text="#{idle.panel.title}">Idle</span> <output class="font-monospace" aria-live="off" data-idle-time>00:00:00</output></span>
+            <span data-idle-label><span th:text="#{idle.panel.title}">Idle</span> <output class="font-monospace" aria-live="off" data-idle-time>00:00:00</output></span>
             <button type="button" class="btn btn-sm btn-outline-primary" data-idle-add disabled
                     th:aria-label="#{idle.panel.add}" th:title="#{idle.panel.add}">+</button>
+            <button type="button" class="btn btn-sm btn-outline-secondary" data-open-sounds aria-haspopup="dialog"
+                    th:title="#{idle.sounds.title}" th:aria-label="#{idle.sounds.title}">&#9835;</button>
+            <button type="button" class="btn btn-sm btn-outline-danger" data-music-stop hidden th:text="#{idle.music.stop}"></button>
             <button type="button" class="btn btn-sm btn-outline-secondary" data-idle-mute hidden th:text="#{idle.panel.mute}">Mute reminder</button>
             <a th:href="@{/idle-history}" class="btn btn-sm btn-outline-secondary" th:text="#{idle.panel.history}">History</a>
             <button type="button" class="btn btn-sm btn-outline-secondary" data-idle-sound hidden th:text="#{idle.panel.sound}">Enable sound</button>
         </div>
+        <div data-idle-saved hidden role="status" class="small mt-1 text-success"></div>
+        <div data-music-error hidden role="status" class="small mt-1 text-danger" th:text="#{idle.music.empty}"></div>
     </aside>
-    <script defer th:src="@{/js/idle-clock.js(v=5)}"></script>
+    <dialog id="idle-sounds" class="bg-body text-body border rounded-3 shadow p-3 text-start" aria-labelledby="idle-sounds-title"
+            th:data-url="@{/voice/idle-sounds}" th:data-music="@{/voice/idle-music}" th:data-empty="#{idle.music.empty}"
+            th:data-error="#{idle.sounds.error}" th:data-saved="#{idle.sounds.saved}">
+        <form hx-disable>
+            <div class="d-flex gap-2 align-items-center mb-2">
+                <h2 class="h5 m-0 me-auto" id="idle-sounds-title" th:text="#{idle.sounds.title}"></h2>
+                <button type="button" class="btn-close" th:aria-label="#{idle.sounds.close}" data-close></button>
+            </div>
+            <fieldset disabled>
+                <label class="d-block mb-2"><input type="checkbox" name="alarm" class="form-check-input">
+                    <span th:text="#{idle.reminder.alarm}"></span></label>
+                <label class="d-block"><input type="checkbox" name="speech" class="form-check-input">
+                    <span th:text="#{idle.reminder.speech}"></span></label>
+                <a class="small" hidden data-piper th:href="@{/settings/voice}" target="_blank" rel="noopener"
+                   th:text="#{idle.sounds.piper}"></a>
+                <div class="mt-2" th:each="level : ${ {'alarmVolume','speechVolume','musicVolume'} }">
+                    <label class="small d-flex justify-content-between" th:for="|idle-${level}|">
+                        <span th:text="#{${'idle.sounds.' + level}}"></span><output></output>
+                    </label>
+                    <input type="range" class="form-range" min="0" max="100" th:id="|idle-${level}|" th:name="${level}">
+                </div>
+                <p class="form-text mb-2" th:text="#{idle.sounds.shared}"></p>
+                <button type="submit" class="btn btn-sm btn-primary" th:text="#{idle.sounds.save}"></button>
+            </fieldset>
+            <div class="small mt-1" role="status" data-message></div>
+        </form>
+        <div class="border-top pt-3 mt-3">
+            <div class="d-flex gap-2 flex-wrap">
+                <button type="button" class="btn btn-sm btn-outline-primary" data-play disabled th:text="#{idle.music.play}"></button>
+                <button type="button" class="btn btn-sm btn-outline-secondary" data-next hidden th:text="#{idle.music.next}"></button>
+                <button type="button" class="btn btn-sm btn-outline-danger" data-music-stop hidden th:text="#{idle.music.stop}"></button>
+            </div>
+            <div class="mt-1 small text-break" role="status" data-track></div>
+            <p class="form-text mb-0" th:text="#{idle.music.help}"></p>
+        </div>
+    </dialog>
+    <script defer th:src="@{/js/idle-sounds.js}"></script>
+    <script defer th:src="@{/js/idle-clock.js(v=6)}"></script>
 </th:block>

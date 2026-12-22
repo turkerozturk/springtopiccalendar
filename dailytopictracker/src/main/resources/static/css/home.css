@@ -3,6 +3,15 @@
     padding-block: 1rem;
 }
 
+.home-page #daily-view[hidden], .home-page.daily-mode > .home-shortcuts:not(#daily-view),
+.home-page.daily-mode > .home-overview, .home-page.daily-mode > #weekly-activity {
+    display: none !important;
+}
+.daily-more { grid-column: 1 / -1; }
+@media (min-width: 62rem) {
+    #daily-view { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+}
+
 .home-header, .home-shortcuts, .home-menu, .home-overview {
     margin-bottom: 1rem;
 }
@@ -15,6 +24,7 @@
 
 .home-header {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
     gap: .75rem;

@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{reports/weekly-review :: head('Topic patterns')}"></head>
+<body class="bg-body-tertiary">
+<main class="container time-review py-3">
+    <div th:replace="~{fragments/fragnavigation :: fragnavigation}"></div>
+    <header class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+        <h1 class="h3 mb-0">Topic patterns</h1>
+        <nav class="d-flex flex-wrap gap-3 small">
+            <a th:href="@{/reports/time/review(week=${query.through})}">Weekly review</a>
+            <a th:href="@{/reports/time(from=${query.from},through=${query.through})}">Time statistics</a>
+            <a th:href="@{/topics}">Topics</a>
+        </nav>
+    </header>
+    <form id="pattern-form" method="get" th:action="@{/reports/time/patterns}" class="review-box">
+        <h2 class="h5">Is B more common on or after days with A?</h2>
+        <p class="small text-body-secondary">Try walking and reading, or evening computer use and next-day work.</p>
+        <div class="row g-3">
+            <div class="col-md-6" th:each="side : ${ {'A','B'} }"
+                 th:with="first=${side == 'A'},selectedId=${first ? query.a : query.b},mode=${first ? query.modeA : query.modeB}">
+                <fieldset class="metric" data-topic-rule>
+                    <legend class="h6" th:text="${first ? 'A · Starting activity' : 'B · Activity to compare'}"></legend>
+                    <input type="search" autocomplete="off" th:aria-label="|Filter topic ${side}|"
+                           placeholder="Filter by topic, category or #ID" class="form-control form-control-sm mb-1" data-filter>
+                    <select class="form-select w-100 mb-2" th:aria-label="|Topic ${side}|" required data-topic
+                            th:name="${first ? 'a' : 'b'}">
+                        <option value="">Select a topic</option>
+                        <option th:each="option : ${topics}" th:value="${option.id}" th:text="${option.label}"
+                                th:selected="${selectedId == option.id}"></option>
+                    </select>
+                    <select class="form-select form-select-sm" th:aria-label="|Condition for ${side}|" th:name="|mode${side}|" data-mode>
+                        <option th:each="kind : ${modes}" th:value="${kind.name()}" th:text="${kind.label()}"
+                                th:selected="${kind == mode}"></option>
+                    </select>
+                    <label class="mt-2" data-threshold>Minutes
+                        <input type="number" min="1" max="1440" class="form-control form-control-sm"
+                               th:name="|minutes${side}|" th:value="${first ? query.minutesA : query.minutesB}">
+                    </label>
+                </fieldset>
+            </div>
+        </div>
+        <div class="d-flex align-items-end gap-2 flex-wrap mt-3">
+            <label>From<input class="form-control" type="date" name="from" th:value="${query.from}" min="0001-01-01" th:max="${today}" required></label>
+            <label>Through<input class="form-control" type="date" name="through" th:value="${query.through}" min="0001-01-01" th:max="${today}" required></label>
+            <input type="hidden" name="lag" th:value="${query.lag}">
+            <button type="submit" class="btn btn-primary">Compare</button>
+            <button type="button" class="btn btn-outline-secondary" data-swap hidden>Swap A and B</button>
+            <a th:href="@{/reports/time/patterns}" class="btn btn-link">Reset</a>
+        </div>
+        <p class="small mt-2 mb-0 text-body-secondary">All categories · Uses entry dates. Evening requires actual clock intervals
+            overlapping 21:00–24:00 in the app time zone. A duration alone cannot identify an evening.</p>
+        <p th:if="${problem != null}" class="alert alert-warning mb-0 mt-2" role="alert" th:text="${problem}"></p>
+    </form>
+    <p class="alert alert-info" data-updated hidden>Choose Compare to update the results.</p>
+    <div th:if="${report != null}" id="pattern-results">
+        <section class="review-box">
+            <h2 class="h5">How often did B match?</h2>
+            <p class="small">Both dates must have at least one Done entry or a positive duration, and fall within the selected range.
+                Days without enough records are excluded. A missing match can reflect incomplete logging.
+                <strong>Associations do not prove cause and effect.</strong></p>
+            <div class="row g-2">
+                <div class="col-md-4" th:each="c : ${report.comparisons}" th:with="s=${c.rates}">
+                    <article class="metric" th:classappend="${query.lag == c.lag} ? 'selected'">
+                        <h3 class="h6" th:text="${c.lag == 0 ? 'Same day' : c.lag == 1 ? 'Next day' : '3 days later'}"></h3>
+                        <span>With A · <b th:text="${s.withRate()}"></b> <small th:text="|(${s.both}/${s.withA})|"></small></span>
+                        <span>Without A · <b th:text="${s.withoutRate()}"></b> <small th:text="|(${s.onlyB}/${s.withoutA})|"></small></span>
+                        <strong th:text="${s.difference()}"></strong>
+                        <small th:text="|${s.size()} pairs · ${c.excluded} excluded|"></small>
+                        <small th:if="${s.small()}" class="text-warning-emphasis">Fewer than 5 pairs in at least one group</small>
+                        <a class="mt-2" th:href="@{${query.link(c.lag,1)}}" th:text="${query.lag == c.lag ? 'View details ↓' : 'Show these dates'}"></a>
+                    </article>
+                </div>
+            </div>
+            <p class="small text-body-secondary mt-2 mb-0">The difference is in percentage points (pp).
+                A dash means a group has no observations. Today may still be incomplete.</p>
+        </section>
+        <section id="detail" class="review-box">
+            <h2 class="h5" th:text="${query.lag == 0 ? 'Same day' : query.lag == 1 ? 'Next day' : '3 days later'}"></h2>
+            <p class="small">
+                <strong>A</strong> · <a th:href="@{/topics/{id}(id=${topicA.id},fromDate=${query.from},toDate=${query.through})}"
+                                        th:text="${topicA.label}"></a><br>
+                <strong>B</strong> · <a th:href="@{/topics/{id}(id=${topicB.id},fromDate=${query.from},toDate=${query.through})}"
+                                        th:text="${topicB.label}"></a>
+            </p>
+            <p th:if="${report.samples.isEmpty()}" class="mb-0">No comparable dates. Try a wider range or another offset.</p>
+            <th:block th:unless="${report.samples.isEmpty()}">
+                <h3 class="h6">By month of A</h3>
+                <div class="table-responsive review-list mb-3">
+                    <table class="table table-sm mb-0">
+                        <thead><tr><th>Month</th><th>B with A</th><th>B without A</th><th>Difference</th></tr></thead>
+                        <tbody><tr th:each="m : ${report.monthly}" th:with="s=${m.rates}">
+                            <th th:text="${m.month}"></th>
+                            <td th:text="|${s.withRate()} (${s.both}/${s.withA})|"></td>
+                            <td th:text="|${s.withoutRate()} (${s.onlyB}/${s.withoutA})|"></td>
+                            <td th:text="${s.difference()}"></td>
+                        </tr></tbody>
+                    </table>
+                </div>
+                <h3 class="h6">Check individual dates</h3>
+                <p class="small mb-1">Select a date to open that day in Day Tracker. A dash indicates no matching record.</p>
+                <div class="table-responsive">
+                    <table class="table table-sm">
+                        <thead><tr><th>Starting day</th><th>A</th><th>Comparison day</th><th>B</th></tr></thead>
+                        <tbody><tr th:each="pair : ${report.samples}">
+                            <td><a th:href="@{/day-tracker(date=${pair.anchor})}" th:text="${pair.anchor}"></a></td>
+                            <td th:text="${pair.matchA ? 'Yes' : '—'}"></td>
+                            <td><a th:href="@{/day-tracker(date=${pair.outcome})}" th:text="${pair.outcome}"></a></td>
+                            <td th:text="${pair.matchB ? 'Yes' : '—'}"></td>
+                        </tr></tbody>
+                    </table>
+                </div>
+                <nav class="d-flex gap-3" th:if="${report.pages > 1}">
+                    <a th:if="${report.page > 1}" th:href="@{${query.link(query.lag,report.page - 1)}}">Newer</a>
+                    <span th:text="|${report.page} / ${report.pages}|"></span>
+                    <a th:if="${report.page < report.pages}" th:href="@{${query.link(query.lag,report.page + 1)}}">Older</a>
+                </nav>
+            </th:block>
+        </section>
+    </div>
+</main>
+</body>
+</html>
