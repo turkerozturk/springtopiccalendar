@@ -27,7 +27,7 @@
     const link = document.getElementById("tracker-goals");
     if (!link) return;
     const summary = link.querySelector("span");
-    const symbols = { OVER: "!", AT_LIMIT: "?", PARTIAL: "?", MET: "?", KEPT: "?" };
+    const symbols = { OVER: "!", AT_LIMIT: "\u2161", PARTIAL: "\u25d0", MET: "\u2713", KEPT: "\u2713" };
     let topics = new Map();
     function paint(root) {
         for (const mark of root.querySelectorAll("[data-goal-topic]")) {
@@ -58,14 +58,14 @@
             const data = await response.json();
             if (current !== request) return;
             topics = byTopic(data.marks);
-            summary.textContent = data.total ? " · " + data.earned + "/" + data.total
-                + (data.over ? " · " + data.over + " over" : "") : "";
+            summary.textContent = data.total ? " \u00b7 " + data.earned + "/" + data.total
+                + (data.over ? " \u00b7 " + data.over + " over" : "") : "";
             paint(document);
         } catch {
             if (current !== request) return;
             topics.clear();
             paint(document);
-            summary.textContent = " · unavailable";
+            summary.textContent = " \u00b7 unavailable";
         }
     }
     function schedule() {
@@ -73,7 +73,7 @@
         timer = setTimeout(refresh, 100);
     }
     for (const event of ["tracker-status-updated", "day-tracker-entry-updated", "stopwatch-saved",
-        "countdown-saved", "dtt-topic-tags-saved", "tracker-scope-changed"]) {
+        "entry-split-saved", "countdown-saved", "dtt-topic-tags-saved", "tracker-scope-changed"]) {
         document.addEventListener(event, schedule);
     }
     const list = document.getElementById("day-tracker-list");

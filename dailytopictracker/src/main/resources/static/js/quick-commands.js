@@ -7,6 +7,10 @@
     const preview = document.getElementById("command-preview");
     const archive = document.getElementById("command-archive");
     const save = document.getElementById("command-save");
+    const sentences = document.getElementById("command-sentences");
+    const examples = document.getElementById("sentence-examples");
+    const classicPlaceholder = input.placeholder;
+    let approved;
     const message = document.getElementById("command-message");
     const previewTitle = document.getElementById("command-preview-title");
     const csrfHeader = document.querySelector('meta[name="_csrf_header"]').content;
@@ -44,6 +48,18 @@
         for (const line of data.lines) {
             const section = el("section", undefined, "border rounded p-2 mb-2");
             section.append(el("h3", `Line ${line.number} · ${line.date} · ${statuses[line.status]}`, "h6"));
+            const change = line.change;
+            if (change?.seconds) {
+                const total = (change.previousSeconds ?? 0) + change.seconds;
+                section.append(el("div", "+" + change.seconds / 60 + " min · New total "
+                    + window.dttDuration(total) + " · +1 addition", "small fw-semibold text-success"));
+            }
+            if (change?.nextStep) {
+                if (change.previousStep) section.append(el("div", "Replaces step: " + change.previousStep, "small text-break"));
+                section.append(el("div", "Next step and entry note: " + change.nextStep, "small fw-semibold text-break"));
+            } else if (change && line.targets[0]?.note) {
+                section.append(el("div", "Clock time in note only. No alarm.", "small text-body-secondary"));
+            }
             const list = el("ul", undefined, "list-unstyled mb-0");
             for (const target of line.targets) {
                 const item = el("li", undefined, "py-1");
@@ -53,7 +69,7 @@
                     : el("strong", target.name));
                 item.append(el("span", " · " + action, "small text-body-secondary"));
                 if (target.entryId) item.append(" · ", link("Existing entry", page.dataset.entryUrl + target.entryId));
-                if (target.note) item.append(el("div", target.note, "command-note small"));
+                if (target.note && !change?.nextStep) item.append(el("div", target.note, "command-note small"));
                 for (const measurement of target.measurements) {
                     item.append(el("span", `${measurement.amount} · ${measurement.unit}`, "badge text-bg-light me-1"));
                 }
@@ -69,7 +85,8 @@
         const response = await fetch(url, {
             method: "POST",
             headers: { "Content-Type": "application/json", Accept: "application/json", [csrfHeader]: csrf },
-            body: JSON.stringify({ raw, referenceDate: date, expectedReferenceDate }),
+            body: JSON.stringify({ raw, referenceDate: date, expectedReferenceDate, sentences: sentences.checked,
+                approved: sentences.checked && expectedReferenceDate ? approved : undefined }),
             signal,
             cache: "no-store"
         });
@@ -85,6 +102,7 @@
         clearTimeout(timer);
         pendingPreview?.abort();
         readyText = null;
+        approved = null;
         save.disabled = true;
         message.textContent = "";
         const raw = input.value;
@@ -104,6 +122,7 @@
                 if (date === null) today = dateInput.value = data.archiveDate;
                 showPreview(data);
                 if (!data.problems.length && data.lines.length) {
+                    approved = data;
                     readyText = raw;
                     previewDate = data.archiveDate;
                     save.disabled = false;
@@ -229,6 +248,23 @@
     });
     search.addEventListener("input", () => find(search.value.trim()));
     input.addEventListener("input", schedulePreview);
+    function switchMode() {
+        examples.hidden = !sentences.checked;
+        document.getElementById("command-help").hidden = sentences.checked;
+        input.placeholder = sentences.checked ? examples.querySelector("button").textContent : classicPlaceholder;
+        input.rows = sentences.checked ? 6 : 14;
+        preview.replaceChildren();
+        schedulePreview();
+    }
+    sentences.addEventListener("change", switchMode);
+    examples.addEventListener("click", event => {
+        const example = event.target.closest("button");
+        if (!example || saving) return;
+        input.value += (input.value && !input.value.endsWith("\n") ? "\n" : "") + example.textContent;
+        input.focus();
+        schedulePreview();
+    });
+    switchMode();
     window.addEventListener("beforeunload", event => {
         if (!input.value.trim()) return;
         event.preventDefault();
@@ -240,6 +276,7 @@
         if (saving || readyText !== raw) return;
         saving = true;
         input.readOnly = true;
+        sentences.disabled = true;
         dateInput.disabled = true;
         useToday.disabled = true;
         save.disabled = true;
@@ -271,6 +308,7 @@
             }
         } finally {
             input.readOnly = false;
+            sentences.disabled = false;
             dateInput.disabled = false;
             useToday.disabled = referenceDate === null;
             saving = false;

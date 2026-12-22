@@ -13,7 +13,7 @@
     <link rel="stylesheet" th:href="@{/css/tracker-cells.css(v=9)}">
     <th:block th:replace="~{fragments/entry-colors :: entryColors}"></th:block>
     <link rel="stylesheet" th:href="@{/css/tracker-goals.css}">
-    <script defer th:src="@{/js/tracker-goals.js(v=2)}"></script>
+    <script defer th:src="@{/js/tracker-goals.js(v=3)}"></script>
 </head>
 <body class="dtt-tracker-page">
 <div th:replace="~{fragments/fragnavigation :: fragnavigation}"></div>
@@ -21,6 +21,7 @@
     <header class="d-flex justify-content-center align-items-center gap-3 mb-2">
         <h1 class="h3 mb-0">Day Tracker</h1>
         <a th:replace="~{goals/tracker :: link(${selectedDate})}"></a>
+        <a class="btn btn-sm btn-outline-secondary" th:href="@{/game(day=${selectedDate})}">Next Move</a>
     </header>
     <details id="day-tracker-controls" class="day-tracker-controls border rounded mb-3" open>
         <summary class="px-3 py-2">
@@ -80,7 +81,7 @@
 <script defer th:src="@{/webjars/jquery/3.7.1/jquery.min.js}"></script>
 <script defer th:src="@{/webjars/bootstrap/js/bootstrap.bundle.js}"></script>
 <script defer th:src="@{/webjars/htmx.org/dist/htmx.min.js}"></script>
-<script defer th:src="@{/js/tracker-cell.js(v=20)}"></script>
+<script defer th:src="@{/js/tracker-cell.js(v=21)}"></script>
 <script defer th:src="@{/js/day-tracker.js}"></script>
 
 <th:block th:remove="all">

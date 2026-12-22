@@ -180,6 +180,10 @@
                            th:href="@{/topics/{id}/schedules(id=${topic.id},editReturn=${topicEditBack})}" data-topic-edit-detour>Crontab schedules</a>
                         <a th:if="${topic.id != null}" class="btn btn-sm btn-outline-secondary mb-2"
                            th:href="@{/topics/{id}/follow-up-rules(id=${topic.id},editReturn=${topicEditBack})}" data-topic-edit-detour>Follow-up rules</a>
+                        <details class="border rounded p-2 mb-3">
+                            <summary class="fw-semibold">Purpose &amp; Next Move</summary>
+                            <div th:replace="~{game/plan :: fields(${move})}"></div>
+                        </details>
                         <label for="topic-countdown" class="form-label">Countdown (minutes)</label>
                         <input type="text" inputmode="decimal" id="topic-countdown" name="countdownMinutes"
                                class="form-control" maxlength="14" aria-describedby="topic-countdown-help"

@@ -47,7 +47,7 @@ class EntryWeightSnapshotTest {
         var previous = AppTimeZoneProvider.getZone();
         try {
             zone.setZoneId("UTC");
-            var game = new DailyGameService(new NamedParameterJdbcTemplate(db), null, null, null, null);
+            var game = new DailyGameService(new NamedParameterJdbcTemplate(db), null, null, null, null, null);
             assertEquals(10, game.board(day).score().points());
         } finally {
             if (previous != null) zone.setZoneId(previous.getId());

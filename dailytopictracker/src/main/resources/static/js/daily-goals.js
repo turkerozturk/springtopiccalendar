@@ -16,7 +16,7 @@
     const filter = document.getElementById("goal-filter");
     const tags = form.querySelector("[data-scope=TAGS]");
     const fields = [...form.querySelectorAll("[data-threshold]")];
-    const fold = text => text.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").replaceAll("ý", "i");
+    const fold = text => text.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").replaceAll("\u0131", "i");
     function filterTargets() {
         const term = fold(filter.value.trim());
         const active = form.querySelector("[data-scope]:not([disabled])");
@@ -41,7 +41,7 @@
         const limit = rule.value === "LIMIT";
         for (const field of fields) field.min = limit ? "0" : "1";
         document.getElementById("goal-help").textContent = (limit
-            ? "At the limit you’ll see a reminder. Going over is allowed. Rewards are calculated after the day ends."
+            ? "At the limit you\u2019ll see a reminder. Going over is allowed. Rewards are calculated after the day ends."
             : rule.value === "ALL" ? "Meet all filled targets to earn this goal." : "Meet any one target to earn this goal.")
             + " Leave unused fields empty.";
         fields[0].setCustomValidity(fields.some(field => field.value !== "") ? "" : "Enter at least one threshold.");

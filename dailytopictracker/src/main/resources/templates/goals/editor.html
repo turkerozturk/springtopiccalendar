@@ -39,7 +39,7 @@
                 <th:block th:each="type : ${ {'TOPIC','CATEGORY','GROUP'} }">
                     <select class="form-select" name="target" th:data-scope="${type}" th:aria-label="${type}"
                             th:disabled="${goal.scope().name() != type}" th:hidden="${goal.scope().name() != type}" required>
-                        <option value="">Choose…</option>
+                        <option value="">Choose&#8230;</option>
                         <option th:each="item : ${type == 'TOPIC' ? topics : (type == 'CATEGORY' ? categories : groups)}"
                                 th:value="${item.id()}" th:text="${item.name()}"
                                 th:selected="${goal.scope().name() == type and item.id() == goal.target()}"></option>
@@ -74,7 +74,7 @@
                         <input name="points" class="form-control" type="number" min="0" max="9999" th:value="${goal.points()}">
                     </label>
                     <label class="col-sm-8">Badge
-                        <input name="badge" class="form-control" maxlength="40" th:value="${goal.badge()}" placeholder="? Your badge">
+                        <input name="badge" class="form-control" maxlength="40" th:value="${goal.badge()}" placeholder="&#11088; Your badge">
                     </label>
                     <label class="col-sm-6">From
                         <input name="starts" class="form-control" type="date" min="0001-01-01" max="9999-12-31" th:value="${goal.starts()}">

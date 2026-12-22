@@ -160,7 +160,7 @@ public class EntrySplitService {
     }
 
     private void checkTimer(long id, String name) {
-        if (timers.active(id)) throw new ResponseStatusException(HttpStatus.CONFLICT, "Stop the timer for “" + name + "” first.");
+        if (timers.active(id)) throw new ResponseStatusException(HttpStatus.CONFLICT, "Stop the timer for \u201c" + name + "\u201d first.");
     }
 
     private static ResponseStatusException invalid(String reason) {

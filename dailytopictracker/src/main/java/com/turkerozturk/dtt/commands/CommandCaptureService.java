@@ -6,6 +6,8 @@ import com.turkerozturk.dtt.entity.CategoryGroup;
 import com.turkerozturk.dtt.entity.Entry;
 import com.turkerozturk.dtt.entity.Note;
 import com.turkerozturk.dtt.entity.Topic;
+import com.turkerozturk.dtt.game.TopicMoves;
+import com.turkerozturk.dtt.helper.EntryTimeMove;
 import com.turkerozturk.dtt.helper.SettingHelper;
 import com.turkerozturk.dtt.repository.CategoryGroupRepository;
 import com.turkerozturk.dtt.repository.CategoryRepository;
@@ -44,14 +46,19 @@ public class CommandCaptureService {
     private final CategoryGroupRepository groups;
     private final TopicService topicService;
     private final EntryEventService events;
+    private final TopicMoves moves;
+    private final EntryTimeMove timers;
 
     public LocalDate today() {
         return LocalDate.now(timeZone.getZoneId());
     }
 
     @Transactional(readOnly = true)
-    public Preview preview(String raw, LocalDate referenceDate) {
-        Plan plan = plan(raw, effectiveDate(referenceDate));
+    public Preview preview(String raw, LocalDate referenceDate, boolean sentences) {
+        return preview(plan(raw, effectiveDate(referenceDate), sentences));
+    }
+
+    private Preview preview(Plan plan) {
         var seen = new HashSet<EntryKey>();
         List<PreviewLine> lines = plan.lines().stream().map(line -> {
             List<PreviewTarget> targets = line.targets().entrySet().stream().map(item -> {
@@ -61,22 +68,28 @@ public class CommandCaptureService {
                         .map(Target::name).toList();
                 boolean appends = !seen.add(key) || entryId != null;
                 return new PreviewTarget(item.getKey().name(), item.getKey().id(), entryId, appends,
-                        item.getValue(), CommandParser.measurements(item.getValue()), related);
+                        item.getValue(), line.change() == null ? CommandParser.measurements(item.getValue()) : List.of(), related);
             }).toList();
-            return new PreviewLine(line.number(), line.date(), line.status(), targets);
+            return new PreviewLine(line.number(), line.date(), line.status(), targets, line.change());
         }).toList();
         return new Preview(lines, plan.problems(), plan.archive().topic().name(), plan.archive().date());
     }
 
     @Transactional
-    public Saved capture(String raw, LocalDate referenceDate, LocalDate expectedReferenceDate) {
+    public Saved capture(String raw, LocalDate referenceDate, LocalDate expectedReferenceDate,
+                         boolean sentences, Preview approved) {
         LocalDate date = effectiveDate(referenceDate);
         if (expectedReferenceDate != null && !expectedReferenceDate.equals(date)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "The reference date changed. Refresh the preview.");
         }
-        Plan plan = plan(raw, date);
+        // Acquire the SQLite write lock before comparing the approved totals and next steps.
+        if (sentences) jdbc.update("UPDATE entries SET duration_seconds=duration_seconds WHERE 0");
+        Plan plan = plan(raw, date, sentences);
         if (!plan.problems().isEmpty() || plan.lines().isEmpty()) {
             throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY, "Review the command preview before saving");
+        }
+        if (sentences && !preview(plan).equals(approved)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "The sentence preview changed. Review it again.");
         }
 
         Map<Target, Topic> resolvedTopics = new LinkedHashMap<>();
@@ -115,6 +128,17 @@ public class CommandCaptureService {
             line.targets().forEach((topic, content) -> {
                 Entry entry = saved.get(new EntryKey(topic, line.date()));
                 entry.setStatus(line.status());
+                if (line.change() != null) {
+                    var change = line.change();
+                    if (change.seconds() > 0) {
+                        entry.setDurationSeconds(Math.addExact(entry.getDurationSeconds() == null ? 0L
+                                : entry.getDurationSeconds(), change.seconds()));
+                        entry.setDurationCount(Math.incrementExact(entry.getDurationCount()));
+                    }
+                    if (change.nextStep() != null) {
+                        moves.setStep(entry.getTopic().getId(), change.revision(), change.nextStep());
+                    }
+                }
                 append(entry, content);
             });
             events.recordCommand(line.date(), line.targets().keySet().stream()
@@ -141,8 +165,8 @@ public class CommandCaptureService {
         return date;
     }
 
-    private Plan plan(String raw, LocalDate referenceDate) {
-        var parsed = parser.parse(raw, referenceDate);
+    private Plan plan(String raw, LocalDate referenceDate, boolean sentences) {
+        var parsed = parser.parse(raw, referenceDate, sentences);
         var problems = new ArrayList<>(parsed.problems());
         String archiveName = settings.get(ARCHIVE_SETTING, DEFAULT_ARCHIVE).strip();
         var known = new LinkedHashMap<String, List<Target>>();
@@ -159,6 +183,8 @@ public class CommandCaptureService {
         if (archive == null) archive = new Target(null, archiveName);
         EntryKey archiveKey = new EntryKey(archive, referenceDate);
         var lines = new ArrayList<ResolvedLine>();
+        var sentenceKeys = new HashSet<EntryKey>();
+        var stepTopics = new HashSet<Target>();
         var existing = new LinkedHashMap<EntryKey, Long>();
         for (var line : parsed.lines()) {
             var targets = new LinkedHashMap<Target, String>();
@@ -175,7 +201,30 @@ public class CommandCaptureService {
                 targets.merge(topic, mention.note(), CommandCaptureService::join);
                 loadEntry(new EntryKey(topic, line.date()), existing, problems, line.number());
             }
-            lines.add(new ResolvedLine(line.number(), line.date(), line.status(), targets));
+            int status = line.status();
+            Change change = null;
+            if (sentences && !targets.isEmpty()) {
+                Target target = targets.keySet().iterator().next();
+                var key = new EntryKey(target, line.date());
+                if (!sentenceKeys.add(key) || line.nextStep() != null && !stepTopics.add(target)) {
+                    problems.add(new CommandParser.Problem(line.number(), "Use one sentence per topic and day."));
+                }
+                var entryId = existing.get(key);
+                Long previousSeconds = null;
+                if (entryId != null) {
+                    var entry = entries.findById(entryId).orElseThrow();
+                    previousSeconds = entry.getDurationSeconds();
+                    if (status == 0 && entry.getStatus() != null) status = entry.getStatus();
+                    if (line.seconds() > 0 && (timers.active(entryId) || entry.getDurationCount() == Long.MAX_VALUE
+                            || previousSeconds != null && previousSeconds > Long.MAX_VALUE - line.seconds())) {
+                        problems.add(new CommandParser.Problem(line.number(), "Stop any running timer and check the time total."));
+                    }
+                }
+                var move = line.nextStep() == null || target.id() == null ? null : moves.get(target.id());
+                change = new Change(line.seconds(), previousSeconds, line.nextStep(),
+                        move == null ? "" : move.nextStep(), move == null ? 0L : move.moveRevision());
+            }
+            lines.add(new ResolvedLine(line.number(), line.date(), status, targets, change));
         }
         if (!lines.isEmpty()) loadEntry(archiveKey, existing, problems, 0);
         return new Plan(lines, existing, archiveKey, problems);
@@ -260,12 +309,13 @@ public class CommandCaptureService {
 
     private record Target(Long id, String name) {}
     private record EntryKey(Target topic, LocalDate date) {}
-    private record ResolvedLine(int number, LocalDate date, int status, Map<Target, String> targets) {}
+    private record ResolvedLine(int number, LocalDate date, int status, Map<Target, String> targets, Change change) {}
     private record Plan(List<ResolvedLine> lines, Map<EntryKey, Long> existing, EntryKey archive,
                         List<CommandParser.Problem> problems) {}
 
     public record Preview(List<PreviewLine> lines, List<CommandParser.Problem> problems, String archiveTopic, LocalDate archiveDate) {}
-    public record PreviewLine(int number, LocalDate date, int status, List<PreviewTarget> targets) {}
+    public record Change(long seconds, Long previousSeconds, String nextStep, String previousStep, long revision) {}
+    public record PreviewLine(int number, LocalDate date, int status, List<PreviewTarget> targets, Change change) {}
     public record PreviewTarget(String name, Long topicId, Long entryId, boolean appends, String note,
                                 List<CommandParser.Measurement> measurements, List<String> related) {}
     public record Saved(List<SavedEntry> entries, SavedEntry archive) {}

@@ -36,8 +36,7 @@ public class CustomTopicListController {
             model.addAttribute("selectedList", selected);
             model.addAttribute("siblingPosition", CustomTopicListService.position(available, selected));
             model.addAttribute("parentChoices", available.stream().filter(list -> !branch.contains(list.id())).toList());
-            var criteria = new TopicListCriteria(q, null, searchPage, null, null, null, null, null,
-                    null, null, null, null, null);
+            var criteria = TopicListCriteria.search(q, searchPage);
             var results = topics.browse(TopicListService.ALL_CATEGORIES, criteria, null);
             model.addAttribute("search", results);
             model.addAttribute("q", criteria.q());

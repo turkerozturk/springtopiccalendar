@@ -1,0 +1,83 @@
+<div xmlns:th="http://www.thymeleaf.org" th:fragment="fields(plan)" class="mt-2">
+    <input type="hidden" name="moveRevision" th:value="${plan.moveRevision}">
+    <label for="move-next" class="form-label mb-1">When you come back, what will you do first?</label>
+    <textarea id="move-next" name="nextStep" class="form-control" rows="2" maxlength="500"
+              placeholder="Check the PDF test that failed on line breaks" th:text="${plan.nextStep}"></textarea>
+    <div th:replace="~{fragments/voice :: dictation('move-next')}"></div>
+    <div class="form-text">One step for this topic across days. Clear it to remove it from the resume list.</div>
+    <label class="form-label mt-2 d-block">Purpose
+        <select name="purpose" class="form-select form-select-sm">
+            <option th:each="kind : ${@topicMoves.purposes()}" th:value="${kind.name()}"
+                    th:selected="${plan.purpose == kind}" th:text="${kind.label()}"></option>
+        </select>
+    </label>
+    <p class="small text-body-secondary mb-2">Next Move skips events and behaviours to avoid. Maintenance, measurements and
+        waiting appear only when due, scheduled or given a next step. General keeps the usual rules.</p>
+    <details>
+        <summary>Time, energy &amp; place</summary>
+        <div class="row g-2 mt-1">
+            <label class="col-6">Minimum (min)
+                <input name="minMinutes" class="form-control form-control-sm" type="number" min="1" max="1440" th:value="${plan.minMinutes}">
+            </label>
+            <label class="col-6">Usual (min)
+                <input name="usualMinutes" class="form-control form-control-sm" type="number" min="1" max="1440" th:value="${plan.usualMinutes}">
+            </label>
+            <label class="col-6">Energy needed
+                <select class="form-select form-select-sm" name="energy">
+                    <option th:each="e : ${@topicMoves.energies()}" th:value="${e.name()}" th:selected="${plan.energy == e}" th:text="${e.name()}"></option>
+                </select>
+            </label>
+            <label class="col-6">Where
+                <select class="form-select form-select-sm" name="place">
+                    <option th:each="p : ${@topicMoves.places()}" th:value="${p.name()}" th:selected="${plan.place == p}" th:text="${p.name()}"></option>
+                </select>
+            </label>
+            <label class="col-6">From
+                <input type="time" name="availableFrom" class="form-control form-control-sm" th:value="${plan.availableFrom}">
+            </label>
+            <label class="col-6">Until
+                <input type="time" name="availableUntil" class="form-control form-control-sm" th:value="${plan.availableUntil}">
+            </label>
+        </div>
+        <p class="form-text">All optional. If only usual time is set it is used as the minimum. Time windows can cross midnight and apply today in the app time zone.</p>
+    </details>
+</div>
+
+<th:block xmlns:th="http://www.thymeleaf.org" th:fragment="editor">
+    <dialog id="move-editor" class="text-start rounded-3 bg-body text-body border p-3"
+            style="width:min(29rem,96vw);max-height:90dvh;pointer-events:auto;overflow:auto;margin:auto"
+            aria-labelledby="move-editor-title" th:data-base="@{/topics/}">
+        <form>
+            <h2 class="h5 text-break" id="move-editor-title">Topic</h2>
+            <fieldset th:with="emptyMove=${@topicMoves.blank()}">
+                <div th:replace="~{game/plan :: fields(${emptyMove})}"></div>
+            </fieldset>
+            <p data-error class="small text-danger mt-2 mb-1" role="alert"></p>
+            <div class="d-flex align-items-center gap-2 mt-3">
+                <button type="submit" class="btn btn-sm btn-primary">Save topic plan</button>
+                <button type="button" class="btn btn-sm btn-outline-secondary" data-cancel>Cancel</button>
+            </div>
+        </form>
+    </dialog>
+    <script defer th:src="@{/js/topic-plan.js}"></script>
+</th:block>
+
+<th:block xmlns:th="http://www.thymeleaf.org" th:fragment="preferences">
+    <input type="hidden" name="minutes" th:value="${prefs.minutes}">
+    <input type="hidden" name="capacity" th:value="${prefs.capacity}">
+    <input type="hidden" name="where" th:value="${prefs.where}">
+    <input type="hidden" name="pick" th:value="${prefs.pick}">
+</th:block>
+
+<div xmlns:th="http://www.thymeleaf.org" th:fragment="speech(topicId,revision,shortTurn,started)"
+     class="mt-3 small">
+    <div th:if="${@voiceSettings.speechEnabled()}" id="move-speech" th:data-url="@{/game/speech}"
+         th:data-topic="${topicId}" th:data-revision="${revision}" th:data-small="${shortTurn}" th:data-active="${started}">
+        <div class="d-flex gap-3 flex-wrap align-items-center">
+            <button type="button" class="btn btn-sm btn-outline-secondary" aria-pressed="false">Read aloud</button>
+            <label><input type="checkbox"> Read suggestions automatically</label>
+        </div>
+        <div role="status" class="text-body-secondary mt-1"></div>
+    </div>
+    <a th:unless="${@voiceSettings.speechEnabled()}" th:href="@{/settings/voice}">Enable local speech in Voice settings</a>
+</div>

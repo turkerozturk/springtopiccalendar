@@ -56,7 +56,7 @@
     }
 
     function range(run) {
-        return current.format.format(run.start) + " – " + current.format.format(run.end);
+        return current.format.format(run.start) + " \u2013 " + current.format.format(run.end);
     }
 
     function values() {
@@ -75,9 +75,9 @@
         const warning = !p.valid ? "Check the times. Keep the total within the available duration."
             : current.source.running && p.used ? "Stop the source timer first or add untimed entries." : "";
         get("feedback").textContent = warning;
-        get("used").textContent = Number.isSafeInteger(p.used) ? duration(p.used) : "—";
-        get("left").textContent = p.valid ? duration(p.left) : "—";
-        get("part-count").textContent = partial && p.valid ? " · " + duration(p.free) + " available" : "";
+        get("used").textContent = Number.isSafeInteger(p.used) ? duration(p.used) : "\u2014";
+        get("left").textContent = p.valid ? duration(p.left) : "\u2014";
+        get("part-count").textContent = partial && p.valid ? " \u00b7 " + duration(p.free) + " available" : "";
         get("empty").hidden = current.parts.length !== 0;
         save.disabled = current.saving || !current.parts.length || Boolean(warning);
         current.parts.forEach((item, i) => {
@@ -88,7 +88,7 @@
             const labels = pieces.map(range);
             if (manual > 0) labels.push(duration(manual) + " without clock times");
             item.row.querySelector("[data-preview]").textContent = !p.valid ? "" : !seconds
-                ? "No time" : labels.join(" · ");
+                ? "No time" : labels.join(" \u00b7 ");
         });
         return p;
     }
@@ -104,7 +104,7 @@
         results.querySelectorAll("button").forEach(b => b.disabled = ids.has(b.dataset.match));
         const name = query.value.trim();
         get("create").hidden = !name || current.exact;
-        get("new").textContent = "+ New topic “" + name + "”";
+        get("new").textContent = "+ New topic \u201c" + name + "\u201d";
         get("new").disabled = !category.value || current.parts.some(p => p.name?.toLowerCase() === name.toLowerCase());
     }
 
@@ -171,7 +171,7 @@
         more.hidden = true;
         if (!page) {
             state.exact = false;
-            results.textContent = "Finding topics…";
+            results.textContent = "Finding topics\u2026";
             get("create").hidden = true;
         }
         try {
@@ -188,9 +188,9 @@
                 const info = document.createElement("small");
                 info.className = "d-block text-body-secondary";
                 info.textContent = [choice.category, ...choice.common.map(tag => "#" + tag),
-                    choice.existing ? "Has entry" : ""].filter(Boolean).join(" · ");
+                    choice.existing ? "Has entry" : ""].filter(Boolean).join(" \u00b7 ");
                 button.append(name, info);
-                button.addEventListener("click", () => add({ topicId: choice.id }, choice.name + " · " + choice.category));
+                button.addEventListener("click", () => add({ topicId: choice.id }, choice.name + " \u00b7 " + choice.category));
                 results.append(button);
                 if (choice.name.toLowerCase() === q.toLowerCase()) state.exact = true;
             }
@@ -206,7 +206,7 @@
         clearTimeout(current.debounce);
         current.lookup?.abort();
         get("create").hidden = more.hidden = true;
-        results.textContent = "Finding topics…";
+        results.textContent = "Finding topics\u2026";
         current.debounce = setTimeout(lookup, 200);
     });
     more.addEventListener("click", () => lookup(current.page + 1));
@@ -214,7 +214,7 @@
     get("new").addEventListener("click", () => {
         const name = query.value.trim();
         if (!name || !category.value) return;
-        add({ name, categoryId: Number(category.value) }, name + " · new topic");
+        add({ name, categoryId: Number(category.value) }, name + " \u00b7 new topic");
     });
     first.addEventListener("input", review);
     second.addEventListener("input", review);
@@ -234,20 +234,20 @@
             timeZone: source.zone, hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23",
             ...(dates.size > 1 ? { day: "2-digit", month: "short" } : {})
         });
-        get("source").textContent = source.name + " · " + basis.date;
-        get("shared").textContent = source.tags.length ? "Shared tags first · " + source.tags.map(t => "#" + t).join(" ")
+        get("source").textContent = source.name + " \u00b7 " + basis.date;
+        get("shared").textContent = source.tags.length ? "Shared tags first \u00b7 " + source.tags.map(t => "#" + t).join(" ")
             : "Topics in this category appear first.";
         get("saved").textContent = duration(saved);
-        selection.replaceChildren(new Option("All saved time · " + duration(saved), all));
+        selection.replaceChildren(new Option("All saved time \u00b7 " + duration(saved), all));
         const clicked = Number(state.button.dataset.runStart);
         let chosen = all;
         runs.forEach((run, i) => {
-            const label = range(run) + " · " + duration(Math.floor(length(run) / 1000));
+            const label = range(run) + " \u00b7 " + duration(Math.floor(length(run) / 1000));
             selection.add(new Option(label, i));
             if (run.start <= clicked && clicked < run.end) chosen = i;
         });
         if (saved > recorded && recorded) {
-            selection.add(new Option("Without clock times · " + duration(saved - recorded), unplaced));
+            selection.add(new Option("Without clock times \u00b7 " + duration(saved - recorded), unplaced));
         }
         selection.value = String(chosen);
         get("run-settings").hidden = !runs.length || !saved || source.running;
@@ -257,7 +257,7 @@
         first.value = second.value = 0;
         get("explanation").textContent = !saved ? "There is no saved time. You can still add detail entries."
             : !runs.length ? "Only a total was saved. Details will have durations without clock times."
-            : "Shares follow row order and skip breaks · " + source.zone
+            : "Shares follow row order and skip breaks \u00b7 " + source.zone
                 + (recorded < saved ? ". Some time has no clock interval."
                     : recorded > saved ? ". Recorded intervals exceed the saved total. Only the saved time can move." : "");
         if (source.running) get("explanation").textContent += " A timer is running. You can add untimed entries.";
@@ -326,11 +326,11 @@
             a.href = dialog.dataset.entries + "/edit/" + part.entryId;
             a.target = "_blank";
             a.rel = "noopener";
-            a.textContent = part.name + " · " + (part.seconds ? "+" + duration(part.seconds) : "No time added")
-                + (part.created ? " · New entry" : " · Existing entry");
+            a.textContent = part.name + " \u00b7 " + (part.seconds ? "+" + duration(part.seconds) : "No time added")
+                + (part.created ? " \u00b7 New entry" : " \u00b7 Existing entry");
             return a;
         }));
-        get("kept").textContent = state.source.name + " · " + duration(result.durationSeconds ?? 0) + " left";
+        get("kept").textContent = state.source.name + " \u00b7 " + duration(result.durationSeconds ?? 0) + " left";
         for (const value of document.querySelectorAll('[data-split-duration="' + result.entryId + '"]')) {
             value.textContent = duration(result.durationSeconds ?? 0);
         }

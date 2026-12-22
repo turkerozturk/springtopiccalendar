@@ -62,7 +62,7 @@ class EntrySplitServiceTest {
                 topics, new TopicTagService(named, "tr"), new EntryEventService(named, clock));
         db.update("INSERT INTO category_groups(id,name,priority,background_color) VALUES (1,'Home',0,'#fff')");
         db.update("INSERT INTO categories(id,name,category_group_number) VALUES(1,'House',1),(2,'Other',1)");
-        db.update("INSERT INTO topics(id,name,category_id) VALUES (1,'Housework',1),(2,'Süpür',2),(3,'Sil',1),(4,'Other',2)");
+        db.update("INSERT INTO topics(id,name,category_id) VALUES (1,'Housework',1),(2,'S\u00fcp\u00fcr',2),(3,'Sil',1),(4,'Other',2)");
         db.update("INSERT INTO topic_tags VALUES(1,'temizlik'),(1,'ev'),(2,'temizlik'),(2,'ev')");
         db.update("INSERT INTO entries(id,topic_id,date_millis_ymd,status,duration_seconds,duration_count) VALUES (1,1,?,1,90,2),(2,2,?,2,7,4)",
                 midnight, midnight + 24 * 3600000L);

@@ -266,6 +266,20 @@ public class CategoryGroupExportService {
 
             ps.executeUpdate();
         }
+        // Keep the planning hints on an exported topic, including its continuation note.
+        var plan = jdbc.queryForMap("""
+                SELECT move_purpose,move_minimum,move_usual,move_energy,move_place,
+                       move_from,move_until,next_step,move_revision FROM topics WHERE id=:id
+                """, Map.of("id", topic.getId()));
+        try (var ps = conn.prepareStatement("""
+                UPDATE topics SET move_purpose=?,move_minimum=?,move_usual=?,move_energy=?,move_place=?,
+                       move_from=?,move_until=?,next_step=?,move_revision=? WHERE id=?
+                """)) {
+            int column = 1;
+            for (var value : plan.values()) ps.setObject(column++, value);
+            ps.setLong(column, topic.getId());
+            ps.executeUpdate();
+        }
     }
 
 

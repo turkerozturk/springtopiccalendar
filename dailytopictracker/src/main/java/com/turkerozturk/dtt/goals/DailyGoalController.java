@@ -51,8 +51,8 @@ public class DailyGoalController {
         static Mark from(Progress result) {
             var description = result.measures().stream().map(m -> m.label() + " " + m.ratio())
                     .collect(Collectors.joining(" " + result.joiner() + " "));
-            return new Mark(result.goal().id(), result.goal().name() + " · " + result.state().label()
-                    + " · " + description, result.state(), result.topicIds());
+            return new Mark(result.goal().id(), result.goal().name() + " \u00b7 " + result.state().label()
+                    + " \u00b7 " + description, result.state(), result.topicIds());
         }
     }
 

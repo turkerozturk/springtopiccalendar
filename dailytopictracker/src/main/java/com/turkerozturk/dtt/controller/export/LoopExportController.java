@@ -43,7 +43,7 @@ public class LoopExportController {
     @ResponseBody
     public TopicPage browse(@RequestParam(defaultValue = "") String q, @RequestParam(defaultValue = "0") int page) {
         if (q.length() > 160 || page < 0) throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
-        var criteria = new TopicListCriteria(q, null, page, null, null, null, null, null, null, null, null, null, null);
+        var criteria = TopicListCriteria.search(q, page);
         var results = topicList.browse(TopicListService.ALL_CATEGORIES, criteria, null);
         return new TopicPage(results.getContent(), results.getNumber(), results.hasNext());
     }

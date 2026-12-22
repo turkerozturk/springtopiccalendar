@@ -13,6 +13,7 @@
         <button th:if="${trackerQuickAdd == true}" class="btn btn-sm btn-outline-primary" type="button"
                 id="tracker-quick-add-open" data-topic-finder-open aria-haspopup="dialog" aria-keyshortcuts="/" hidden>Quick add topic</button>
         <a th:replace="~{goals/tracker :: link(${trackerReferenceDate ?: today})}"></a>
+        <a class="btn btn-sm btn-outline-secondary" th:href="@{/game(day=${trackerReferenceDate ?: today})}">Next Move</a>
         <a th:if="${trackerMode == 'upcoming'}" th:href="@{/reports/time}" class="btn btn-sm btn-outline-secondary">Time statistics</a>
         <a th:if="${trackerReferenceDate != null}" th:href="@{/}" class="btn btn-sm btn-outline-secondary">Home</a>
     </header>

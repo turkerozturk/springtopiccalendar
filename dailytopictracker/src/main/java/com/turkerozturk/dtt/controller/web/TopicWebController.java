@@ -44,6 +44,8 @@ import com.turkerozturk.dtt.service.AlarmSoundService;
 import com.turkerozturk.dtt.service.CategoryService;
 import com.turkerozturk.dtt.service.CategoryProfileService;
 import com.turkerozturk.dtt.service.TopicDetailsService;
+import com.turkerozturk.dtt.game.MovePlan;
+import com.turkerozturk.dtt.game.TopicMoves;
 import com.turkerozturk.dtt.service.TopicListCriteria;
 import com.turkerozturk.dtt.service.TopicListService;
 import com.turkerozturk.dtt.service.TopicService;
@@ -75,6 +77,7 @@ public class TopicWebController {
     private final AppTimeZoneProvider timeZoneProvider;
 
     private final TopicDetailsService topicDetailsService;
+    private final TopicMoves moves;
     private final MarkdownService markdownService;
     private final TopicListService topicListService;
     private final CategoryProfileService profileService;
@@ -87,7 +90,9 @@ public class TopicWebController {
     public TopicWebController(AppTimeZoneProvider timeZoneProvider, TopicDetailsService topicDetailsService,
                               MarkdownService markdownService, TopicListService topicListService,
                               CategoryProfileService profileService, TopicTagService topicTags, EntityIcons icons,
-                              AlarmSoundService alarmSounds, EntryFollowups followups, AttachmentStorage attachments) {
+                              AlarmSoundService alarmSounds, EntryFollowups followups, AttachmentStorage attachments,
+                              TopicMoves moves) {
+        this.moves = moves;
         this.timeZoneProvider = timeZoneProvider;
         this.topicDetailsService = topicDetailsService;
         this.markdownService = markdownService;
@@ -122,6 +127,7 @@ public class TopicWebController {
         var detail = topicDetailsService.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
         model.addAttribute("topic", detail);
+        model.addAttribute("move", moves.get(id));
         model.addAttribute("descriptionHtml", markdownService.render(detail.description()));
         long returnCategory = listCategoryId != null ? listCategoryId : detail.categoryId();
         String listPath = PageReturnPath.topicList(listReturn);
@@ -254,6 +260,7 @@ public class TopicWebController {
             model.addAttribute("categoryReturn", categoryPath);
             model.addAttribute("topicListPath", categoryId == null ? categoryPath : PageReturnPath.categoryAnchor(categoryPath, categoryId));
         }
+        model.addAttribute("move", MovePlan.empty());
         return "topics/topic-form"; // templates/topic-form.html
     }
 
@@ -261,6 +268,7 @@ public class TopicWebController {
     @PostMapping
     @Transactional
     public String saveTopic(@ModelAttribute("topic") Topic topic,
+                            @ModelAttribute("move") MovePlan move,
                             @RequestParam(required = false) String countdownMinutes,
                             @RequestParam(required = false) String alarmSound,
                             @RequestParam(required = false) String tagLines,
@@ -290,6 +298,7 @@ public class TopicWebController {
         topic.setCountdownAlarmSound(alarmSounds.selection(null, alarmSound));
         topic.setIconKey(icons.selection(null, iconKey));
         Topic saved = topicService.saveTopic(topic);
+        if (move.moveRevision() != null) moves.save(saved.getId(), move);
         topicTags.addTags(saved.getId(), topicTags.parseTags(tagLines));
         if (categoryPath != null) {
             return "redirect:" + PageReturnPath.categoryAnchor(categoryPath, categoryId);
@@ -349,6 +358,7 @@ public class TopicWebController {
 
         model.addAttribute("topic", topic);
         model.addAttribute("topicTags", topicTags.tagsForTopic(id));
+        model.addAttribute("move", moves.get(id));
 
         // basla
         List<Entry> entries = topic.getActivities();
@@ -398,6 +408,7 @@ public class TopicWebController {
     @PostMapping("/update/{id}")
     @Transactional
     public String updateTopic(@PathVariable Long id,
+                              @ModelAttribute("move") MovePlan move,
                               @RequestParam(required = false) String countdownMinutes,
                               @RequestParam(required = false) String alarmSound,
                               @RequestParam(required = false) String tagLines,
@@ -442,6 +453,7 @@ public class TopicWebController {
         existingTopic.setDataClassName(topic.getDataClassName());
 
         existingTopic.setIntervalRule(topic.getIntervalRule());
+        if (move.moveRevision() != null) moves.save(id, move);
 
         // If the topic is changed while updating an existing record, the variables of the old and new topic are recalculated.
         topicService.updateTopicStatus(existingTopic.getId());

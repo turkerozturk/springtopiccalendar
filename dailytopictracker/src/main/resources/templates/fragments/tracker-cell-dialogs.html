@@ -69,6 +69,7 @@
                 <p class="small text-start mb-0 mt-2" id="tracker-cell-message" role="status" hidden></p>
             </form>
             <div class="d-flex flex-wrap justify-content-center gap-2 mt-2">
+                <button type="button" class="btn btn-sm btn-outline-secondary" data-plan-open aria-haspopup="dialog">Next step</button>
                 <button type="button" class="btn btn-sm btn-outline-primary" data-cell-split
                         aria-haspopup="dialog" hidden>Split entry</button>
                 <a id="tracker-cell-history" class="btn btn-sm btn-outline-secondary" hidden>Entry history</a>
@@ -77,6 +78,8 @@
                     <i class="fa-solid fa-paperclip" aria-hidden="true"></i> <span data-file-label>Attachments</span><span data-cell-attachment-count></span>
                 </button>
             </div>
+            <div class="small mt-2 text-start text-break" data-plan-summary hidden></div>
+            <div th:replace="~{game/plan :: editor}"></div>
             <div class="small mt-1 text-body-secondary" data-pending-files hidden>Upload or clear selected files before saving the note.</div>
             <section id="tracker-entry-details" class="text-start mt-2 pt-2 border-top" hidden>
                 <div class="d-flex align-items-center gap-2 mb-2">

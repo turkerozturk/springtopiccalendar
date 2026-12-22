@@ -8,7 +8,7 @@
     <link rel="stylesheet" th:href="@{/webjars/font-awesome/css/all.min.css}">
     <link rel="stylesheet" th:href="@{/css/daily-goals.css}">
     <script defer th:src="@{/webjars/bootstrap/js/bootstrap.bundle.min.js}"></script>
-    <script defer th:src="@{/js/daily-goals.js}"></script>
+    <script defer th:src="@{/js/daily-goals.js(v=2)}"></script>
 </head>
 <body class="goals-page">
 <main class="container py-3 pb-5">
@@ -23,11 +23,11 @@
     <div class="goal-toolbar d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
         <form method="get" th:action="@{/goals}" class="d-flex align-items-center flex-wrap gap-1">
             <a class="btn btn-sm btn-outline-secondary" th:if="${previous != null}" rel="prev"
-               aria-label="Previous day" th:href="@{/goals(date=${previous})}">‹</a>
+               aria-label="Previous day" th:href="@{/goals(date=${previous})}">&#8249;</a>
             <input type="date" name="date" aria-label="Day" class="form-control form-control-sm w-auto"
                    th:value="${day}" min="0001-01-01" max="9999-12-31" required data-goal-date>
             <a class="btn btn-sm btn-outline-secondary" th:if="${next != null}" rel="next"
-               aria-label="Next day" th:href="@{/goals(date=${next})}">›</a>
+               aria-label="Next day" th:href="@{/goals(date=${next})}">&#8250;</a>
             <a class="btn btn-sm" th:classappend="${day == today ? 'btn-primary' : 'btn-outline-primary'}"
                th:href="@{/goals}">Today</a>
             <noscript><button type="submit">Go</button></noscript>
@@ -59,7 +59,7 @@
                 <span th:unless="${it.first}" class="goal-join" th:text="${p.joiner()}"></span>
                 <div class="goal-metric">
                     <div class="d-flex justify-content-between gap-2 flex-wrap">
-                        <span th:text="${(g.limited() ? 'Max · ' : '') + m.label()}"></span>
+                        <span th:text="${(g.limited() ? 'Max &#183; ' : '') + m.label()}"></span>
                         <strong th:text="${m.ratio()}"></strong>
                     </div>
                     <div class="goal-meter" aria-hidden="true"><div th:style="|width:${m.percent()}%|"></div></div>
@@ -72,7 +72,7 @@
             <span th:if="${g.points() > 0}" class="goal-reward"
                   th:text="${(p.earned() ? '+' : '') + g.points() + ' pts'}"></span>
             <span th:if="${p.earned() and !g.badge().isBlank()}" class="goal-reward" th:text="${g.badge()}"></span>
-            <span th:if="${p.topicIds().isEmpty()}" class="small text-danger">Check this goal’s selection.</span>
+            <span th:if="${p.topicIds().isEmpty()}" class="small text-danger">Check this goal&#8217;s selection.</span>
             <span th:unless="${p.topicIds().isEmpty()}" class="small text-body-secondary ms-auto"
                   th:text="|${p.topicIds().size()} matching topic(s)|"></span>
         </div>
@@ -83,8 +83,11 @@
                     <thead><tr><th>Topic</th><th>Done</th><th>Saved time</th><th>Additions</th></tr></thead>
                     <tbody>
                     <tr th:each="entry : ${p.entries()}">
-                        <td class="text-break"><a th:href="@{/entries/edit/{id}(id=${entry.id()})}" th:text="${entry.topic()}"></a></td>
-                        <td th:text="${entry.done() ? '?' : '—'}"></td>
+                        <td class="text-break"><a th:href="@{/entries/edit/{id}(id=${entry.id()})}" th:text="${entry.topic()}"></a>
+                            <button type="button" class="btn btn-sm btn-outline-secondary ms-1" th:data-split-entry="${entry.id()}"
+                                    aria-haspopup="dialog" data-reload-split>Split entry</button>
+                        </td>
+                        <td th:text="${entry.done() ? '&#10003;' : '&#8212;'}"></td>
                         <td th:text="${entry.duration()}"></td>
                         <td th:text="${entry.additions()}"></td>
                     </tr>
@@ -97,13 +100,13 @@
         <summary th:text="|Goals for other dates (${report.inactive().size()})|"></summary>
         <div th:each="g : ${report.inactive()}" th:id="|goal-${g.id()}|" class="d-flex align-items-center gap-2 mt-2">
             <a class="text-break" th:href="@{/goals/{id}/edit(id=${g.id()},date=${day})}" th:text="${g.name()}"></a>
-            <span class="ms-auto small text-body-secondary" th:text="|${g.starts() ?: '…'} – ${g.ends() ?: '…'}|"></span>
+            <span class="ms-auto small text-body-secondary" th:text="|${g.starts() ?: '&#8230;'} &#8211; ${g.ends() ?: '&#8230;'}|"></span>
         </div>
     </details>
     <details class="mt-3 small text-body-secondary">
         <summary>How daily goals are calculated</summary>
         <p class="mt-2 mb-1">Tracker marks apply to the whole selection. A check means a goal was reached,
-            ? means another target is still open, ? marks a limit and ! marks an exceeded limit.</p>
+            &#9680; means another target is still open, &#8545; marks a limit and ! marks an exceeded limit.</p>
         <p class="mb-1">All matching topics count, including those outside your current filters. Each entry contributes once per goal.
             Done counts checked entries. Time and additions use saved values from every status.</p>
         <p class="mb-1">Limits are reminders. You can keep recording. Limit rewards are calculated after the day ends

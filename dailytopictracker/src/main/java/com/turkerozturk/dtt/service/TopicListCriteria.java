@@ -1,5 +1,6 @@
 package com.turkerozturk.dtt.service;
 
+import com.turkerozturk.dtt.game.MovePlan.Purpose;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.web.util.UriComponentsBuilder;
 
@@ -10,7 +11,12 @@ import java.util.Map;
 public record TopicListCriteria(String q, Sort sort, Integer page, Long id, String description, Boolean pinned,
                                 Integer weight, Long predictionDays, String intervalRule, String parser, String image,
                                 @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate baseDate,
-                                @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate) {
+                                @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate,
+                                Purpose purpose, Boolean hasStep) {
+
+    public static TopicListCriteria search(String q, Integer page) {
+        return new TopicListCriteria(q, null, page, null, null, null, null, null, null, null, null, null, null, null, null);
+    }
 
     public TopicListCriteria {
         q = clean(q);
@@ -28,7 +34,7 @@ public record TopicListCriteria(String q, Sort sort, Integer page, Long id, Stri
     }
 
     public boolean advanced() {
-        return id != null || !description.isEmpty() || pinned != null || weight != null || predictionDays != null
+        return purpose != null || hasStep != null || id != null || !description.isEmpty() || pinned != null || weight != null || predictionDays != null
                 || !intervalRule.isEmpty() || !parser.isEmpty() || !image.isEmpty() || baseDate != null || endDate != null;
     }
 
@@ -42,6 +48,8 @@ public record TopicListCriteria(String q, Sort sort, Integer page, Long id, Stri
         values.put("description", description);
         values.put("pinned", pinned);
         values.put("weight", weight);
+        values.put("purpose", purpose);
+        values.put("hasStep", hasStep);
         values.put("predictionDays", predictionDays);
         values.put("intervalRule", intervalRule);
         values.put("parser", parser);

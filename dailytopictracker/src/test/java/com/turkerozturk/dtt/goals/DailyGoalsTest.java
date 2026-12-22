@@ -34,7 +34,7 @@ class DailyGoalsTest {
         db.update("INSERT INTO category_groups(id,name,priority,background_color) VALUES (1,'Home',0,'#ffffff'),(2,'Work',1,'#ffffff')");
         db.update("INSERT INTO categories(id,name,category_group_number) VALUES (1,'Kitchen',1),(2,'Garden',1),(3,'Desk',2)");
         db.update("INSERT INTO topics(id,name,category_id) VALUES (1,'A',1),(2,'B',1),(3,'C',2),(4,'D',3)");
-        db.update("INSERT INTO topic_tags VALUES (1,'temizlik'),(1,'düzen, ek'),(2,'düzen, ek'),(3,'temizlik')");
+        db.update("INSERT INTO topic_tags VALUES (1,'temizlik'),(1,'d\u00fczen, ek'),(2,'d\u00fczen, ek'),(3,'temizlik')");
         entry(1, day, 1, 3600, 2);
         entry(2, day, 0, 3600, 3);
         entry(4, day, 1, 100, 1);
@@ -51,8 +51,8 @@ class DailyGoalsTest {
     }
 
     private DailyGoal shared(Rule rule) {
-        return new DailyGoal(null, "Housework", Scope.TAGS, null, List.of("temizlik", "düzen, ek"),
-                rule, 5, 120, 6, 7, "?", null, null);
+        return new DailyGoal(null, "Housework", Scope.TAGS, null, List.of("temizlik", "d\u00fczen, ek"),
+                rule, 5, 120, 6, 7, "\u2b50", null, null);
     }
 
     private DailyGoal target(Scope scope, Rule rule, Integer done, Integer minutes, Integer count) {
@@ -62,7 +62,7 @@ class DailyGoalsTest {
     @Test
     void overlappingTagsCountOnceAndAnOrGoalCanBeMetWithTimeAlone() {
         var id = goals.save(shared(Rule.ANY));
-        assertEquals(List.of("temizlik", "düzen, ek"), goals.find(id).tags());
+        assertEquals(List.of("temizlik", "d\u00fczen, ek"), goals.find(id).tags());
         var report = goals.report(day, day);
         var result = report.goals().get(0);
         assertEquals(List.of(1L, 2L, 3L), result.topicIds());

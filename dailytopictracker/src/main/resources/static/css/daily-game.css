@@ -24,3 +24,15 @@
     font-variant-numeric: tabular-nums;
     margin: 0;
 }
+
+.move-instruction {
+    padding: .85rem 1rem;
+    background: var(--bs-primary-bg-subtle);
+    border-radius: .55rem;
+    font-size: 1.08rem;
+    white-space: pre-line;
+}
+.resume-items { max-height: 19rem; overflow: auto; }
+#move-fit label:not(.btn) { font-size: .9rem; }
+#move-fit legend { font-size: 1rem; }
+#move-fit .btn { white-space: nowrap; }

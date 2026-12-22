@@ -7,7 +7,7 @@
     <meta name="_csrf_header" th:content="${_csrf.headerName}">
     <title>Quick Commands</title>
     <link rel="stylesheet" th:href="@{/webjars/bootstrap/css/bootstrap.min.css}">
-    <script defer th:src="@{/js/quick-commands.js}"></script>
+    <script defer th:src="@{/js/quick-commands.js(v=2)}"></script>
     <style>
         #command-reference-date { width: auto; max-width: 100%; }
         #command-preview { max-height: 65vh; overflow: auto; }
@@ -22,6 +22,7 @@
     <header class="d-flex flex-wrap align-items-center gap-2 mb-3">
         <a th:href="@{/}" class="btn btn-sm btn-outline-secondary">Home</a>
         <h1 class="h4 mb-0">Quick Commands</h1>
+        <a th:href="@{/game}" class="btn btn-sm btn-outline-secondary">Next Move</a>
         <a th:href="@{/settings}" class="ms-auto">Settings</a>
     </header>
     <div class="row g-3">
@@ -37,10 +38,26 @@
                     <button type="button" id="command-use-today" class="btn btn-sm btn-outline-secondary" disabled>Use today</button>
                 </div>
                 <p id="command-date-help" class="small text-body-secondary mb-3">Undated commands and relative dates use the reference date.</p>
+                <label class="d-block mb-2 small">
+                    <input type="checkbox" id="command-sentences"> T&#252;rk&#231;e c&#252;mleler
+                </label>
+                <section class="small mb-2" id="sentence-examples" hidden>
+                    <p class="mb-1">One topic per line. Select an example to try it, then check the preview.</p>
+                    <div class="d-flex flex-wrap gap-1">
+                        <button type="button" class="btn btn-sm btn-outline-secondary">D&#252;n 45 dakika y&#252;r&#252;d&#252;m</button>
+                        <button type="button" class="btn btn-sm btn-outline-secondary">Bug&#252;n on be&#351; dakika ko&#351;tum</button>
+                        <button type="button" class="btn btn-sm btn-outline-secondary">Bug&#252;n SweetCherry ile 2 saat u&#287;ra&#351;t&#305;m</button>
+                        <button type="button" class="btn btn-sm btn-outline-secondary">Yar&#305;n saat 14'te servisi ara</button>
+                        <button type="button" class="btn btn-sm btn-outline-secondary">3 g&#252;n sonra kargoyu kontrol et</button>
+                        <button type="button" class="btn btn-sm btn-outline-secondary">Kitap okumaya 127. sayfadan devam et</button>
+                        <button type="button" class="btn btn-sm btn-outline-secondary">SweetCherry i&#231;in sonraki ad&#305;m: PDF testini &#231;al&#305;&#351;t&#305;r</button>
+                    </div>
+                    <p class="form-text mb-2">Times of day go in the note. No alarm is set. Durations add to the saved total without creating clock intervals.</p>
+                </section>
                 <label class="form-label fw-semibold" id="command-input-label" for="command-input">Commands</label>
                 <div th:replace="~{fragments/voice :: dictation('command-input')}"></div>
                 <textarea id="command-input" class="form-control font-monospace mb-2"
-                          rows="14" maxlength="32768" aria-describedby="command-help" spellcheck="false"
+                          rows="10" maxlength="32768" aria-describedby="command-help" spellcheck="false"
                           placeholder="'today' Taksim den Sirkeci ye &quot;3 km Yürüyüş&quot; yaptım."></textarea>
                 <div id="command-completion" class="mb-2" hidden>
                     <p class="small mb-1" role="status"></p>

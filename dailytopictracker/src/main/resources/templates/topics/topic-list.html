@@ -63,6 +63,20 @@
             <details class="my-3" th:open="${criteria.advanced()}">
                 <summary>Advanced search</summary>
                 <div class="row g-2 mt-1">
+                    <label class="col-sm-6 col-lg-4">Purpose
+                        <select class="form-select" name="purpose">
+                            <option value="">Any</option>
+                            <option th:each="kind : ${@topicMoves.purposes()}" th:value="${kind.name()}"
+                                    th:selected="${kind == criteria.purpose}" th:text="${kind.label()}"></option>
+                        </select>
+                    </label>
+                    <label class="col-sm-6 col-lg-4">Next step
+                        <select class="form-select" name="hasStep">
+                            <option value="">Any</option>
+                            <option value="true" th:selected="${criteria.hasStep == true}">Has a step</option>
+                            <option value="false" th:selected="${criteria.hasStep == false}">No step</option>
+                        </select>
+                    </label>
                     <div class="col-sm-6 col-lg-4">
                         <label for="topic-id" class="form-label mb-1">Topic ID</label>
                         <input id="topic-id" type="number" name="id" class="form-control" min="1" th:value="${criteria.id}">
@@ -160,6 +174,8 @@
                         <span th:text="${topic.categoryName}"></span>
                         <span th:text="| · #${topic.id}|"></span>
                         <span th:if="${topic.pinned}"> · Pinned</span>
+                        <span th:if="${topic.purpose.name() != 'GENERAL'}" th:text="| · ${topic.purpose.label()}|"></span>
+                        <div th:unless="${topic.nextStep.isEmpty()}" class="text-break" th:text="|Next step · ${topic.nextStep}|"></div>
                         <span th:if="${topic.weight != 0}" th:text="| · Weight ${topic.weight}|"></span>
                     </div>
                 </div>

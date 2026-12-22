@@ -3,6 +3,7 @@ package com.turkerozturk.dtt.game;
 import com.turkerozturk.dtt.component.AppTimeZoneProvider;
 import com.turkerozturk.dtt.entity.Entry;
 import com.turkerozturk.dtt.entity.Note;
+import com.turkerozturk.dtt.game.MovePicker.Preferences;
 import com.turkerozturk.dtt.helper.CountdownSettings;
 import com.turkerozturk.dtt.repository.EntryRepository;
 import com.turkerozturk.dtt.service.CategoryProfileService;
@@ -13,11 +14,12 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
+import java.time.ZonedDateTime;
 import java.util.HashMap;
 import java.util.List;
-import java.util.Optional;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 
 @Service
 @RequiredArgsConstructor
@@ -27,19 +29,28 @@ public class DailyGameService {
     private final TopicService topics;
     private final CategoryProfileService profiles;
     private final CountdownSettings countdown;
+    private final TopicMoves moves;
 
     public enum Action {
-        START, SKIP, DONE, PROGRESS, STUCK, COUNTDOWN, CLOSE, REOPEN, RETRY
+        START, RESUME, CHECK_OFF, SKIP, DONE, PROGRESS, STUCK, COUNTDOWN, CLOSE, REOPEN, RETRY
     }
 
     public record Score(long points, long total, long done, long unmarked, long warning) {}
-    public record Suggestion(long topicId, String name, String category, int weight, String reason) {}
+    public record Reply(String message, String unsavedStep) {
+        Reply(String message) { this(message, null); }
+    }
     public record Turn(long topicId, String name, String category, String state, boolean small) {}
     public record Timer(long entryId, int seconds, String alarmSound) {}
-    public record Board(boolean closed, Score score, Suggestion suggestion, Turn active, Timer timer, List<Turn> outcomes) {}
+    public record Board(boolean closed, Score score, MovePicker.Options options, Turn active, MovePlan activePlan,
+                        Timer timer, List<Turn> outcomes) {}
 
     @Transactional(readOnly = true)
     public Board board(LocalDate day) {
+        return board(day, new Preferences(0, null, null, 0));
+    }
+
+    @Transactional(readOnly = true)
+    public Board board(LocalDate day, Preferences preferences) {
         Map<String, Object> dates = dayParams(day);
         boolean closed = closed(dates);
         Score score = jdbc.queryForObject("""
@@ -63,102 +74,101 @@ public class DailyGameService {
                 """, dates, (row, n) -> new Turn(row.getLong("topic_id"), row.getString("name"),
                 row.getString("category"), row.getString("state"), row.getBoolean("small")));
         Turn active = turns.stream().filter(turn -> turn.state().equals("ACTIVE")).findFirst().orElse(null);
-        Suggestion suggestion = closed || active != null ? null : suggest(day);
+        var options = closed || active != null ? MovePicker.Options.empty() : suggest(day, preferences);
+        var activePlan = active == null ? null : moves.get(active.topicId());
         Timer timer = closed || active == null ? null : findEntry(day, active.topicId())
                 .map(entry -> {
                     var topic = entry.getTopic();
                     int seconds = Objects.requireNonNullElse(topic.getCountdownSeconds(), countdown.defaultSeconds());
-                    return new Timer(entry.getId(), active.small() ? Math.min(seconds, 120) : seconds,
-                            topic.getCountdownAlarmSound());
+                    if (preferences.minutes() > 0) seconds = Math.min(seconds, preferences.minutes() * 60);
+                    if (active.small()) seconds = Math.min(seconds, 120);
+                    return new Timer(entry.getId(), seconds, topic.getCountdownAlarmSound());
                 }).orElse(null);
-        return new Board(closed, score, suggestion, active, timer,
+        return new Board(closed, score, options, active, activePlan, timer,
                 turns.stream().filter(turn -> !turn.state().equals("ACTIVE")).toList());
     }
 
     @Transactional
-    public String act(LocalDate day, Action action, Long topicId, boolean small) {
+    public Reply act(LocalDate day, Action action, Long topicId, boolean small, Preferences preferences,
+                     String nextStep, Long revision) {
+        String draft = action == Action.PROGRESS || action == Action.STUCK ? MovePlan.checkedStep(nextStep) : null;
         Map<String, Object> dates = dayParams(day);
         // Take SQLite's write lock before checking the current turn and entry state.
         jdbc.update("INSERT INTO game_days(day) VALUES (:day) ON CONFLICT(day) DO NOTHING", dates);
         boolean closed = closed(dates);
         if (action == Action.REOPEN) {
             jdbc.update("UPDATE game_days SET closed = 0 WHERE day = :day", dates);
-            return "Day reopened.";
+            return new Reply("Day reopened.");
         }
-        if (closed) return "Reopen this day to play another turn.";
+        if (closed) return new Reply("Reopen this day to play another turn.", draft);
         if (action == Action.CLOSE) {
             jdbc.update("UPDATE game_days SET closed = 1 WHERE day = :day", dates);
-            return "Day closed. You can reopen it at any time.";
+            return new Reply("Day closed. You can reopen it at any time.");
         }
-        if (topicId == null) return "Choose a topic for this turn.";
+        if (topicId == null) return new Reply("Choose a topic for this turn.", draft);
         Map<String, Object> turn = Map.of("day", day.toString(), "topic", topicId, "small", small);
         if (action == Action.RETRY) {
             jdbc.update("""
                     DELETE FROM game_turns WHERE day = :day AND topic_id = :topic
                     AND state <> 'ACTIVE'
                     """, turn);
-            return "Topic can be suggested again if it still qualifies.";
+            return new Reply("Topic can be suggested again if it still qualifies.");
         }
-        if (action == Action.START || action == Action.SKIP) {
+        if (action == Action.START || action == Action.SKIP || action == Action.RESUME || action == Action.CHECK_OFF) {
             boolean active = count("SELECT count(*) FROM game_turns WHERE day = :day AND state = 'ACTIVE'", dates) != 0;
-            Suggestion suggestion = active ? null : suggest(day);
-            if (suggestion == null || suggestion.topicId() != topicId) return "The suggestion changed. Review the current turn.";
+            if (active) return new Reply("Finish your current turn first.");
+            var options = suggest(day, preferences);
+            var choice = action == Action.RESUME
+                    ? options.resume().stream().filter(c -> c.topicId() == topicId).findFirst().orElse(null)
+                    : options.suggestion();
+            if (choice == null || choice.topicId() != topicId || !choice.plan().moveRevision().equals(revision)) {
+                return new Reply("The suggestion changed. Review the current turn.");
+            }
+            boolean check = action == Action.CHECK_OFF;
+            if (check && choice.plan().purpose() != MovePlan.Purpose.CHECK) return new Reply("Review this suggestion first.");
             jdbc.update("""
                     INSERT INTO game_turns(day, topic_id, state, small)
                     VALUES (:day, :topic, :state, :small)
+                    ON CONFLICT(day, topic_id) DO UPDATE SET state=excluded.state, small=excluded.small
+                    WHERE game_turns.state IN ('PROGRESS','STUCK')
                     """, Map.of("day", day.toString(), "topic", topicId, "small", small,
-                    "state", action == Action.START ? "ACTIVE" : "SKIPPED"));
-            return action == Action.SKIP ? "Skipped for this day." : "Turn started.";
+                    "state", check ? "DONE" : action == Action.SKIP ? "SKIPPED" : "ACTIVE"));
+            if (check) {
+                logEntry(day, topicId, true);
+                moves.setStep(topicId, revision, "");
+                return new Reply("Checked off. No time added.");
+            }
+            return new Reply(action == Action.SKIP ? "Skipped for this day." : "Turn started.");
         }
         if (count("SELECT count(*) FROM game_turns WHERE day = :day AND topic_id = :topic AND state = 'ACTIVE'", turn) == 0) {
-            return "This turn has changed. Review the current day.";
+            return new Reply("This turn has changed. Review the current day.", draft);
         }
         if (action == Action.COUNTDOWN) {
             logEntry(day, topicId, false);
-            return "Countdown ready.";
+            return new Reply("Countdown ready.");
         }
+        if (revision == null || !moves.get(topicId).moveRevision().equals(revision)) {
+            return new Reply("The next step changed in another tab. Review it before finishing this turn.", draft);
+        }
+        // Done retires the displayed step. Progress and obstacles carry it into the next turn.
+        moves.setStep(topicId, revision, action == Action.DONE ? "" : nextStep);
         if (action == Action.DONE || action == Action.PROGRESS) {
             logEntry(day, topicId, action == Action.DONE);
         }
         jdbc.update("UPDATE game_turns SET state = :state WHERE day = :day AND topic_id = :topic",
                 Map.of("day", day.toString(), "topic", topicId, "state", action.name()));
-        return switch (action) {
+        return new Reply(switch (action) {
             case DONE -> "Marked done. Here is your next move.";
             case PROGRESS -> "Progress logged. Here is your next move.";
             default -> "Obstacle logged for this turn. Here is your next move.";
-        };
+        });
     }
 
-    private Suggestion suggest(LocalDate day) {
+    private MovePicker.Options suggest(LocalDate day, Preferences prefs) {
         Map<String, Object> params = new HashMap<>(dayParams(day));
         params.put("profile", profiles.getActiveProfileId().orElse(-1L));
-        return jdbc.query("""
-                WITH candidates AS (
-                SELECT t.id, t.name, t.weight, c.name AS category,
-                       CASE WHEN EXISTS (SELECT 1 FROM entries e WHERE e.topic_id = t.id
-                           AND e.date_millis_ymd >= :start AND e.date_millis_ymd < :end
-                           AND e.status IN (0, 2)) THEN 0
-                           WHEN t.prediction_date_millis_ymd < :end THEN 1 ELSE 2 END AS priority
-                FROM topics t
-                JOIN categories c ON c.id = t.category_id
-                WHERE c.is_archived = 0 AND t.weight >= 0
-                AND (t.end_date_millis_ymd IS NULL OR t.end_date_millis_ymd >= :start)
-                AND (:profile = -1 OR EXISTS (SELECT 1 FROM category_profile_categories p
-                    WHERE p.profile_id = :profile AND p.category_id = c.id))
-                AND NOT EXISTS (SELECT 1 FROM game_turns g WHERE g.day = :day AND g.topic_id = t.id)
-                AND NOT EXISTS (SELECT 1 FROM entries e WHERE e.topic_id = t.id
-                    AND e.date_millis_ymd >= :start AND e.date_millis_ymd < :end AND e.status = 1)
-                )
-                SELECT * FROM candidates
-                WHERE priority < 2 OR weight > 0
-                ORDER BY priority, weight DESC, name COLLATE NOCASE, id
-                LIMIT 1
-                """, params, (row, n) -> new Suggestion(row.getLong("id"), row.getString("name"),
-                row.getString("category"), row.getInt("weight"), switch (row.getInt("priority")) {
-                    case 0 -> "Has an open entry for this day";
-                    case 1 -> "Prediction is due";
-                    default -> "Prioritized by topic weight";
-                })).stream().findFirst().orElse(null);
+        var now = ZonedDateTime.now(AppTimeZoneProvider.getZone());
+        return MovePicker.find(jdbc, params, prefs, day.equals(now.toLocalDate()) ? now.toLocalTime() : null);
     }
 
     private Optional<Entry> findEntry(LocalDate day, long topicId) {

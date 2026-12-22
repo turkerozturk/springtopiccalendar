@@ -419,6 +419,8 @@
             categoryId, localDate: dateLocal, noteReady: !entryId && !marker, originalNote: "",
             originalStatus: status, selectedStatus: status, pending: false, shown: false, closing: false, focusAtEnd: false };
         active = opened;
+        dialog.dispatchEvent(new CustomEvent("tracker-topic-open", { detail: { topicId, title:
+            trigger.querySelector("[data-topic-name]")?.textContent || row?.dataset.trackerTopic || "Topic" } }));
         dialog.querySelector("[data-entry-draft]").hidden = true;
         relationSection.hidden = true;
         relationList.replaceChildren();

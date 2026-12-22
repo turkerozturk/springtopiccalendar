@@ -31,6 +31,11 @@
                      historyPage=${entryHistory != null and entryHistory.number > 0 ? entryHistory.number + 1 : null}">
         <p class="text-body-secondary mb-1" th:text="${topic.categoryName}">Category</p>
         <h1 class="h2 mb-2" th:text="${topic.name}">Topic</h1>
+        <aside th:if="${move.moveRevision > 0}" class="border-start border-primary border-3 ps-3 mb-3">
+            <div class="small text-body-secondary" th:text="${move.summary()}"></div>
+            <div class="text-break" th:unless="${move.nextStep.isEmpty()}" th:text="|Next step · ${move.nextStep}|"></div>
+            <a class="small" th:href="@{/game}">Next Move</a>
+        </aside>
         <div data-topic-text class="my-3" th:if="${!descriptionHtml.isEmpty()}" th:utext="${descriptionHtml}"></div>
         <p class="text-body-secondary" th:if="${topic.latestEntryDate() != null}">
             Latest entry <time th:attr="datetime=${topic.latestEntryDate()}" th:text="${topic.latestEntryDate()}"></time>

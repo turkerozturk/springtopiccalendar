@@ -38,15 +38,16 @@ public class CommandCaptureController {
     @PostMapping("/preview")
     @ResponseBody
     public CommandCaptureService.Preview preview(@RequestBody Input input) {
-        return commands.preview(input.raw(), input.referenceDate());
+        return commands.preview(input.raw(), input.referenceDate(), input.sentences());
     }
 
     @PostMapping("/save")
     @ResponseBody
     public CommandCaptureService.Saved save(@RequestBody Input input) {
         LocalDate expected = input.expectedReferenceDate() == null ? input.expectedToday() : input.expectedReferenceDate();
-        return commands.capture(input.raw(), input.referenceDate(), expected);
+        return commands.capture(input.raw(), input.referenceDate(), expected, input.sentences(), input.approved());
     }
 
-    public record Input(String raw, LocalDate referenceDate, LocalDate expectedReferenceDate, LocalDate expectedToday) {}
+    public record Input(String raw, LocalDate referenceDate, LocalDate expectedReferenceDate, LocalDate expectedToday,
+                        boolean sentences, CommandCaptureService.Preview approved) {}
 }

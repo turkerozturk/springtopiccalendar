@@ -27,6 +27,10 @@ public class CommandParser {
     private static final Pattern ISO_DATE = Pattern.compile("[0-9]{4}-[0-9]{2}-[0-9]{2}");
 
     public Batch parse(String raw, LocalDate referenceDate) {
+        return parse(raw, referenceDate, false);
+    }
+
+    public Batch parse(String raw, LocalDate referenceDate, boolean sentences) {
         if (raw == null || raw.isBlank()) return new Batch(List.of(), List.of());
         if (raw.length() > MAX_CHARS) return new Batch(List.of(), List.of(new Problem(0, "Commands are too long.")));
         var lines = new ArrayList<Line>();
@@ -36,8 +40,13 @@ public class CommandParser {
         for (int i = 0; i < input.length; i++) {
             if (input[i].isBlank()) continue;
             try {
-                Line line = parseLine(i + 1, input[i].strip(), referenceDate);
+                Line line = sentences ? TurkishCommands.line(i + 1, input[i].strip(), referenceDate)
+                        : parseLine(i + 1, input[i].strip(), referenceDate);
                 mentions += line.topics().size();
+                if (sentences && mentions > 50) {
+                    problems.add(new Problem(0, "Use at most 50 sentences at a time."));
+                    break;
+                }
                 if (mentions > 400) {
                     problems.add(new Problem(0, "Use at most 400 topic mentions per batch."));
                     break;
@@ -103,7 +112,7 @@ public class CommandParser {
         }
     }
 
-    private TopicName topicName(Matcher token) {
+    private static TopicName topicName(Matcher token) {
         if (token.group("reference") != null) {
             String reference = token.group();
             int separator = reference.indexOf('|');
@@ -177,7 +186,23 @@ public class CommandParser {
     }
 
     public record Batch(List<Line> lines, List<Problem> problems) {}
-    public record Line(int number, LocalDate date, int status, List<Mention> topics) {}
+    public record Line(int number, LocalDate date, int status, List<Mention> topics, long seconds, String nextStep) {
+        Line(int number, LocalDate date, int status, List<Mention> topics) {
+            this(number, date, status, topics, 0, null);
+        }
+    }
+
+    static Mention sentenceTopic(String name, String note) {
+        if (name.startsWith("*{#")) {
+            var token = TOKEN.matcher(name);
+            if (!token.matches() || token.group("reference") == null) throw invalid("Check the selected topic.");
+            var ref = topicName(token);
+            return new Mention(ref.name(), note, ref.id());
+        }
+        if (name.isBlank() || name.length() > 255 || name.indexOf('*') >= 0 || name.indexOf('"') >= 0
+                || name.codePoints().anyMatch(Character::isISOControl)) throw invalid("Use one topic per sentence.");
+        return new Mention(name, note);
+    }
     private record TopicName(Long id, String name) {}
     public record Mention(String name, String note, Long topicId) {
         public Mention(String name, String note) {

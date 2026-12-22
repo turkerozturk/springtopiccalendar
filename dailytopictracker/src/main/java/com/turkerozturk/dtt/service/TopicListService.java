@@ -1,6 +1,8 @@
 package com.turkerozturk.dtt.service;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.turkerozturk.dtt.component.AppTimeZoneProvider;
+import com.turkerozturk.dtt.game.MovePlan.Purpose;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
@@ -64,12 +66,13 @@ public class TopicListService {
                 (row, index) -> new LinkTarget(row.getLong(1), row.getString(2), row.getString(3)));
     }
 
-    public record TopicRow(long id, String name, String categoryName, boolean pinned, int weight, String iconKey) {}
+    public record TopicRow(long id, String name, String categoryName, boolean pinned, int weight, String iconKey,
+                           Purpose purpose,
+                           @JsonIgnore String nextStep) {}
 
     @Transactional(readOnly = true)
     public List<TopicRow> quickSearch(String query) {
-        var criteria = new TopicListCriteria(query, null, null, null, null, null, null,
-                null, null, null, null, null, null);
+        var criteria = TopicListCriteria.search(query, null);
         return browse(ALL_CATEGORIES, criteria, null).getContent().stream()
                 .filter(row -> row.name() != null && !row.name().isBlank()).toList();
     }
@@ -95,6 +98,8 @@ public class TopicListService {
         equalTo(filter, values, "t.id", criteria.id());
         equalTo(filter, values, "t.is_pinned", criteria.pinned() == null ? null : criteria.pinned() ? 1 : 0);
         equalTo(filter, values, "t.weight", criteria.weight());
+        if (criteria.purpose() != null) equalTo(filter, values, "t.move_purpose", criteria.purpose().name());
+        if (criteria.hasStep() != null) filter.append(criteria.hasStep() ? " AND t.next_step<>''" : " AND t.next_step=''");
         equalTo(filter, values, "t.some_time_later", criteria.predictionDays());
         contains(filter, values, "t.description", criteria.description());
         contains(filter, values, "t.interval_rule", criteria.intervalRule());
@@ -153,7 +158,8 @@ public class TopicListService {
         if (total == 0) return Page.empty(page);
 
         var sql = """
-                SELECT t.id, t.name, c.name AS category_name, t.is_pinned, t.weight, t.icon_key, dtt_topic_match(t.name) AS match_rank
+                SELECT t.id, t.name, c.name AS category_name, t.is_pinned, t.weight, t.icon_key,
+                       t.move_purpose, t.next_step, dtt_topic_match(t.name) AS match_rank
                 """ + filter + " ORDER BY " + criteria.sort().sql + " LIMIT ? OFFSET ?";
         var topics = new ArrayList<TopicRow>();
         try (var statement = statement(connection, sql, values)) {
@@ -162,7 +168,9 @@ public class TopicListService {
             try (var rows = statement.executeQuery()) {
                 while (rows.next()) {
                     topics.add(new TopicRow(rows.getLong("id"), rows.getString("name"), rows.getString("category_name"),
-                            rows.getBoolean("is_pinned"), rows.getInt("weight"), rows.getString("icon_key")));
+                            rows.getBoolean("is_pinned"), rows.getInt("weight"), rows.getString("icon_key"),
+                            Purpose.valueOf(rows.getString("move_purpose")),
+                            rows.getString("next_step")));
                 }
             }
         }

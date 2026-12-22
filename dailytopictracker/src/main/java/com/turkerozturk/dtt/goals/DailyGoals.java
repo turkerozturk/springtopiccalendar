@@ -38,7 +38,7 @@ public class DailyGoals {
 
     public List<Choice> topics() {
         return db.query("""
-                SELECT t.id, coalesce(t.name, '') || ' · ' || c.name || ' (#' || t.id || ')'
+                SELECT t.id, coalesce(t.name, '') || ' \u00b7 ' || c.name || ' (#' || t.id || ')'
                 FROM topics t JOIN categories c ON c.id=t.category_id
                 ORDER BY t.name COLLATE NOCASE, c.name COLLATE NOCASE, t.id
                 """, (row, i) -> new Choice(row.getLong(1), row.getString(2)));
@@ -161,10 +161,10 @@ public class DailyGoals {
             active.add(goal);
             String label = row.getString("label");
             labels.put(goal.id(), switch (goal.scope()) {
-                case TAGS -> "Any tag · " + String.join(" / ", goal.tags());
-                case TOPIC -> label == null ? "Missing topic" : "Topic · " + label;
-                case CATEGORY -> label == null ? "Missing category" : "Category · " + label;
-                case GROUP -> label == null ? "Missing category group" : "Category group · " + label;
+                case TAGS -> "Any tag \u00b7 " + String.join(" / ", goal.tags());
+                case TOPIC -> label == null ? "Missing topic" : "Topic \u00b7 " + label;
+                case CATEGORY -> label == null ? "Missing category" : "Category \u00b7 " + label;
+                case GROUP -> label == null ? "Missing category group" : "Category group \u00b7 " + label;
             });
         });
         if (active.isEmpty()) return new Report(List.of(), inactive);
