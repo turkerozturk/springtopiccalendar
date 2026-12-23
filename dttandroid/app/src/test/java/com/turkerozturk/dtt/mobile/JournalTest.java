@@ -114,7 +114,11 @@ public class JournalTest {
 
     @Test public void lanHttpRequiresExplicitConsentAndWebLoginStaysOnTheChosenOrigin() {
         assertEquals("http://192.168.1.50:8081", Endpoint.normalize("http://192.168.1.50:8081/", true));
-        assertThrows(IllegalArgumentException.class, () -> Endpoint.normalize("http://192.168.1.50", false));
+        var blocked = assertThrows(IllegalArgumentException.class, () -> Endpoint.normalize("http://192.168.1.50", false));
+        assertTrue(blocked.getMessage().contains("İstek gönderilmedi"));
+        var outsideLan = assertThrows(IllegalArgumentException.class, () -> Endpoint.normalize("http://example.com", true));
+        assertTrue(outsideLan.getMessage().contains("IPv4"));
+        assertEquals("https://example.com", Endpoint.normalize("https://example.com", false));
         for (String site : List.of("http://example.com", "http://172.32.0.1", "https://user@example.com",
                 "http://192.168.01.4", "file:///notes", "https://example.com/sub")) {
             assertThrows(IllegalArgumentException.class, () -> Endpoint.normalize(site, true));
@@ -123,6 +127,20 @@ public class JournalTest {
         assertFalse(Endpoint.sameOrigin("https://example.com", "https://example.com:8081/"));
         assertFalse(Endpoint.sameOrigin("https://example.com", "http://example.com/"));
         assertFalse(Endpoint.sameOrigin("https://example.com", "https://example.com.evil/"));
+    }
+
+    @Test public void onlyEntryWritesSuggestAMissingTopicOn404() {
+        for (String path : List.of("info", "catalog", "day?date=2026-12-21")) {
+            var failure = MobileApi.error(404, path);
+            assertEquals(404, failure.status);
+            assertTrue(failure.getMessage().contains("DTT_MOBILE_TOKEN"));
+            assertFalse(failure.getMessage().toLowerCase(Locale.ROOT).contains("konu"));
+            assertFalse(failure.getMessage().contains(path));
+        }
+        for (String path : List.of("apply", "file")) {
+            assertTrue(MobileApi.error(404, path).getMessage().contains("Konu"));
+        }
+        assertTrue(MobileApi.error(401, "info").getMessage().contains("Profildeki"));
     }
 
     @Test public void searchAndDurationInputsMatchTurkishAndClockFormats() {

@@ -107,6 +107,52 @@ HTTP açık metindir. Aynı ağda trafiği izleyebilen biri anahtarı, web parol
 HTTP'de otomatik eşitlemeyi yalnızca bağlantıyı kontrol edebildiğinizde açın. Başka bir ağ aynı özel IP'yi kullanabilir.
 Veritabanı kimliği yanlış veritabanına yazmayı önler. HTTP ile anahtarın ağda görülmesini önleyemez.
 
+#### Windows'ta bağlantı testi 404 verirse
+
+**Bağlantıyı test et** yalnızca `GET /api/mobile/v1/info` çağrısı yapar. Henüz konu gerekmez.
+HTTP izni kapalıyken telefon bu adrese istek göndermez. `server.address=0.0.0.0` kullanıyorsanız
+telefonda bilgisayarın yerel IPv4 adresini, bilgisayardaki testte `127.0.0.1` kullanın.
+Sunucu yalnızca belirli bir ağ adresini dinliyorsa aşağıdaki adreste de o IP'yi kullanın.
+
+DTT çalışırken PowerShell'de anahtarsız kontrol yapın.
+
+```powershell
+curl.exe --noproxy "*" -i http://127.0.0.1:8081/api/mobile/v1/info
+```
+
+- **401** ve `WWW-Authenticate: Bearer` beklenen sonuçtur. Mobil API açık. Telefondaki test 401 veriyorsa mobil anahtarı kontrol edin.
+- **404** ve boş yanıt, sunucunun geçerli bir mobil anahtar görmediğine işaret eder. Başlangıç günlüğünde `Mobile API disabled` satırı eksik veya geçersiz ayarı belirtir.
+- HTML veya giriş sayfasına yönlendirme alırsanız adresi, portu ve çalışan JAR sürümünü kontrol edin.
+
+Launcher'da DTT'yi durdurun, ardından launcher'ı tamamen kapatın. Açık launcher yeni ortam
+değişkenini almamış olabilir. **Kullandığınız LaunchDTT.exe'nin klasöründe** PowerShell açın.
+Aşağıdaki blok kayıtlı anahtarı ekrana yazmadan aynı oturuma yükler ve launcher'ı başlatır.
+
+```powershell
+& {
+    $key = [Environment]::GetEnvironmentVariable('DTT_MOBILE_TOKEN', 'User')
+    if (!$key) { $key = $env:DTT_MOBILE_TOKEN }
+    if (!$key -or $key -cnotmatch '\A[A-Za-z0-9_-]{32,256}\z') {
+        throw 'DTT_MOBILE_TOKEN eksik veya geçersiz. Mobil anahtar ayarını kontrol edin.'
+    }
+    $env:DTT_MOBILE_TOKEN = $key
+    Start-Process .\LaunchDTT.exe
+}
+```
+
+Her zamanki veritabanınızı seçip **Start** düğmesine basın. `Mobile API enabled` satırını
+ve anahtarsız kontrolde 401 yanıtını bekleyin. Telefonda yeniden bağlantıyı test edin.
+404 sürerse JDK bulunan bilgisayarda aynı klasörde şu kontrolü yapın.
+
+```powershell
+jar tf daily-topic-tracker.jar | Select-String -SimpleMatch 'com/turkerozturk/dtt/mobile/MobileController.class'
+```
+
+Komut hatasız bitip hiç satır döndürmezse bu JAR mobil API'yi içermiyor. Sunucuyu kapatıp
+güncel derlemedeki `dailytopictracker\target\daily-topic-tracker.jar` dosyasını kullandığınız
+klasöre kopyalayın. Yerel `application.properties` dosyanızı koruyun. IDE kullanıyorsanız
+aynı ortam değişkeninin DTT'yi çalıştıran süreçte de tanımlı olduğunu doğrulayın.
+
 ### C. Uzak sunucu
 
 Geçerli, telefonda güvenilen ve sunucunun adıyla eşleşen bir sertifika üzerinden HTTPS kullanın.

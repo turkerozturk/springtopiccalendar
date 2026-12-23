@@ -42,10 +42,13 @@ final class MobileApi {
         return "Bağlantı kurulamadı. Ağ ve sunucu adresini kontrol et. Bekleyen kayıtlar korunuyor.";
     }
 
-    private static Failure error(int status) {
+    static Failure error(int status, String path) {
         String reason = switch (status) {
-            case 401, 403 -> "Mobil erişim anahtarını kontrol et.";
-            case 404 -> "Mobil API etkin değil veya konu artık mevcut değil.";
+            case 401, 403 -> "Sunucu erişimi reddetti. Profildeki mobil anahtarı kontrol et.";
+            case 404 -> switch (path) {
+                case "apply", "file" -> "Konu bulunamadı veya mobil API kapalı. Bağlantıyı test et ve konu listesini güncelle.";
+                default -> "Mobil API bulunamadı. Sunucu adresini, DTT sürümünü ve sunucudaki DTT_MOBILE_TOKEN ayarını kontrol et.";
+            };
             case 409 -> "Çakışan işlem kimliği veya birden fazla sunucu kaydı.";
             case 412 -> "Sunucunun veritabanı değişti. Yeni bir profil oluştur.";
             case 413 -> "Dosya sunucu boyut sınırını aşıyor.";
@@ -75,7 +78,8 @@ final class MobileApi {
                 if (file != null) c.setRequestProperty("X-DTT-Change", Base64.getEncoder().encodeToString(json));
                 try (OutputStream stream = c.getOutputStream()) { stream.write(body); }
             }
-            if (c.getResponseCode() != 200) throw error(c.getResponseCode());
+            int status = c.getResponseCode();
+            if (status != 200) throw error(status, path);
             String type = c.getContentType();
             if (type == null || !type.startsWith("application/json")) throw new Failure(0, "Beklenen mobil API bulunamadı.");
             try (InputStream input = c.getInputStream()) {
@@ -100,7 +104,7 @@ final class MobileApi {
                 !ZoneId.getAvailableZoneIds().contains(info.optString("zone"))) {
             throw new Failure(0, "Uyumsuz sunucu sürümü veya saat dilimi.");
         }
-        if (!database.isEmpty() && !database.equals(info.optString("database"))) throw error(412);
+        if (!database.isEmpty() && !database.equals(info.optString("database"))) throw error(412, "info");
         return info;
     }
 

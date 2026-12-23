@@ -7,6 +7,8 @@ import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -20,6 +22,12 @@ import org.springframework.web.filter.OncePerRequestFilter;
 
 @Configuration
 public class BridgeSecurity {
+    private static final Logger LOG = LoggerFactory.getLogger(BridgeSecurity.class);
+
+    private static boolean validToken(String token) {
+        return token.matches("[A-Za-z0-9_-]{32,256}");
+    }
+
     @Bean
     @Order(1)
     SecurityFilterChain bridgeFilterChain(HttpSecurity http,
@@ -32,6 +40,14 @@ public class BridgeSecurity {
     @Order(2)
     SecurityFilterChain mobileFilterChain(HttpSecurity http,
                                           @Value("${dtt.mobile.token:}") String token) throws Exception {
+        // Keep configuration diagnostics local. A disabled API still returns an empty 404.
+        if (validToken(token)) {
+            LOG.info("Mobile API enabled. GET /api/mobile/v1/info requires a bearer token.");
+        } else if (token.isEmpty()) {
+            LOG.info("Mobile API disabled. DTT_MOBILE_TOKEN is missing or empty in this server process.");
+        } else {
+            LOG.warn("Mobile API disabled. Invalid DTT_MOBILE_TOKEN format. Expected 32-256 characters from A-Z, a-z, 0-9, - or _.");
+        }
         return securedApi(http, "/api/mobile/v1/**", token);
     }
 
@@ -42,7 +58,7 @@ public class BridgeSecurity {
                 .csrf(AbstractHttpConfigurer::disable)
                 .authorizeHttpRequests(auth -> auth.anyRequest().permitAll())
                 .addFilterBefore(new OncePerRequestFilter() {
-                    private final boolean configured = token.matches("[A-Za-z0-9_-]{32,256}");
+                    private final boolean configured = validToken(token);
                     private final byte[] authorization = ("Bearer " + token).getBytes(StandardCharsets.UTF_8);
 
                     @Override

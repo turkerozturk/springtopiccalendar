@@ -15,8 +15,15 @@ final class Endpoint {
             throw new IllegalArgumentException("Yalnızca sunucu adresi ve port gir. Örn. https://dtt.example.org");
         }
         String scheme = value.getScheme() == null ? "" : value.getScheme().toLowerCase(Locale.ROOT);
-        if (!"https".equals(scheme) && !("http".equals(scheme) && allowLocalHttp && local(host))) {
-            throw new IllegalArgumentException("HTTP için özel ağ IPv4 adresi ve açık HTTP onayı gerekli.");
+        if ("http".equals(scheme)) {
+            if (!local(host)) {
+                throw new IllegalArgumentException("HTTP için bilgisayarın özel ağ IPv4 adresini kullan. Diğer adresler için HTTPS gerekli.");
+            }
+            if (!allowLocalHttp) {
+                throw new IllegalArgumentException("İstek gönderilmedi. Güvendiğin bir ağdaysan “Yerel ağda şifresiz HTTP bağlantısına izin ver” kutusunu işaretle veya HTTPS kullan.");
+            }
+        } else if (!"https".equals(scheme)) {
+            throw new IllegalArgumentException("Adres http:// veya https:// ile başlamalı.");
         }
         return scheme + "://" + host.toLowerCase(Locale.ROOT) + (value.getPort() < 0 ? "" : ":" + value.getPort());
     }
