@@ -1,0 +1,10 @@
+<resources>
+    <string name="add_time">＋  Süre ekle     %1$s</string>
+    <string name="remaining">Kalan   %1$s</string>
+    <string name="excess">Fazla   %1$s</string>
+    <string name="syncing">Eşitleniyor…</string>
+    <string name="connecting">Bağlanıyor…</string>
+    <string name="checking">Sunucu kontrol ediliyor…</string>
+    <string name="found">Sonuç  ·  %1$d</string>
+    <string name="selected">%1$s     Seçili  ·  %2$d</string>
+</resources>

@@ -3,6 +3,12 @@ Daily Topic Tracker, a Java Spring Boot application with SQLite database.
 
 [Icon sets, licenses and custom icons](dailytopictracker/src/main/resources/META-INF/dtt-icons.md).
 
+## Android companion
+
+Open [dttandroid](dttandroid/README.md) in Android Studio to build the optional offline client for Android 8 and later.
+The mobile API is disabled until you configure a separate `DTT_MOBILE_TOKEN`.
+The linked Turkish guide covers USB setup, local networking, synchronisation and backups.
+
 ## HOW TO DOWNLOAD
 
 Current version is 1.0.3.

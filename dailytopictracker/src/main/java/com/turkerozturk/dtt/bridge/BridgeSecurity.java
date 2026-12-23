@@ -24,7 +24,19 @@ public class BridgeSecurity {
     @Order(1)
     SecurityFilterChain bridgeFilterChain(HttpSecurity http,
                                           @Value("${dtt.bridge.token:}") String token) throws Exception {
-        return http.securityMatcher("/api/bridge/v1/**")
+        return securedApi(http, "/api/bridge/v1/**", token);
+    }
+
+    // A device must never inherit access to the SweetCherry API, or vice versa.
+    @Bean
+    @Order(2)
+    SecurityFilterChain mobileFilterChain(HttpSecurity http,
+                                          @Value("${dtt.mobile.token:}") String token) throws Exception {
+        return securedApi(http, "/api/mobile/v1/**", token);
+    }
+
+    private SecurityFilterChain securedApi(HttpSecurity http, String pattern, String token) throws Exception {
+        return http.securityMatcher(pattern)
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .requestCache(AbstractHttpConfigurer::disable)
                 .csrf(AbstractHttpConfigurer::disable)

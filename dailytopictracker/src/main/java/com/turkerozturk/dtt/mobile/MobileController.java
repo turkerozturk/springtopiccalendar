@@ -1,0 +1,80 @@
+package com.turkerozturk.dtt.mobile;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.turkerozturk.dtt.attachments.AttachmentSettings;
+import com.turkerozturk.dtt.bridge.TopicCatalogController;
+import com.turkerozturk.dtt.component.AppTimeZoneProvider;
+import com.turkerozturk.dtt.mobile.MobileSync.Change;
+import com.turkerozturk.dtt.mobile.MobileSync.Reply;
+import jakarta.servlet.http.HttpServletRequest;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.io.IOException;
+import java.time.LocalDate;
+import java.util.Base64;
+import java.util.List;
+
+@RestController
+@RequestMapping("/api/mobile/v1")
+@RequiredArgsConstructor
+public class MobileController {
+    private final MobileSync sync;
+    private final TopicCatalogController catalog;
+    private final AttachmentSettings attachments;
+    private final AppTimeZoneProvider zone;
+    private final ObjectMapper json;
+
+    public record Info(int version, String database, String zone, LocalDate today, int maxFileMiB) {}
+
+    // Spring's normal /error dispatch is behind the browser login page.
+    @ExceptionHandler(ResponseStatusException.class)
+    public ResponseEntity<Void> apiError(ResponseStatusException failure) {
+        return ResponseEntity.status(failure.getStatusCode()).build();
+    }
+
+    @GetMapping("/info")
+    public Info info() {
+        return new Info(1, sync.identity(), zone.getZoneId().getId(), LocalDate.now(zone.getZoneId()), limit());
+    }
+
+    @GetMapping("/catalog")
+    public TopicCatalogController.Catalog catalog(@RequestHeader("X-DTT-Database") String database) {
+        sync.checkIdentity(database);
+        return catalog.catalog();
+    }
+
+    @GetMapping("/day")
+    public List<MobileSync.Item> day(@RequestHeader("X-DTT-Database") String database, @RequestParam LocalDate date) {
+        sync.checkIdentity(database);
+        return sync.day(date);
+    }
+
+    @PostMapping(value = "/apply", consumes = MediaType.APPLICATION_JSON_VALUE)
+    public Reply apply(@RequestHeader("X-DTT-Database") String database, @RequestBody Change change) throws IOException {
+        return sync.apply(database, change, null);
+    }
+
+    private int limit() { return Math.min(8, attachments.limitMiB()); }
+
+    @PostMapping(value = "/file", consumes = MediaType.APPLICATION_OCTET_STREAM_VALUE)
+    public Reply upload(@RequestHeader("X-DTT-Database") String database, @RequestHeader("X-DTT-Change") String metadata,
+                        HttpServletRequest request) throws IOException {
+        sync.checkIdentity(database);
+        Change change;
+        try {
+            change = json.readValue(Base64.getDecoder().decode(metadata), Change.class);
+        } catch (IllegalArgumentException | IOException invalid) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
+        }
+        int max = limit() * 1024 * 1024;
+        if (request.getContentLengthLong() > max) throw new ResponseStatusException(HttpStatus.PAYLOAD_TOO_LARGE);
+        byte[] data = request.getInputStream().readNBytes(max + 1);
+        if (data.length > max) throw new ResponseStatusException(HttpStatus.PAYLOAD_TOO_LARGE);
+        return sync.apply(database, change, data);
+    }
+}

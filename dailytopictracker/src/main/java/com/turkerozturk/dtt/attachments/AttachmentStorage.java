@@ -8,6 +8,8 @@ import org.springframework.jdbc.core.RowMapper;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -145,6 +147,14 @@ public class AttachmentStorage {
                 return jdbc.queryForObject("SELECT * FROM attachments WHERE storage_key = ?", ROW,
                         destination.getFileName().toString());
             });
+            // A mobile upload and its retry receipt share an outer transaction.
+            if (TransactionSynchronizationManager.isSynchronizationActive()) {
+                TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                    @Override public void afterCompletion(int status) {
+                        if (status == STATUS_ROLLED_BACK) cleanTemporary(destination);
+                    }
+                });
+            }
             saved = true;
             return attachment;
         } finally {

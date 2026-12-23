@@ -1,0 +1,182 @@
+package com.turkerozturk.dtt.mobile;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.turkerozturk.dtt.attachments.AttachmentOwner;
+import com.turkerozturk.dtt.attachments.AttachmentStorage;
+import com.turkerozturk.dtt.component.AppTimeZoneProvider;
+import com.turkerozturk.dtt.repository.EntryRepository;
+import com.turkerozturk.dtt.service.EntryService;
+import com.turkerozturk.dtt.service.TopicService;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.io.ByteArrayInputStream;
+import java.io.IOException;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.time.LocalDate;
+import java.util.HexFormat;
+import java.util.List;
+
+import static org.springframework.http.HttpStatus.*;
+
+@Service
+@RequiredArgsConstructor
+public class MobileSync {
+    private final JdbcTemplate db;
+    private final AppTimeZoneProvider zone;
+    private final TopicService topics;
+    private final EntryService entries;
+    private final EntryRepository repository;
+    private final AttachmentStorage files;
+    private final ObjectMapper json;
+
+    public enum Kind { ADD, SET, DELETE, FILE }
+    public record Change(String operation, long topicId, LocalDate date, String revision, Kind kind,
+                         Integer status, String note, Long seconds, Long start, String filename) {}
+    public record Item(long topicId, long id, int status, String note, long seconds, long count,
+                       int attachments, String revision) {}
+    public record Reply(boolean applied, String revision, Item current) {}
+
+    public String identity() {
+        return db.queryForObject("SELECT database_id FROM mobile_identity WHERE id=1", String.class);
+    }
+
+    public void checkIdentity(String expected) {
+        if (!identity().equals(expected)) throw error(PRECONDITION_FAILED);
+    }
+
+    private static ResponseStatusException error(HttpStatus status) {
+        return new ResponseStatusException(status);
+    }
+
+    private long midnight(LocalDate day) {
+        if (day == null || day.getYear() < 1 || day.getYear() > 9999) throw error(BAD_REQUEST);
+        return day.atStartOfDay(zone.getZoneId()).toInstant().toEpochMilli();
+    }
+
+    private String hash(Object value, byte[] file) {
+        try {
+            var digest = MessageDigest.getInstance("SHA-256");
+            digest.update(json.writeValueAsBytes(value));
+            if (file != null) digest.update(file);
+            return HexFormat.of().formatHex(digest.digest());
+        } catch (NoSuchAlgorithmException | IOException failure) {
+            throw new IllegalStateException(failure);
+        }
+    }
+
+    @Transactional(readOnly = true)
+    public List<Item> day(LocalDate day) { return select(day, null); }
+
+    private List<Item> select(LocalDate day, Long topicId) {
+        long from = midnight(day);
+        long until = day.plusDays(1).atStartOfDay(zone.getZoneId()).toInstant().toEpochMilli();
+        return db.query("""
+                SELECT e.topic_id,e.id,coalesce(e.status,0),coalesce(n.content,''),e.duration_seconds,e.duration_count,
+                    (SELECT count(*) FROM attachments WHERE owner_kind='entry' AND owner_id=e.id),
+                    (SELECT group_concat(storage_key) FROM attachments WHERE owner_kind='entry' AND owner_id=e.id),
+                    (SELECT max(id) FROM entries_audit WHERE entry_id=e.id),
+                    (SELECT max(id) FROM entry_time_intervals WHERE entry_id=e.id)
+                FROM entries e LEFT JOIN notes n ON e.id=n.entry_id
+                WHERE e.date_millis_ymd >= ? AND e.date_millis_ymd < ?
+                AND (? IS NULL OR e.topic_id=?) ORDER BY e.topic_id, e.id
+                """, (rs, n) -> {
+            String revision = hash(new Object[]{rs.getLong(1), rs.getLong(2), rs.getInt(3), rs.getString(4),
+                    rs.getObject(5), rs.getLong(6), rs.getString(8), rs.getObject(9), rs.getObject(10)}, null);
+            return new Item(rs.getLong(1), rs.getLong(2), rs.getInt(3), rs.getString(4), rs.getLong(5),
+                    rs.getLong(6), rs.getInt(7), revision);
+        }, from, until, topicId, topicId);
+    }
+
+    private Item current(Change change) {
+        var values = select(change.date(), change.topicId());
+        if (values.size() > 1) throw error(CONFLICT);
+        return values.isEmpty() ? new Item(change.topicId(), 0, 0, "", 0, 0, 0, "new") : values.get(0);
+    }
+
+    @Transactional(rollbackFor = IOException.class)
+    public Reply apply(String database, Change c, byte[] file) throws IOException {
+        if (c == null || c.operation() == null || !c.operation().matches("[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}")
+                || c.topicId() <= 0 || c.revision() == null || c.kind() == null
+                || (file != null) != (c.kind() == Kind.FILE)) throw error(BAD_REQUEST);
+        long start = midnight(c.date());
+        if (c.date().isAfter(LocalDate.now(zone.getZoneId()))) throw error(BAD_REQUEST);
+        String fingerprint = hash(c, file);
+        // Acquire SQLite's writer lock before reading either the revision or the receipt.
+        if (db.update("UPDATE mobile_identity SET id=id WHERE database_id=?", database) != 1) {
+            throw error(PRECONDITION_FAILED);
+        }
+        var previous = db.query("SELECT fingerprint,revision FROM mobile_receipts WHERE operation_id=?",
+                (row, i) -> {
+                    if (!fingerprint.equals(row.getString(1))) throw error(CONFLICT);
+                    return row.getString(2);
+                }, c.operation());
+        Item old = current(c);
+        if (!previous.isEmpty()) return new Reply(true, previous.get(0), old);
+        if (db.queryForObject("SELECT count(*) FROM topics WHERE id=?", Integer.class, c.topicId()) == 0) {
+            throw error(NOT_FOUND);
+        }
+        if (!old.revision().equals(c.revision())) return new Reply(false, old.revision(), old);
+        if (c.kind() == Kind.DELETE) {
+            if (old.id() != 0) {
+                checkTimer(old.id());
+                entries.deleteEntryById(old.id());
+                repository.flush();
+            }
+        } else if (c.kind() == Kind.FILE) {
+            if (old.id() == 0 || c.filename() == null || c.filename().isBlank() || c.filename().length() > 255
+                    || file.length == 0) throw error(BAD_REQUEST);
+            files.upload(AttachmentOwner.ENTRY, old.id(), c.filename(), null, file.length, new ByteArrayInputStream(file));
+        } else {
+            long id = old.id() != 0 ? old.id() : db.queryForObject("""
+                    INSERT INTO entries(topic_id,date_millis_ymd,status) VALUES (?,?,0) RETURNING id
+                    """, Long.class, c.topicId(), start);
+            if (c.kind() == Kind.ADD) {
+                long until = c.date().plusDays(1).atStartOfDay(zone.getZoneId()).toInstant().toEpochMilli();
+                if (c.seconds() == null || c.seconds() < 1 || c.seconds() > (until - start) / 1000
+                        || c.start() == null || c.start() < start || c.start() > until - c.seconds() * 1000
+                        || old.seconds() > Long.MAX_VALUE - c.seconds() || old.count() == Long.MAX_VALUE) {
+                    throw error(BAD_REQUEST);
+                }
+                db.update("UPDATE entries SET duration_seconds=?,duration_count=? WHERE id=?",
+                        old.seconds() + c.seconds(), old.count() + 1, id);
+                db.update("INSERT INTO entry_time_intervals(entry_id,started_at,ended_at) VALUES (?,?,?)",
+                        id, c.start(), c.start() + c.seconds() * 1000);
+            } else {
+                if (c.status() != null) {
+                    if (c.status() < 0 || c.status() > 2) throw error(BAD_REQUEST);
+                    db.update("UPDATE entries SET status=? WHERE id=?", c.status(), id);
+                }
+                if (c.note() != null) {
+                    if (c.note().length() > 65536) throw error(BAD_REQUEST);
+                    db.update("""
+                            INSERT INTO notes(entry_id,content) VALUES (?,?)
+                            ON CONFLICT(entry_id) DO UPDATE SET content=excluded.content
+                            """, id, c.note());
+                }
+                if (c.seconds() != null) {
+                    if (c.seconds() < 0 || c.seconds() > Integer.MAX_VALUE) throw error(BAD_REQUEST);
+                    checkTimer(id);
+                    db.update("UPDATE entries SET duration_seconds=? WHERE id=?", c.seconds(), id);
+                }
+            }
+        }
+        if (c.kind() != Kind.FILE) topics.updateTopicStatus(c.topicId());
+        Item saved = current(c);
+        db.update("INSERT INTO mobile_receipts(operation_id,fingerprint,revision) VALUES (?,?,?)",
+                c.operation(), fingerprint, saved.revision());
+        return new Reply(true, saved.revision(), saved);
+    }
+
+    private void checkTimer(long id) {
+        if (db.queryForObject("""
+                SELECT EXISTS (SELECT 1 FROM entry_stopwatches WHERE entry_id=?)
+                    OR EXISTS (SELECT 1 FROM countdown_reservation WHERE entry_id=? AND expires_at>?)
+                """, Boolean.class, id, id, System.currentTimeMillis())) throw error(LOCKED);
+    }
+}
