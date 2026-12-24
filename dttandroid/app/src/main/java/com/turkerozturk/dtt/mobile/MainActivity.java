@@ -27,11 +27,17 @@ public final class MainActivity extends Screen {
             R.string.tab_web, R.string.tab_settings};
     private int tab;
     private boolean resumed, syncing;
-    private EditText scratch;
+    EditText scratch;
+    private Transfers transfers;
     private Button counter;
     private TextView summary;
     private long since, generation;
     private String shownDay;
+    private boolean compact, grid;
+    private float downX, downY;
+    private boolean swiping;
+    private EditText todayFilter;
+    private String todayQuery = "";
     Journal journal;
     Catalog catalog;
     Entries editor;
@@ -43,6 +49,7 @@ public final class MainActivity extends Screen {
         super.onCreate(state);
         IdleAlarm.channel(this);
         editor = new Entries(this, state);
+        transfers = new Transfers(this, state);
         settings = new PreferencesPage(this);
         try {
             bind();
@@ -88,6 +95,8 @@ public final class MainActivity extends Screen {
         journal = next;
     }
 
+    boolean foreground() { return resumed; }
+
     boolean paired() { return journal != null && !journal.profile.isEmpty(); }
 
     @Override protected void onNewIntent(Intent intent) {
@@ -107,11 +116,13 @@ public final class MainActivity extends Screen {
         super.onSaveInstanceState(out);
         out.putInt("tab", tab);
         editor.saveState(out);
+        transfers.saveState(out);
     }
 
     @Override protected void onActivityResult(int code, int result, Intent data) {
         super.onActivityResult(code, result, data);
         editor.fileResult(code, result, data);
+        transfers.fileResult(code, result, data);
     }
 
     @Override protected void onResume() {
@@ -153,7 +164,10 @@ public final class MainActivity extends Screen {
         @Override public void run() {
             if (!resumed) return;
             if (paired() && tab == TODAY) {
-                if (!shownDay.equals(LocalDate.now(activeZone).toString()) || generation != Sync.generation) show(TODAY);
+                if (!shownDay.equals(LocalDate.now(activeZone).toString()) || generation != Sync.generation) {
+                    if (generation != Sync.generation) catalog = new Catalog(journal.catalog());
+                    show(TODAY);
+                }
                 if (counter != null) updateCounter(System.currentTimeMillis());
             }
             handler.postDelayed(this, 1000);
@@ -172,6 +186,8 @@ public final class MainActivity extends Screen {
         scratch = null;
         counter = null;
         summary = null;
+        if (tab != TODAY || page != TODAY) todayQuery = "";
+        todayFilter = null;
         tab = page;
         root.removeAllViews();
         LinearLayout bar = row();
@@ -210,12 +226,12 @@ public final class MainActivity extends Screen {
     }
 
     private void updateCounter(long now) {
-        SpannableStringBuilder label = new SpannableStringBuilder(getString(R.string.add_time));
+        SpannableStringBuilder label = new SpannableStringBuilder(compact ? "＋" : getString(R.string.add_time));
         label.append("\u2002\u2002");
         int start = label.length();
         label.append(Times.hms(Math.max(0, now - since) / 1000));
         int flags = Spanned.SPAN_EXCLUSIVE_EXCLUSIVE;
-        label.setSpan(new RelativeSizeSpan(1.75f), start, label.length(), flags);
+        label.setSpan(new RelativeSizeSpan(compact ? 1.1f : 1.75f), start, label.length(), flags);
         label.setSpan(new TypefaceSpan("monospace"), start, label.length(), flags);
         label.setSpan(new StyleSpan(Typeface.BOLD), start, label.length(), flags);
         counter.setText(label);
@@ -238,36 +254,66 @@ public final class MainActivity extends Screen {
             if (value.optInt("status") == 1) done++;
             total++;
         }
-        LinearLayout hero = card(content);
-        hero.setBackground(shape(DEEP, 18));
-        Locale locale = getResources().getConfiguration().getLocales().get(0);
-        String date = LocalDate.parse(shownDay).format(DateTimeFormatter.ofPattern(getString(R.string.date_pattern), locale));
-        hero.addView(text(date, 15, LIGHT, false));
-        gap(hero, 5);
-        TextView elapsed = text(Times.hms(seconds), 32, PAPER, true);
-        elapsed.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
-        hero.addView(elapsed);
-        hero.addView(text(getString(R.string.today_summary, total, done), 14, LIGHT, false));
-        gap(hero, 14);
-        counter = button("", AMBER, INK, editor::split);
-        counter.setMinHeight(dp(58));
-        updateCounter(now);
-        hero.addView(counter, -1, -2);
-        boolean muted = clock.optBoolean("muted");
-        pair(hero, button(muted ? getString(R.string.unmute) : getString(R.string.mute), DEEP, LIGHT, () -> {
-            IdleAlarm.mute(this, !muted);
-            show(TODAY);
-        }), button(getString(R.string.reset_timer), DEEP, LIGHT, () -> confirm(getString(R.string.reset_question), () -> {
-            vault.put("clock/" + journal.profile, obj("since", System.currentTimeMillis()));
-            IdleAlarm.reschedule(this);
-            show(TODAY);
-        })));
+        var display = getSharedPreferences("display", 0);
+        compact = display.getBoolean("compact", false);
         int pending = journal.pending().size();
-        pair(content, primary(getString(R.string.new_entry), editor::pick),
-                soft(getString(R.string.pending_count, pending), () -> show(QUEUE)));
-        if (resumed) steps.render(this, activeZone, LocalDate.parse(shownDay));
-        JSONObject status = vault.get("sync/" + journal.profile);
-        info(content, stamp(status.optLong("at")) + "  ·  " + SyncStatus.describe(this, status));
+        Button toggle = button(compact ? "⌄" : "⌃", DEEP, PAPER, () -> {
+            display.edit().putBoolean("compact", !compact).apply();
+            show(TODAY);
+        });
+        toggle.setTextSize(20);
+        toggle.setMinimumWidth(dp(48));
+        toggle.setContentDescription(getString(compact ? R.string.expand : R.string.compact));
+        if (compact) {
+            LinearLayout tools = row();
+            counter = button("", AMBER, INK, editor::split);
+            counter.setContentDescription(getString(R.string.add_time));
+            updateCounter(now);
+            grow(tools, counter);
+            gap(tools, 4);
+            tools.addView(primary(getString(R.string.new_entry), editor::pick));
+            gap(tools, 4);
+            Button queue = soft("↻ " + pending, () -> show(QUEUE));
+            queue.setContentDescription(getString(R.string.pending_count, pending));
+            tools.addView(queue);
+            gap(tools, 4);
+            tools.addView(toggle);
+            content.addView(tools);
+            if (resumed) steps.compact(this, activeZone, LocalDate.parse(shownDay));
+        } else {
+            LinearLayout hero = card(content);
+            hero.setBackground(shape(DEEP, 18));
+            Locale locale = getResources().getConfiguration().getLocales().get(0);
+            String date = LocalDate.parse(shownDay).format(DateTimeFormatter.ofPattern(getString(R.string.date_pattern), locale));
+            LinearLayout heading = row();
+            grow(heading, text(date, 15, LIGHT, false));
+            heading.addView(toggle);
+            hero.addView(heading);
+            gap(hero, 5);
+            TextView elapsed = text(Times.hms(seconds), 32, PAPER, true);
+            elapsed.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
+            hero.addView(elapsed);
+            hero.addView(text(getString(R.string.today_summary, total, done), 14, LIGHT, false));
+            gap(hero, 14);
+            counter = button("", AMBER, INK, editor::split);
+            counter.setMinHeight(dp(58));
+            updateCounter(now);
+            hero.addView(counter, -1, -2);
+            boolean muted = clock.optBoolean("muted");
+            pair(hero, button(muted ? getString(R.string.unmute) : getString(R.string.mute), DEEP, LIGHT, () -> {
+                IdleAlarm.mute(this, !muted);
+                show(TODAY);
+            }), button(getString(R.string.reset_timer), DEEP, LIGHT, () -> confirm(getString(R.string.reset_question), () -> {
+                vault.put("clock/" + journal.profile, obj("since", System.currentTimeMillis()));
+                IdleAlarm.reschedule(this);
+                show(TODAY);
+            })));
+            pair(content, primary(getString(R.string.new_entry), editor::pick),
+                    soft(getString(R.string.pending_count, pending), () -> show(QUEUE)));
+            if (resumed) steps.render(this, activeZone, LocalDate.parse(shownDay));
+            JSONObject status = vault.get("sync/" + journal.profile);
+            info(content, stamp(status.optLong("at")) + "  ·  " + SyncStatus.describe(this, status));
+        }
         if (catalog.topics.isEmpty()) {
             if (catalog.unavailable) info(content, getString(R.string.catalog_retry)).setTextColor(RED);
             content.addView(soft(getString(R.string.get_topics), () -> sync(true, true)));
@@ -275,15 +321,57 @@ public final class MainActivity extends Screen {
             info(content, getString(R.string.no_entries));
         }
         gap(content, 6);
-        for (String id : Journal.keys(day)) {
-            JSONObject slot = day.optJSONObject(id);
-            JSONObject value = Journal.view(slot);
-            if (value != null) editor.row(shownDay, id, slot, value);
+        LinearLayout tools = row();
+        LinearLayout search = column();
+        todayFilter = input(search, getString(grid ? R.string.all_filter : R.string.today_filter), todayQuery, false);
+        grow(tools, search);
+        tools.addView(soft(getString(grid ? R.string.list_view : R.string.grid_view), this::switchView));
+        content.addView(tools);
+        TodayList list = new TodayList(this, day, shownDay, grid);
+        watch(todayFilter, query -> {
+            todayQuery = query;
+            list.render(query);
+        });
+        list.render(todayQuery);
+    }
+
+    private void switchView() {
+        grid = !grid;
+        todayQuery = "";
+        show(TODAY);
+    }
+
+    @Override public boolean dispatchTouchEvent(android.view.MotionEvent event) {
+        // Only consume horizontal swipes in the Today content, leaving text selection and scrolling alone.
+        int action = event.getActionMasked();
+        if (action == android.view.MotionEvent.ACTION_DOWN) {
+            downX = event.getRawX();
+            downY = event.getRawY();
+            android.graphics.Rect bounds = new android.graphics.Rect();
+            swiping = tab == TODAY && paired() && todayFilter != null
+                    && content.getGlobalVisibleRect(bounds) && bounds.contains((int) downX, (int) downY)
+                    && !(todayFilter.getGlobalVisibleRect(bounds) && bounds.contains((int) downX, (int) downY));
+        } else if (swiping) {
+            float dx = event.getRawX() - downX;
+            float dy = Math.abs(event.getRawY() - downY);
+            if (event.getPointerCount() > 1 || dy > dp(48) || action == android.view.MotionEvent.ACTION_CANCEL)
+                swiping = false;
+            if (action == android.view.MotionEvent.ACTION_UP && swiping && Math.abs(dx) > dp(80)
+                    && Math.abs(dx) > 2 * dy && tab == TODAY && paired()) {
+                swiping = false;
+                android.view.MotionEvent cancel = android.view.MotionEvent.obtain(event);
+                cancel.setAction(android.view.MotionEvent.ACTION_CANCEL);
+                super.dispatchTouchEvent(cancel);
+                cancel.recycle();
+                switchView();
+                return true;
+            }
         }
+        return super.dispatchTouchEvent(event);
     }
 
     private final Runnable save = this::saveScratch;
-    private void saveScratch() {
+    void saveScratch() {
         handler.removeCallbacks(save);
         if (scratch != null) vault.put("scratch", obj("text", scratch.getText().toString()));
     }
@@ -293,7 +381,7 @@ public final class MainActivity extends Screen {
         title(panel, getString(R.string.note_title));
         info(panel, getString(R.string.note_hint));
         scratch = input(panel, getString(R.string.note_field), vault.get("scratch").optString("text"), true);
-        scratch.setMinLines(12);
+        scratch.setMinLines(5);
         scratch.setGravity(Gravity.START | Gravity.TOP);
         watch(scratch, v -> { handler.removeCallbacks(save); handler.postDelayed(save, 350); });
         pair(panel, primary(getString(R.string.save), () -> { saveScratch(); toast(getString(R.string.note_saved)); }),
@@ -301,6 +389,7 @@ public final class MainActivity extends Screen {
                     scratch.setText("");
                     saveScratch();
                 })));
+        if (paired()) transfers.render();
     }
 
     void changed() {
@@ -318,10 +407,18 @@ public final class MainActivity extends Screen {
         Journal target = journal;
         syncing = true;
         if (summary != null) summary.setText(R.string.syncing);
+        steps.beforeSync(this, target, skipped -> send(target, full, manual, skipped));
+    }
+
+    private void send(Journal target, boolean full, boolean manual, int skipped) {
         Sync.worker.execute(() -> {
             JSONObject message;
             try {
                 message = Sync.run(target, full, () -> false);
+                if (skipped > 0) {
+                    set(message, "skippedHealth", skipped);
+                    vault.put("sync/" + target.profile, message);
+                }
             } catch (Exception failure) {
                 message = SyncStatus.failure(failure);
                 vault.put("sync/" + target.profile, message);

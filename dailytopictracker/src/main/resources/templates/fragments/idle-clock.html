@@ -16,6 +16,9 @@
                     th:title="#{idle.sounds.title}" th:aria-label="#{idle.sounds.title}">&#9835;</button>
             <button type="button" class="btn btn-sm btn-outline-danger" data-music-stop hidden th:text="#{idle.music.stop}"></button>
             <button type="button" class="btn btn-sm btn-outline-secondary" data-idle-mute hidden th:text="#{idle.panel.mute}">Mute reminder</button>
+            <button type="button" class="btn btn-sm btn-outline-secondary" disabled data-idle-reset
+                    th:data-confirm="#{idle.panel.reset.confirm}" th:data-failure="#{idle.panel.reset.failure}"
+                    th:text="#{idle.panel.reset}">Reset</button>
             <a th:href="@{/idle-history}" class="btn btn-sm btn-outline-secondary" th:text="#{idle.panel.history}">History</a>
             <button type="button" class="btn btn-sm btn-outline-secondary" data-idle-sound hidden th:text="#{idle.panel.sound}">Enable sound</button>
         </div>
@@ -59,5 +62,5 @@
         </div>
     </dialog>
     <script defer th:src="@{/js/idle-sounds.js}"></script>
-    <script defer th:src="@{/js/idle-clock.js(v=6)}"></script>
+    <script defer th:src="@{/js/idle-clock.js(v=7)}"></script>
 </th:block>

@@ -40,7 +40,9 @@ public class MobileSync {
                          Integer status, String note, Long seconds, Long start, String filename) {}
     public record Item(long topicId, long id, int status, String note, long seconds, long count,
                        int attachments, String revision) {}
-    public record Reply(boolean applied, String revision, Item current) {}
+    public record Reply(boolean applied, String revision, Item current, boolean overlap) {
+        public Reply(boolean applied, String revision, Item current) { this(applied, revision, current, false); }
+    }
 
     public String identity() {
         return db.queryForObject("SELECT database_id FROM mobile_identity WHERE id=1", String.class);
@@ -61,11 +63,19 @@ public class MobileSync {
 
     private String hash(Object value, byte[] file) {
         try {
+            return digest(json.writeValueAsBytes(value), file);
+        } catch (IOException failure) {
+            throw new IllegalStateException(failure);
+        }
+    }
+
+    static String digest(byte[] value, byte[] file) {
+        try {
             var digest = MessageDigest.getInstance("SHA-256");
-            digest.update(json.writeValueAsBytes(value));
+            digest.update(value);
             if (file != null) digest.update(file);
             return HexFormat.of().formatHex(digest.digest());
-        } catch (NoSuchAlgorithmException | IOException failure) {
+        } catch (NoSuchAlgorithmException failure) {
             throw new IllegalStateException(failure);
         }
     }
@@ -101,6 +111,11 @@ public class MobileSync {
 
     @Transactional(rollbackFor = IOException.class)
     public Reply apply(String database, Change c, byte[] file) throws IOException {
+        return apply(database, c, file, false);
+    }
+
+    @Transactional(rollbackFor = IOException.class)
+    public Reply apply(String database, Change c, byte[] file, boolean checkOverlap) throws IOException {
         if (c == null || c.operation() == null || !c.operation().matches("[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}")
                 || c.topicId() <= 0 || c.revision() == null || c.kind() == null
                 || (file != null) != (c.kind() == Kind.FILE)) throw error(BAD_REQUEST);
@@ -121,7 +136,24 @@ public class MobileSync {
         if (db.queryForObject("SELECT count(*) FROM topics WHERE id=?", Integer.class, c.topicId()) == 0) {
             throw error(NOT_FOUND);
         }
-        if (!old.revision().equals(c.revision())) return new Reply(false, old.revision(), old);
+        boolean stale = !old.revision().equals(c.revision());
+        // A receipt wins over this check: a retry of the same operation is not a second interval.
+        // Explicit approval is valid only for the exact entry revision shown to the user.
+        if (c.kind() == Kind.ADD) {
+            long until = c.date().plusDays(1).atStartOfDay(zone.getZoneId()).toInstant().toEpochMilli();
+            if (c.seconds() == null || c.seconds() < 1 || c.seconds() > (until - start) / 1000
+                    || c.start() == null || c.start() < start || c.start() > until - c.seconds() * 1000
+                    || old.seconds() > Long.MAX_VALUE - c.seconds() || old.count() == Long.MAX_VALUE) {
+                throw error(BAD_REQUEST);
+            }
+            if ((stale || checkOverlap) && old.id() > 0 && Boolean.TRUE.equals(db.queryForObject("""
+                    SELECT EXISTS(SELECT 1 FROM entry_time_intervals
+                        WHERE entry_id=? AND started_at < ? AND ended_at > ?)
+                    """, Boolean.class, old.id(), c.start() + c.seconds() * 1000, c.start()))) {
+                return new Reply(false, old.revision(), old, true);
+            }
+        }
+        if (stale) return new Reply(false, old.revision(), old);
         if (c.kind() == Kind.DELETE) {
             if (old.id() != 0) {
                 checkTimer(old.id());
@@ -137,12 +169,6 @@ public class MobileSync {
                     INSERT INTO entries(topic_id,date_millis_ymd,status) VALUES (?,?,0) RETURNING id
                     """, Long.class, c.topicId(), start);
             if (c.kind() == Kind.ADD) {
-                long until = c.date().plusDays(1).atStartOfDay(zone.getZoneId()).toInstant().toEpochMilli();
-                if (c.seconds() == null || c.seconds() < 1 || c.seconds() > (until - start) / 1000
-                        || c.start() == null || c.start() < start || c.start() > until - c.seconds() * 1000
-                        || old.seconds() > Long.MAX_VALUE - c.seconds() || old.count() == Long.MAX_VALUE) {
-                    throw error(BAD_REQUEST);
-                }
                 db.update("UPDATE entries SET duration_seconds=?,duration_count=? WHERE id=?",
                         old.seconds() + c.seconds(), old.count() + 1, id);
                 db.update("INSERT INTO entry_time_intervals(entry_id,started_at,ended_at) VALUES (?,?,?)",

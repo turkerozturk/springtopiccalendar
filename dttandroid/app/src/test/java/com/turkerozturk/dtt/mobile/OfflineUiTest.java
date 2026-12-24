@@ -27,6 +27,12 @@ import static org.junit.Assert.*;
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = {26, 35})
 public class OfflineUiTest {
+    @org.junit.Before public void controlFrames() {
+        // Stop cursor and ripple animations from advancing Robolectric’s clock indefinitely.
+        org.robolectric.shadows.ShadowChoreographer.setPaused(true);
+        org.robolectric.shadows.ShadowChoreographer.setFrameDelay(java.time.Duration.ofMillis(16));
+    }
+
     private static View find(View view, String label) {
         if (view instanceof TextView text && text.getText().toString().equals(label)) return view;
         if (view instanceof ViewGroup group) for (int i = 0; i < group.getChildCount(); i++) {
@@ -120,6 +126,47 @@ public class OfflineUiTest {
         click(a.root, "Ayarlar");
         click(a.root, "Güvenlik durumu");
         dialog().dismiss();
+        controller.pause().stop().destroy();
+    }
+
+    @Test public void createWithoutNetworkFilterTodayAndOpenGridWithCompactHeader() throws Exception {
+        DeviceVault vault = TestVault.fresh();
+        vault.put("active", obj("profile", "home"));
+        vault.put("server/home", obj("name", "Home", "zone", "Europe/Istanbul"));
+        vault.put("clock/home", obj("since", System.currentTimeMillis() - 120000));
+        JSONArray topics = new JSONArray();
+        for (int i = 1; i <= 12; i++) topics.put(obj("name", "Shelf " + i, "id", i));
+        vault.put("catalog/home", obj("topics", topics));
+        var controller = Robolectric.buildActivity(MainActivity.class).setup();
+        MainActivity a = controller.get();
+        click(a.root, a.getString(R.string.new_entry));
+        AlertDialog picker = dialog();
+        View body = picker.getWindow().getDecorView();
+        editor(body).setText("Table");
+        click(body, a.getString(R.string.create_topic));
+        ok();
+        org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(100, java.util.concurrent.TimeUnit.MILLISECONDS);
+        AlertDialog edit = dialog();
+        assertFalse(picker.isShowing());
+        assertTrue(edit.isShowing());
+        ok();
+        assertEquals(1, a.journal.pending().size());
+        assertTrue(a.journal.pending().get(0).topic.startsWith("-"));
+        assertNotNull(find(a.root, "Table"));
+        EditText filter = editor(a.root);
+        filter.setText("shelf");
+        assertNull(find(a.root, "Table"));
+        filter.setText("");
+        click(a.root, "⌃");
+        controller.pause().resume();
+        assertNotNull(find(a.root, "⌄"));
+        click(a.root, a.getString(R.string.grid_view));
+        assertNotNull(find(a.root, "Table"));
+        click(a.root, "Shelf 11");
+        assertTrue(dialog().isShowing());
+        dialog().dismiss();
+        click(a.root, a.getString(R.string.list_view));
+        assertNull(find(a.root, "Shelf 11"));
         controller.pause().stop().destroy();
     }
 }

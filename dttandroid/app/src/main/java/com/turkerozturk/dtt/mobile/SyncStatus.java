@@ -26,6 +26,7 @@ final class SyncStatus {
             if (problem != null) {
                 text += "\n" + problem.optString("date") + " · #" + problem.optString("topic") + " · " + describe(c, problem);
             }
+            if (result.optInt("skippedHealth") > 0) text += "\n" + c.getString(R.string.health_skipped);
             return text;
         }
         Issue issue = Issue.find(result.optString("issue"));

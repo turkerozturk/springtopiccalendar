@@ -34,6 +34,18 @@ public class IdleClock {
         }, now);
     }
 
+    // Discard only the interval the user saw. A stale tab cannot reset a newer clock.
+    @Transactional
+    public State reset(long since) {
+        long now = System.currentTimeMillis();
+        if (jdbc.update("""
+                UPDATE idle_clock SET idle_since = ?
+                WHERE id = 1 AND idle_since = ? AND idle_since < ?
+                  AND NOT EXISTS (SELECT 1 FROM entry_stopwatches WHERE keep_idle = 0)
+                """, now, since, now) != 1) throw new ResponseStatusException(HttpStatus.CONFLICT);
+        return state();
+    }
+
     public void remember(Long topicId) {
         jdbc.update("UPDATE idle_clock SET last_topic_id = ? WHERE id = 1", topicId);
     }

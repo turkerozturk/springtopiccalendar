@@ -6,7 +6,7 @@ Daha sonra internet ve bilgisayar kapalıyken de çalışabilirsiniz. **Not** se
 
 ### Dil ve güncelleme
 
-DTT Mobile 0.2.0 ilk açılışta İngilizce kullanır. **Settings → App language → Türkçe** ile dili değiştirebilirsiniz.
+DTT Mobile 0.3.0 ilk açılışta İngilizce kullanır. **Settings → App language → Türkçe** ile dili değiştirebilirsiniz.
 İngilizceye dönmek için **Ayarlar → Uygulama dili → English** seçin. İki dil de çevrimdışı kullanılabilir.
 Seçim bu cihazdaki tüm profillerde, uyarılarda ve bildirimlerde geçerlidir. Konu adları ve notlar korunur.
 **Web** sekmesindeki sayfalar sunucunun dilini, sistem izin ekranları telefonun dilini kullanır.
@@ -21,7 +21,7 @@ paylaşmadan ekrandaki tanı kodunu iletebilirsiniz.
 ## 1. Sunucuyu hazırlayın
 
 Uygulamada mobil API'si bulunan sunucu sürümünü kullanın. Mevcut DTT'yi kapatın. Önce SQLite dosyanızı ve eklerinizin bulunduğu klasörleri yedekleyin.
-Yeni sunucu açılırken Flyway V63 ile veritabanı kimliği ve tekrar deneme kayıtları için iki küçük tablo oluşturur.
+İlk mobil sürümün Flyway V63 tabloları kullanılmaya devam ediyor. 0.3.0 için yeni bir veritabanı geçişi gerekmez. Önce sunucu JAR’ını, ardından telefonlardaki uygulamaları güncelleyin. Eski sunucuya bağlanmak yeni API’leri veya süre çakışması denetimini etkinleştirmez.
 
 Depo kökünde PowerShell açın ve sunucuyu derleyin.
 
@@ -222,20 +222,43 @@ Bu komut da aynı çıktı yolunu kullanır. Kalıcı kullanım için `-Ptrial` 
    Bir konu kartındaki **＋ Süre** bütün boşta geçen zamanı yalnızca o konuya verir.
 5. **Eşitle** bekleyen değişiklikleri gönderir ve bugünün kayıtlarını yeniler. Her profil için ayrı açılan otomatik eşitleme, uygulama açıkken ve Android'in ağ işi çalıştığında devreye girer. USB tünelinde Android ağ olmadığını düşünürse elle eşitleyin.
 6. **Web** ekranında DTT'nin web kullanıcısıyla giriş yapın. Uygulama mobil anahtarı tarayıcıya vermez. Profil değişince oturum yeniden açılır. Dış site bağlantıları ve özel tarayıcı izinleri sınırlıdır.
-7. **Not** tek bir otomatik kaydedilen düz metin alanıdır. Profiller arasında ortaktır. Mobil API'ye iletilmez.
+7. **Not** taslağı bütün profillerde ortaktır. Taslak telefonunuzda otomatik saklanır. Sunucuya kopya göndermek için **Notu gönder** düğmesine basıp etkin profili kontrol edin.
 
-### Samsung Health adımları
+### Hızlı kayıt ve görünüm
 
-Bu isteğe bağlı özellik başlangıçta kapalıdır. Bu sürüm [Android 14 ve üzerindeki yerleşik Health Connect](https://developer.android.com/health-and-fitness/health-connect/get-started)
-aracılığıyla yalnızca Samsung Health kaynaklı adımları okur. Daha eski cihazlarda anahtar devre dışı kalır.
+- **Bugün** ekranında tarih satırındaki yukarı okla dar görünümü açabilirsiniz. İlk kurulumda kapalıdır. Seçim bu telefonda hatırlanır. Aşağı okla ayrıntılı özet, sessize alma ve sayaç sıfırlama geri gelir.
+- Bugünkü kayıtları konu adıyla süzün. **Kutular** düğmesiyle veya içerik üzerinde yatay kaydırarak tüm konulara geçin. Beş sütunda önce yeni konular görünür. **A–Z** ile alfabetik sıralama seçin. Bir kutuya dokununca o günün kayıt formu açılır. Açık yeşil kayıt var, koyu yeşil tamamlandı anlamındadır.
+- **＋ Kayıt** ve **＋ Süre ekle** pencerelerinde **Filtreler** ile yalnız konu adı, adın başından eşleşme ve kategori seçilebilir. Türkçe karakterler sadeleştirilerek de aranır. Filtre ayarları o seçim penceresi için geçerlidir.
+- Tam ad yoksa aradığınız adı yazıp **＋ Yeni konu** ile onaylayın. Süre bölüyorsanız yeni konu seçime katılır. İlk kaydı eşitlenene kadar konu telefonda tutulur. Ağ bağlantısı geldiğinde sunucuda aynı isimde tek bir konu varsa kullanılır. Yoksa **Uncategorized** altında oluşturulur. Gerekirse kategori ve grup da oluşturulur. Sunucuda farklı kategorilerde birden fazla tam eşleşme varsa uygulama otomatik seçim yapmaz. **Bekleyenler → Mevcut bir konu seç** ile doğru konuyu seçerek bu taslağın tüm günlerini ve eklerini bağlayabilirsiniz.
+- Yeni konunun geçmiş tarihli bekleyen kayıtları ve ekleri de eşitlenir. Diğer telefonlarda listeyi yenilemek için **Konular → Listeleri yenile** kullanın.
 
-1. Samsung Health'te **Ayarlar → Health Connect → Uygulama izinleri → Samsung Health** bölümünde
-   adım verisi yazma iznini açın. [Samsung'un eşitleme rehberine](https://developer.samsung.com/health/health-connect-faq.html) göre uygulamayı tekrar açarak verilerin aktarılmasını bekleyin.
-2. DTT Mobile'da **Settings → Samsung Health → Show today’s steps** veya **Ayarlar → Samsung Health → Bugünkü adımları göster** seçeneğini açın. Adım okuma iznini verin.
-3. Profilinizde **Today / Bugün** ekranını açın. Adımlar, etkin profilin saat diliminde gece yarısından şimdiye kadar hesaplanır. Karttaki **Refresh / Yenile** ile tekrar okuyun. Diğer uygulamaların adımları toplama katılmaz. Veri gelmediyse iki uygulamanın izinlerini kontrol edin.
-4. Seçeneği kapatmak okumayı durdurur. Sistem iznini de kaldırmak için **Manage access / İzinleri yönet** düğmesini kullanın.
+### İki telefonla çalışma
 
-Adım sayısı yalnızca ekranda gösterilir. DTT Mobile bunu telefona kaydetmez, entry oluşturmaz ve sunucuya göndermez. Arka planda sağlık verisi okumaz. Telefonun kendi sağlık uygulamaları veriyi kendi ayarlarına göre yönetir.
+Her iki telefonda aynı sunucu ve veritabanını seçin. Evdeki telefona geçerken önce yanınızdaki telefonda, sonra evdekinde **Eşitle** düğmesine basın. İkinci telefonun kullanmadığınız süre boyunca ilerlemiş sayacını sıfırlayın. Çevrimdışı kayıtlar da sonraki eşitlemede kendi tarihlerine gider.
+
+- Bir cihazın aynı işlemi yeniden göndermesi ikinci kez sayılmaz. İki bağımsız işlem farklıdır. Aynı konudaki bitişik veya ayrı zaman aralıkları toplanır. Aynı konu ve gün için kayıtlı bir aralıkla kesişen mobil süre eklemesi **Bekleyenler** ekranında onay bekler. **Telefonu uygula** kesişen süreyi de ekler. **Sunucuyu al** o gün o konu için bekleyen tüm yerel adımları ve henüz gönderilmemiş ekleri kaldırır.
+- Farklı konulardaki eşzamanlı işler veya yalnızca toplam süresi elle yazılan kayıtlar bu aralık denetimine girmez. Not, durum ve silme çakışmalarında iki sürümü kontrol edin. Her cihazın saati doğru olmalıdır.
+- Bilgisayara dönünce yüzen panelde **Geçmiş** düğmesinin solundaki **Sıfırla** ile web sayacını onaylayarak baştan başlatın. Bu sayaç aynı veritabanının bütün web sekmelerinde ortaktır. İşlem kayıtları, eski geçmişi veya telefon sayaçlarını değiştirmez. Onay beklerken sayaç zaten değiştiyse eski işlem reddedilir.
+
+### Metin ve dosya paylaşımı
+
+1. Web'de ana sayfadaki **Not ve dosya paylaşımı** bağlantısını veya `/transfer` adresini açın. Telefonda **Not** sekmesini açın.
+2. Web’den metin ya da dosya gönderin. Telefonda **Paylaşımları göster veya yenile** ile listeyi alın. **Metni oku** ile metni seçebilir veya yerel notun sonuna ekleyebilirsiniz. **Farklı kaydet** ile Android’in dosya seçicisinden hedef seçin. APK dosyaları otomatik kurulmaz.
+3. Ters yönde **Notu gönder** taslağın tamamının kopyasını, **Dosya gönder** seçtiğiniz tek dosyayı gönderir. Web'de **Yenile** ile listeyi alın. Silme işlemi yalnızca sunucu kopyasını kaldırır. Gönderme ve indirme sırasında bağlantı gerekir. Hata halinde tekrar göndermeden önce listeyi yenileyin.
+
+Her metin (UTF-8, en fazla 64 KiB) veya dosya (boyutu bilinen, boş olmayan, en fazla 128 MiB) ayrı bir öğedir. Bu aktarım bir entry eki oluşturmaz. Paylaşımlar sunucuda ek klasörünün altındaki `mobile-transfer/<veritabanı kimliği>` klasöründe şifrelenmeden saklanır. Ek dizinini değiştirirseniz paylaşımları da taşıyın. Sunucuda oturum açmış kullanıcılar ve o veritabanının mobil anahtarına sahip cihazlar bu listeyi okuyabilir ve silebilir. Öğeleri işiniz bitince silin. İndirilen kopyalar Android uygulamasının özel alanının dışındadır.
+
+**HTTP trafiği şifrelenmez.** API anahtarı, parola veya özel veri taşımayın. Paylaşımlar için güvenilir HTTPS kullanın. Bilinmeyen kaynaktan gelen APK’ları kurmayın.
+
+### Health Connect
+
+Özellik başlangıçta kapalıdır. Sağlık verileri için Android 14 veya üzerindeki yerleşik Health Connect kullanılır. Android 8’de günlük kayıt, paylaşım ve eşitleme çalışmaya devam eder.
+
+1. Samsung Health kullanıyorsanız **Ayarlar → Health Connect → Uygulama izinleri → Samsung Health** üzerinden ilgili veriler için yazma izinlerini kontrol edin. Samsung Health’i açıp [eşitlemenin](https://developer.samsung.com/health/health-connect-faq.html) tamamlanmasını bekleyin. Health Connect’te bugün için hangi kayıtların bulunduğuna bakın.
+2. DTT Mobile'da **Ayarlar → Health Connect → Bugünkü sağlık verilerini göster** seçeneğini açın. Adım, aktif enerji ve egzersiz için istediğiniz okuma izinlerini verin. Tüm mevcut kaynaklar hesaba katılır. [Telefonun kendi adımları](https://developer.android.com/health-and-fitness/health-connect/features/steps) Android 14 ve SDK uzantısı 20 veya üzerindeki destekli cihazlarda toplama dahil olabilir. Daha eski sistemlerde bir kaynak uygulama veri yazmalıdır.
+3. **Bugün → Yenile** ekrandaki değerleri tekrar okur. Okuma, profilin saat diliminde gece yarısından o ana kadardır. Veri bulunmaması sıfır sayılmaz. Aktif enerji toplam kalori tüketimi değildir. Egzersiz dakikaları kaydedilen seanslardan gelir ve Samsung Health etkin süresiyle birebir aynı olmayabilir.
+4. İsterseniz ayarlarda her ölçüm için o sunucuda ayrı bir konu seçin. DTT ön planda eşitleme başlattığında günün toplamını kayıt notuna yazar. Örneğin `376 steps`, `42.2 kcal` ve `18 min` biçimleri web ölçüm ayrıştırıcısına uygundur. İlk kayıt tamamlandı işaretlenir. Tekrar eşitleme önceki ölçümü günceller. Sayaçlara veya zaman aralıklarına süre eklemez. Mevcut başka notlar ve elle değiştirilen ölçümler korunur.
+5. Eşlemeleri yalnızca veriyi toplayan telefonda açmanız önerilir. Her telefon ve sunucu kendi eşlemelerini tutar. **Eşleştirmeyi kaldır** yeni aktarımları durdurur. Önceden kuyruğa giren kayıtlar normal kayıtlar gibi arka planda gönderilebilir. Sağlık verisi arka planda okunmaz. Sistem izinlerini de kaldırmak için **İzinleri yönet** düğmesini kullanın.
 
 ## 4. Alarm, kayıt güvenliği ve sınırlar
 

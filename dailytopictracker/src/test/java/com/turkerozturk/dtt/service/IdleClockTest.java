@@ -17,6 +17,21 @@ import static org.junit.jupiter.api.Assertions.*;
 class IdleClockTest {
     @TempDir Path directory;
 
+    @Test void resetIsConditionalAndDoesNotCreateTimeOrHistory() {
+        var source = new SQLiteDataSource();
+        source.setUrl("jdbc:sqlite:" + directory.resolve("reset.db"));
+        Flyway.configure().dataSource(source).load().migrate();
+        var db = new JdbcTemplate(source);
+        var idle = new IdleClock(db, EntryTimeCreditsTest.settings(java.time.ZoneOffset.UTC, "00:00"));
+        db.update("UPDATE idle_clock SET idle_since=123");
+        long next = idle.reset(123).since();
+        assertTrue(next > 123);
+        assertThrows(ResponseStatusException.class, () -> idle.reset(123));
+        assertEquals(next, idle.state().since());
+        for (String table : new String[]{"entries", "idle_time_history", "entry_time_intervals"})
+            assertEquals(0, db.queryForObject("SELECT COUNT(*) FROM " + table, Integer.class));
+    }
+
     @Test
     void optionalTimersLeaveIdleAvailableAndNeverCreditTheirTime() {
         var source = new SQLiteDataSource();
@@ -41,6 +56,7 @@ class IdleClockTest {
         var timed = UUID.randomUUID();
         timers.start(2, timed, days.cutoff());
         assertNull(idle.state().since());
+        assertThrows(ResponseStatusException.class, () -> idle.reset(start + 10_000));
         assertThrows(ResponseStatusException.class, () -> idle.claim(new IdleClock.Claim(start + 10_000, start + 20_000)));
         timers.stop(timed);
         Long resumed = idle.state().since();

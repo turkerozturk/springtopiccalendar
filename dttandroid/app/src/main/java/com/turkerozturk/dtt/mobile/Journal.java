@@ -30,7 +30,75 @@ final class Journal {
 
     static String active(Vault vault) { return vault.get("active").optString("profile"); }
     JSONObject config() { return vault.get("server/" + profile); }
-    JSONObject catalog() { return new CatalogCache(vault, profile).read(); }
+    JSONObject catalog() {
+        synchronized (vault) {
+            JSONObject data = new CatalogCache(vault, profile).read();
+            set(data, "drafts", drafts());
+            return data;
+        }
+    }
+
+    JSONObject drafts() { return vault.get("drafts/" + profile); }
+
+    String draft(String title) {
+        String name = title.trim();
+        if (name.isEmpty() || name.length() > 255 || name.chars().anyMatch(Character::isISOControl))
+            throw new IllegalArgumentException();
+        String[] result = new String[1];
+        vault.atomic(() -> {
+            JSONObject drafts = drafts();
+            for (String id : keys(drafts)) {
+                if (name.equalsIgnoreCase(drafts.optJSONObject(id).optString("name"))) {
+                    result[0] = id;
+                    return;
+                }
+            }
+            String id = Long.toString(-1 - (UUID.randomUUID().getMostSignificantBits() & 0x1ffffffffffffL));
+            if (drafts.has(id)) throw Issue.EDIT_CHANGED.state();
+            set(drafts, id, obj("name", name, "operation", UUID.randomUUID().toString()));
+            vault.put("drafts/" + profile, drafts);
+            result[0] = id;
+        });
+        return result[0];
+    }
+
+    // A picker or document provider may stay open while a job resolves the provisional ID.
+    private String canonical(String topic) {
+        if (!topic.startsWith("-")) return topic;
+        String real = vault.get("aliases/" + profile).optString(topic);
+        if (!real.isEmpty()) return real;
+        if (!drafts().has(topic)) throw Issue.EDIT_CHANGED.state();
+        return topic;
+    }
+
+    void resolveDraft(String local, long serverId) {
+        if (serverId < 1 || !local.startsWith("-")) throw Issue.INCOMPLETE.state();
+        String real = Long.toString(serverId);
+        vault.atomic(() -> {
+            JSONObject drafts = drafts();
+            if (!drafts.has(local)) return;
+            // Keep both queues intact if a second edit is already waiting under the real ID.
+            // The real row will be sent first and the draft can retry on the next pass.
+            for (String key : vault.keys(prefix)) {
+                JSONObject day = vault.get(key);
+                if (day.has(local) && count(day.optJSONObject(real)) > 0) throw Issue.EDIT_CHANGED.state();
+            }
+            for (String key : vault.keys(prefix)) {
+                JSONObject day = vault.get(key);
+                JSONObject row = (JSONObject) day.remove(local);
+                if (row == null) continue;
+                row.remove("rejected");
+                set(base(row), "topicId", serverId);
+                set(day, real, row);
+                vault.put(key, day);
+            }
+            JSONObject aliases = vault.get("aliases/" + profile);
+            set(aliases, local, real);
+            vault.put("aliases/" + profile, aliases);
+            drafts.remove(local);
+            vault.put("drafts/" + profile, drafts);
+        });
+    }
     JSONObject clock() { return vault.get("clock/" + profile); }
     ZoneId zone() { return ZoneId.of(config().optString("zone", ZoneId.systemDefault().getId())); }
     String today() { return LocalDate.now(zone()).toString(); }
@@ -93,8 +161,9 @@ final class Journal {
         return row;
     }
 
-    void edit(String date, String topic, String expected, JSONObject edit) {
+    void edit(String date, String selected, String expected, JSONObject edit) {
         vault.atomic(() -> {
+            String topic = canonical(selected);
             JSONObject day = day(date);
             JSONObject row = day.optJSONObject(topic);
             if (!version(row).equals(expected)) throw Issue.EDIT_CHANGED.state();
@@ -109,8 +178,20 @@ final class Journal {
         });
     }
 
-    void attach(String date, String topic, String filename, byte[] bytes) {
+    // Called by Measurements.queue inside the vault transaction.
+    void updateMeasurement(String date, String topic, String unit, String note) {
+        JSONObject day = day(date), row = day.optJSONObject(topic);
+        JSONArray queue = row.optJSONArray("queue");
+        if (queue.length() > (row.optBoolean("sent") ? 1 : 0)) queue.remove(queue.length() - 1);
+        JSONObject edit = obj("kind", "SET", "measurement", unit, "note", note);
+        if (queue.length() == 0 && base(row).optLong("id") == 0) set(edit, "status", 1);
+        append(day, topic, edit);
+        vault.put(prefix + date, day);
+    }
+
+    void attach(String date, String selected, String filename, byte[] bytes) {
         vault.atomic(() -> {
+            String topic = canonical(selected);
             JSONObject day = day(date);
             if (view(day.optJSONObject(topic)) == null) throw Issue.CREATE_FIRST.state();
             JSONObject file = obj("kind", "FILE", "filename", filename);
@@ -141,7 +222,7 @@ final class Journal {
                 if (amount < 1 || amount > (through - cursor) / 1000) {
                     throw Issue.OVER_TIME.invalid();
                 }
-                append(day, part.getKey(), obj("kind", "ADD", "seconds", amount, "start", cursor));
+                append(day, canonical(part.getKey()), obj("kind", "ADD", "seconds", amount, "start", cursor));
                 cursor += amount * 1000;
             }
             vault.put(prefix + date, day);
@@ -193,11 +274,13 @@ final class Journal {
 
     JSONObject prepare(String date, String topic) {
         JSONObject request = obj();
+        if (topic.startsWith("-")) return request;
         vault.atomic(() -> {
             JSONObject day = day(date), row = day.optJSONObject(topic);
             if (count(row) == 0 || row.has("conflict")) return;
             JSONObject first = row.optJSONArray("queue").optJSONObject(0);
             for (String key : keys(first)) set(request, key, first.opt(key));
+            request.remove("measurement"); // Local ownership metadata only.
             set(request, "revision", base(row).optString("revision"));
             set(request, "topicId", Long.parseLong(topic));
             set(request, "date", date);
@@ -222,6 +305,7 @@ final class Journal {
             if (!queue.optJSONObject(0).optString("operation").equals(request.optString("operation"))) return;
             row.remove("sent");
             if (reply.optBoolean("applied")) {
+                Measurements.acknowledged(this, date, topic, queue.optJSONObject(0), remote);
                 removeFirst(queue);
                 // Even a successful replay may be followed by a newer edit in a browser.
                 if (queue.length() > 0 && !reply.optString("revision").equals(remote.optString("revision"))) {
@@ -230,6 +314,9 @@ final class Journal {
                     set(row, "base", remote);
                 }
                 if (queue.length() == 0 && remote.optLong("id") == 0) day.remove(topic);
+            } else if (reply.optBoolean("overlap")) {
+                set(row, "overlap", true);
+                set(row, "conflict", remote);
             } else if (additionsOnly(queue) && remote.optLong("id") != 0 &&
                     (base(row).optLong("id") == 0 || base(row).optLong("id") == remote.optLong("id"))) {
                 // Retry additive time against the latest totals. Notes and status stay on the server.
@@ -290,6 +377,9 @@ final class Journal {
                 throw Issue.ENTRY_CHANGED.state();
             }
             JSONObject remote = (JSONObject) row.remove("conflict");
+            if (row.remove("overlap") != null && useLocal) {
+                set(row.optJSONArray("queue").optJSONObject(0), "approvedOverlap", remote.optString("revision"));
+            }
             if (!useLocal) discardFiles(row);
             else if (remote.optLong("id") == 0 && "FILE".equals(row.optJSONArray("queue").optJSONObject(0).optString("kind"))) {
                 throw Issue.RESTORE_ATTACHMENT.state();

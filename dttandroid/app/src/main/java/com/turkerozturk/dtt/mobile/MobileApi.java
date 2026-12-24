@@ -56,17 +56,27 @@ final class MobileApi {
         return new Failure(status, reason);
     }
 
-    private String request(String path, JSONObject change, byte[] file) throws IOException {
+    private HttpURLConnection connect(String path) throws IOException {
         HttpURLConnection c = (HttpURLConnection) new URL(url + path).openConnection();
+        c.setConnectTimeout(6000);
+        c.setReadTimeout(20000);
+        c.setInstanceFollowRedirects(false);
+        c.setUseCaches(false);
+        c.setRequestProperty("Authorization", "Bearer " + token);
+        c.setRequestProperty("Accept", "application/json");
+        if (!database.isEmpty()) c.setRequestProperty("X-DTT-Database", database);
+        return c;
+    }
+
+    private String request(String path, JSONObject change, byte[] file) throws IOException {
+        HttpURLConnection c = connect(path);
         try {
-            c.setConnectTimeout(6000);
-            c.setReadTimeout(20000);
-            c.setInstanceFollowRedirects(false);
-            c.setUseCaches(false);
-            c.setRequestProperty("Authorization", "Bearer " + token);
-            c.setRequestProperty("Accept", "application/json");
-            if (!database.isEmpty()) c.setRequestProperty("X-DTT-Database", database);
             if (change != null) {
+                if ("ADD".equals(change.optString("kind"))) {
+                    if (!change.optString("revision").equals(change.optString("approvedOverlap")))
+                        c.setRequestProperty("X-DTT-Check-Overlap", "true");
+                    change.remove("approvedOverlap");
+                }
                 byte[] json = change.toString().getBytes(StandardCharsets.UTF_8);
                 byte[] body = file == null ? json : file;
                 c.setRequestMethod("POST");
@@ -126,5 +136,69 @@ final class MobileApi {
 
     JSONObject apply(JSONObject change, byte[] file) throws IOException {
         return parse(request(file == null ? "apply" : "file", change, file));
+    }
+
+    long createTopic(JSONObject draft) throws IOException {
+        long id = parse(request("topic", draft, null)).optLong("id");
+        if (id <= 0) throw new Failure(0, Issue.UNEXPECTED_API);
+        return id;
+    }
+
+    JSONArray transfers() throws IOException {
+        try { return new JSONArray(request("transfer", null, null)); }
+        catch (JSONException e) { throw new Failure(0, Issue.UNEXPECTED_API); }
+    }
+
+    private static String item(String id) {
+        return "transfer/" + java.util.UUID.fromString(id) + "/";
+    }
+
+    String sharedText(String id) throws IOException {
+        return parse(request(item(id) + "text", null, null)).optString("text");
+    }
+
+    void deleteShared(String id) throws IOException {
+        request(item(id) + "delete", new JSONObject(), null);
+    }
+
+    static final int MAX_FILE = 128 * 1024 * 1024;
+    static void copy(InputStream input, OutputStream output, long size) throws IOException {
+        if (size <= 0 || size > MAX_FILE) throw new Failure(413, Issue.TOO_LARGE);
+        byte[] buffer = new byte[65536];
+        for (int n; (n = input.read(buffer)) != -1;) {
+            if (n > size) throw new IOException();
+            output.write(buffer, 0, n);
+            size -= n;
+        }
+        if (size != 0) throw new IOException();
+    }
+
+    void send(String name, InputStream input, long size) throws IOException {
+        if (size <= 0 || size > (name == null ? 65536 : MAX_FILE)) throw new Failure(413, Issue.TOO_LARGE);
+        String path = name == null ? "transfer/text" : "transfer/file?name=" + java.net.URLEncoder.encode(name, "UTF-8");
+        HttpURLConnection c = connect(path);
+        try {
+            c.setRequestMethod("POST");
+            c.setDoOutput(true);
+            c.setFixedLengthStreamingMode((int) size);
+            c.setRequestProperty("Content-Type", name == null ? "text/plain;charset=UTF-8" : "application/octet-stream");
+            try (OutputStream stream = c.getOutputStream()) { copy(input, stream, size); }
+            if (c.getResponseCode() != 200) throw error(c.getResponseCode(), path);
+            try (InputStream result = c.getInputStream()) {
+                if (!parse(new String(read(result, 8192), StandardCharsets.UTF_8)).has("id"))
+                    throw new Failure(0, Issue.UNEXPECTED_API);
+            }
+        } finally { c.disconnect(); }
+    }
+
+    void download(String id, long size, OutputStream output) throws IOException {
+        HttpURLConnection c = connect(item(id) + "file");
+        try {
+            c.setRequestProperty("Accept", "application/octet-stream");
+            if (c.getResponseCode() != 200) throw error(c.getResponseCode(), "transfer");
+            if (!"application/octet-stream".equals(c.getContentType()) || c.getContentLengthLong() != size)
+                throw new Failure(0, Issue.UNEXPECTED_API);
+            try (InputStream input = c.getInputStream()) { copy(input, output, size); }
+        } finally { c.disconnect(); }
     }
 }

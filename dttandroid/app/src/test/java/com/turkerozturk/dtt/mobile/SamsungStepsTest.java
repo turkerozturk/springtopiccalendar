@@ -16,12 +16,11 @@ import static org.junit.Assert.*;
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = 35)
 public class SamsungStepsTest {
-    @Test public void onlyRequestsSamsungStepsInTheChosenInterval() {
+    @Test public void includesPhoneAndOtherOriginsInTheChosenInterval() {
         Instant start = Instant.parse("2026-12-22T21:00:00Z");
         Instant end = Instant.parse("2026-12-23T09:00:00Z");
-        var request = SamsungSteps.Api34.request(start, end);
-        assertEquals(1, request.getDataOriginsFilters().size());
-        assertEquals("com.sec.android.app.shealth", request.getDataOriginsFilters().iterator().next().getPackageName());
+        var request = SamsungSteps.Api34.request(start, end, StepsRecord.STEPS_COUNT_TOTAL);
+        assertTrue(request.getDataOriginsFilters().isEmpty());
         assertEquals(Collections.singleton(StepsRecord.STEPS_COUNT_TOTAL), request.getAggregationTypes());
         TimeInstantRangeFilter range = (TimeInstantRangeFilter) request.getTimeRangeFilter();
         assertEquals(start, range.getStartTime());

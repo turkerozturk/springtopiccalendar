@@ -5,6 +5,8 @@
 
     const output = panel.querySelector("[data-idle-time]");
     const add = panel.querySelector("[data-idle-add]");
+    const reset = panel.querySelector("[data-idle-reset]");
+    let resetting = false;
     const mute = panel.querySelector("[data-idle-mute]");
     const sound = panel.querySelector("[data-idle-sound]");
     const finder = document.getElementById("tracker-quick-add");
@@ -154,6 +156,7 @@
         panel.querySelector("[data-idle-label]").hidden = add.hidden = !fresh;
         if (fresh) output.textContent = window.dttDuration(seconds);
         add.disabled = !fresh || seconds < 1;
+        if (reset) reset.disabled = add.disabled || resetting;
         if (available !== !add.disabled) {
             available = !add.disabled;
             document.dispatchEvent(new Event("dtt-idle-availability"));
@@ -178,6 +181,28 @@
         void task.catch(() => {}).finally(() => { if (reminder === run) reminder = null; });
     }
 
+    reset?.addEventListener("click", async () => {
+        const claim = capture();
+        if (resetting || !claim || !window.confirm(reset.dataset.confirm.replace("{time}", output.textContent))) return;
+        resetting = true;
+        update();
+        try {
+            const result = await window.dttSession.write(panel.dataset.url + "/reset", {
+                method: "POST", body: new URLSearchParams({ since: String(claim.since) })
+            });
+            if (!result.ok) throw new Error();
+            const next = await result.json();
+            revision++;
+            state = next;
+            refreshedAt = performance.now();
+        } catch {
+            window.alert(reset.dataset.failure);
+        } finally {
+            resetting = false;
+            update();
+            void refresh();
+        }
+    });
     add.addEventListener("click", () => {
         const claim = capture();
         if (claim) window.dttTopicFinder?.open(claim);

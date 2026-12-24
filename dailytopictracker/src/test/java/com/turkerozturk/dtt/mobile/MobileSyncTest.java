@@ -62,6 +62,52 @@ class MobileSyncTest {
         id = service.identity();
     }
 
+    @Test void independentTransfersRemainPrivateToOneDatabase() throws Exception {
+        var store = new TransferStore(service, new AttachmentSettings(null, null) {
+            @Override public String directory() { return dir.resolve("store").toString(); }
+        });
+        byte[] note = " Şeker & <script>\n".getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        var first = store.save(id, null, -1, new java.io.ByteArrayInputStream(note));
+        byte[] bytes = new byte[131077];
+        new java.util.Random(123).nextBytes(bytes);
+        var second = store.save(id, "İş 2.apk", bytes.length, new java.io.ByteArrayInputStream(bytes));
+        assertEquals(2, store.list(id).size());
+        assertArrayEquals(note, store.text(id, first.id()).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        try (var opened = store.open(id, second.id(), false)) {
+            assertEquals(second, opened.item());
+            assertArrayEquals(bytes, opened.data().readAllBytes());
+        }
+        assertThrows(ResponseStatusException.class, () -> store.text(id, second.id()));
+        assertThrows(ResponseStatusException.class, () -> store.delete("other", first.id()));
+        assertThrows(ResponseStatusException.class, () -> store.save(id, "../a", -1, new java.io.ByteArrayInputStream(note)));
+        assertThrows(ResponseStatusException.class, () -> store.save(id, "a", 1000, new java.io.ByteArrayInputStream(note)));
+        assertThrows(ResponseStatusException.class, () -> store.save(id, null, -1, new java.io.ByteArrayInputStream(bytes)));
+        store.delete(id, first.id());
+        assertEquals(java.util.List.of(second), store.list(id));
+    }
+
+    @Test void twoPhonesCanRetryANameWithoutCreatingTwoTopics() {
+        var commands = new com.turkerozturk.dtt.commands.CommandCaptureService(null, null, null, db, null,
+                null, null, null, null, null, null, null) {
+            @Override public long createUncategorizedTopic(String name) {
+                db.update("INSERT INTO topics(id,name,category_id,weight) VALUES (2,?,1,3)", name);
+                return 2L;
+            }
+        };
+        var resolver = new MobileTopics(db, commands);
+        var draft = new MobileTopics.Draft(UUID.randomUUID(), " Mutfak ");
+        assertThrows(ResponseStatusException.class, () -> resolver.resolve("wrong", draft));
+        assertEquals(2, tx.execute(status -> resolver.resolve(id, draft)).id());
+        assertEquals(2, resolver.resolve(id, draft).id());
+        assertEquals(2, resolver.resolve(id, new MobileTopics.Draft(UUID.randomUUID(), "mutfak")).id());
+        assertThrows(ResponseStatusException.class, () -> resolver.resolve(id, new MobileTopics.Draft(draft.operation(), "X")));
+        assertEquals(1, db.queryForObject("SELECT count(*) FROM topics WHERE name='Mutfak'", Integer.class));
+        db.update("INSERT INTO topics(id,name,category_id,weight) VALUES (3,'mutfak',1,3)");
+        assertEquals(HttpStatus.CONFLICT, assertThrows(ResponseStatusException.class, () ->
+                resolver.resolve(id, new MobileTopics.Draft(UUID.randomUUID(), "Mutfak"))).getStatusCode());
+        assertEquals(2, resolver.resolve(id, draft).id());
+    }
+
     private Reply submit(Change c, byte[] file) {
         return tx.execute(status -> {
             try { return service.apply(id, c, file); }
@@ -121,5 +167,22 @@ class MobileSyncTest {
                 null, null, null, null, null);
         assertFalse(submit(staleDelete, null).applied());
         assertEquals("Yürüyüş", service.day(DAY).get(0).note());
+    }
+
+    @Test void twoPhonesCanAddAdjacentTimeButNeedConfirmationForOverlap() throws Exception {
+        var original = add("new", START);
+        var created = service.apply(id, original, null, true);
+        assertEquals(created, service.apply(id, original, null, true));
+        var other = add("new", START + 60_000);
+        var conflict = service.apply(id, other, null, true);
+        assertFalse(conflict.applied());
+        assertTrue(conflict.overlap());
+        var current = add(conflict.revision(), START + 60_000);
+        assertTrue(service.apply(id, current, null, true).overlap());
+        var adjacent = service.apply(id, add(conflict.revision(), START + 90_000), null, true);
+        assertTrue(adjacent.applied());
+        assertEquals(180, adjacent.current().seconds());
+        assertTrue(service.apply(id, current, null, false).overlap());
+        assertTrue(service.apply(id, add(adjacent.revision(), START + 60_000), null, false).applied());
     }
 }

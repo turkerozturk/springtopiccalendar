@@ -43,7 +43,7 @@ final class Entries {
         state.putString("date", fileDay);
     }
 
-    private String name(String id) {
+    String name(String id) {
         Catalog.Topic topic = a.catalog.topics.get(id);
         return topic == null ? a.getString(R.string.topic_fallback, id) : topic.title;
     }
@@ -52,8 +52,8 @@ final class Entries {
         return status >= 0 && status < states.length ? states[status] : a.getString(R.string.state_other, status);
     }
 
-    void row(String date, String id, JSONObject slot, JSONObject value) {
-        LinearLayout card = a.card(a.content);
+    void row(LinearLayout parent, String date, String id, JSONObject slot, JSONObject value) {
+        LinearLayout card = a.card(parent);
         String name = name(id);
         LinearLayout top = a.row();
         TextView title = a.text(name, 17, INK, true);
@@ -98,7 +98,7 @@ final class Entries {
         });
     }
 
-    private void edit(String id, String date) {
+    void edit(String id, String date) {
         Journal j = a.journal;
         JSONObject slot = j.day(date).optJSONObject(id);
         JSONObject value = Journal.view(slot);
@@ -160,7 +160,6 @@ final class Entries {
     }
 
     void pick() {
-        if (a.catalog.topics.isEmpty()) { a.show(MainActivity.TOPICS); return; }
         LinearLayout body = a.inset(16);
         EditText filter = search(body);
         AlertDialog dialog = a.dialog(a.getString(R.string.choose_topic), body, null, null);
@@ -174,17 +173,93 @@ final class Entries {
         return filter;
     }
 
+    void chooseMapping(java.util.function.Consumer<String> choose) {
+        LinearLayout panel = a.inset(16);
+        EditText filter = search(panel);
+        AlertDialog dialog = a.dialog(a.getString(R.string.choose_existing), panel, null, null);
+        list(panel, filter, dialog, null, choose);
+    }
+
     private void list(LinearLayout parent, EditText filter, AlertDialog dialog, LinkedHashSet<String> selected) {
+        list(parent, filter, dialog, selected, null);
+    }
+
+    private void list(LinearLayout parent, EditText filter, AlertDialog dialog, LinkedHashSet<String> selected,
+                      java.util.function.Consumer<String> choose) {
+        Button options = a.soft(a.getString(R.string.filter_options), () -> {});
+        Button create = a.soft(a.getString(R.string.create_topic), () -> {});
+        LinearLayout tools = a.row();
+        a.grow(tools, options);
+        if (choose == null) {
+            a.gap(tools, 6);
+            a.grow(tools, create);
+        }
+        parent.addView(tools);
         TextView stats = a.info(parent, "");
         LinearLayout rows = a.column();
         parent.addView(rows);
         List<Catalog.Topic> matching = new ArrayList<>();
         class Page {
             int shown;
+            boolean titles, prefix;
+            String category = "";
+
+            void settings() {
+                LinearLayout body = a.inset(16);
+                CheckBox only = a.check(body, a.getString(R.string.title_only), titles);
+                CheckBox start = a.check(body, a.getString(R.string.starts_with), prefix);
+                List<String> choices = new ArrayList<>(a.catalog.categories.values());
+                if (a.catalog.topics.keySet().stream().anyMatch(id -> id.startsWith("-"))) choices.add("Uncategorized");
+                choices.add(0, a.getString(R.string.category_all));
+                Spinner spinner = new Spinner(a);
+                spinner.setAdapter(new ArrayAdapter<>(a, android.R.layout.simple_spinner_dropdown_item, choices));
+                spinner.setSelection(Math.max(0, choices.indexOf(category)));
+                body.addView(spinner, -1, a.dp(56));
+                a.dialog(a.getString(R.string.filter_options), body, a.getString(R.string.apply_filters), d -> {
+                    titles = only.isChecked();
+                    prefix = start.isChecked();
+                    int index = spinner.getSelectedItemPosition();
+                    category = index <= 0 ? "" : choices.get(index);
+                    options.setText(titles || prefix || index > 0 ? R.string.filters_active : R.string.filter_options);
+                    d.dismiss();
+                    refresh(filter.getText().toString());
+                });
+            }
+
+            void create() {
+                String name = filter.getText().toString().trim();
+                if (name.isEmpty() || name.length() > 255 || name.chars().anyMatch(Character::isISOControl)) {
+                    a.toast(a.getString(R.string.invalid_topic));
+                    return;
+                }
+                a.confirm(a.getString(R.string.create_question, name), () -> {
+                    String id = a.journal.draft(name);
+                    a.catalog = new Catalog(a.journal.catalog());
+                    if (selected != null) {
+                        selected.add(id);
+                        category = "";
+                        options.setText(titles || prefix ? R.string.filters_active : R.string.filter_options);
+                        refresh(name);
+                    } else {
+                        if (dialog != null) dialog.dismiss();
+                        else refresh(name);
+                        edit(id, a.journal.today());
+                    }
+                });
+            }
+
             void refresh(String query) {
-                String[] terms = Catalog.fold(query.trim()).split("\\s+");
+                String trimmed = query.trim();
+                String folded = Catalog.fold(trimmed);
+                String[] terms = folded.split("\\s+");
                 matching.clear();
-                for (Catalog.Topic t : a.catalog.topics.values()) if (Catalog.matches(t.key, terms)) matching.add(t);
+                boolean exact = false;
+                for (Catalog.Topic t : a.catalog.topics.values()) {
+                    if (choose != null && t.id.startsWith("-")) continue;
+                    if (t.title.trim().equalsIgnoreCase(trimmed)) exact = true;
+                    if (Catalog.match(t, terms, prefix ? folded : "", titles, category)) matching.add(t);
+                }
+                create.setEnabled(!exact && !folded.isEmpty());
                 shown = 0;
                 rows.removeAllViews();
                 more();
@@ -198,12 +273,14 @@ final class Entries {
                     line.setPadding(a.dp(12), a.dp(8), a.dp(8), a.dp(8));
                     LinearLayout label = a.column();
                     label.addView(a.text(t.title, 16, INK, true));
-                    label.addView(a.text(t.path + "  ·  #" + t.id, 12, SUB, false));
+                    String tag = t.id.startsWith("-") ? a.getString(R.string.waiting) : "#" + t.id;
+                    label.addView(a.text(t.path + "  ·  " + tag, 12, SUB, false));
                     a.grow(line, label);
                     if (selected == null) {
                         Button add = a.soft("＋", () -> {
                             if (dialog != null) dialog.dismiss();
-                            edit(t.id, a.journal.today());
+                            if (choose == null) edit(t.id, a.journal.today());
+                            else choose.accept(t.id);
                         });
                         add.setContentDescription(a.getString(R.string.for_topic, t.title));
                         line.addView(add, a.dp(48), -2);
@@ -233,12 +310,13 @@ final class Entries {
             }
         }
         Page page = new Page();
+        options.setOnClickListener(v -> page.settings());
+        create.setOnClickListener(v -> page.create());
         a.watch(filter, page::refresh);
         page.refresh("");
     }
 
     void split() {
-        if (a.catalog.topics.isEmpty()) { a.show(MainActivity.TOPICS); return; }
         Journal journal = a.journal;
         long end = System.currentTimeMillis();
         long since = Journal.idleStart(journal.clock().optLong("since"), end, journal.zone());
@@ -354,7 +432,18 @@ final class Entries {
             }
             JSONObject remote = item.slot.optJSONObject("conflict");
             if (item.slot.has("rejected")) {
-                a.info(card, SyncStatus.rejection(a, item.slot)).setTextColor(RED);
+                if (item.topic.startsWith("-")) {
+                    a.info(card, a.getString(R.string.draft_conflict)).setTextColor(RED);
+                    card.addView(a.soft(a.getString(R.string.choose_existing), () -> chooseMapping(id ->
+                            a.confirm(a.getString(R.string.retarget, name(item.topic), name(id)), () -> {
+                                try {
+                                    a.journal.resolveDraft(item.topic, Long.parseLong(id));
+                                    a.catalog = new Catalog(a.journal.catalog());
+                                    a.show(MainActivity.QUEUE);
+                                    a.sync(false, true);
+                                } catch (IllegalStateException stale) { a.toast(a.message(stale)); }
+                            }))));
+                } else a.info(card, SyncStatus.rejection(a, item.slot)).setTextColor(RED);
                 card.addView(a.soft(a.getString(R.string.cancel_local), () -> a.confirm(
                         a.getString(R.string.discard_question), () -> {
                     try {
@@ -363,6 +452,11 @@ final class Entries {
                     } catch (IllegalStateException stale) { a.toast(a.message(stale)); }
                 })));
             } else if (remote != null) {
+                if (item.slot.optBoolean("overlap")) {
+                    JSONObject add = item.slot.optJSONArray("queue").optJSONObject(0);
+                    a.info(card, a.getString(R.string.overlap, a.stamp(add.optLong("start")),
+                            Times.hms(add.optLong("seconds")))).setTextColor(RED);
+                }
                 a.info(card, a.getString(R.string.server_changed, describe(remote.optLong("id") == 0 ? null : remote))).setTextIsSelectable(true);
                 a.pair(card, a.soft(a.getString(R.string.take_server), () -> resolve(item, false)),
                         a.primary(a.getString(R.string.take_phone), () -> resolve(item, true)));
@@ -376,7 +470,8 @@ final class Entries {
     }
 
     private void resolve(Journal.Pending item, boolean local) {
-        a.confirm(local ? a.getString(R.string.use_phone_question)
+        a.confirm(local ? a.getString(item.slot.optBoolean("overlap")
+                ? R.string.overlap_confirm : R.string.use_phone_question)
                 : a.getString(R.string.use_server_question), () -> {
             try {
                 a.journal.resolve(item, local);

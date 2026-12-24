@@ -27,6 +27,11 @@ public class EntryTimerController {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(idleClock.state());
     }
 
+    @PostMapping("/entry-timers/idle/reset")
+    public ResponseEntity<IdleClock.State> resetIdle(@RequestParam long since) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(idleClock.reset(since));
+    }
+
     @GetMapping("/session/write-token")
     public ResponseEntity<Map<String, String>> writeToken(CsrfToken csrf) {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(Map.of(

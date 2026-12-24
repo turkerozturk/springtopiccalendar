@@ -24,6 +24,14 @@ import java.util.List;
 @RequiredArgsConstructor
 public class MobileController {
     private final MobileSync sync;
+    private final MobileTopics topics;
+
+    @PostMapping("/topic")
+    public MobileTopics.Result create(@RequestHeader("X-DTT-Database") String database,
+                                      @RequestBody MobileTopics.Draft draft) {
+        return topics.resolve(database, draft);
+    }
+
     private final TopicCatalogController catalog;
     private final AttachmentSettings attachments;
     private final AppTimeZoneProvider zone;
@@ -55,8 +63,10 @@ public class MobileController {
     }
 
     @PostMapping(value = "/apply", consumes = MediaType.APPLICATION_JSON_VALUE)
-    public Reply apply(@RequestHeader("X-DTT-Database") String database, @RequestBody Change change) throws IOException {
-        return sync.apply(database, change, null);
+    public Reply apply(@RequestHeader("X-DTT-Database") String database,
+                       @RequestHeader(value = "X-DTT-Check-Overlap", defaultValue = "false") boolean checkOverlap,
+                       @RequestBody Change change) throws IOException {
+        return sync.apply(database, change, null, checkOverlap);
     }
 
     private int limit() { return Math.min(8, attachments.limitMiB()); }

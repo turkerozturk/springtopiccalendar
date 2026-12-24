@@ -165,4 +165,130 @@ public class JournalTest {
         assertEquals(900, Times.duration("00:15:00"));
         assertThrows(IllegalArgumentException.class, () -> Times.duration("00:99:00"));
     }
+
+    @Test public void localTopicAndAttachmentResolveAcrossAllDaysOnOneProfileOnly() {
+        String local = journal.draft(" Masa sil ");
+        assertEquals(local, journal.draft("masa sil"));
+        assertTrue(local.startsWith("-"));
+        assertEquals("Uncategorized", new Catalog(journal.catalog()).topics.get(local).path);
+        assertEquals(0, new Journal(vault, "work").drafts().length());
+        journal.edit(DATE, local, "new", obj("kind", "SET", "note", "A"));
+        journal.edit("2026-12-22", local, "new", obj("kind", "SET", "note", "B"));
+        journal.attach(DATE, local, "ç.png", new byte[]{42});
+        String version = Journal.version(journal.day(DATE).optJSONObject(local));
+        assertEquals(0, journal.prepare(DATE, local).length());
+        JSONObject edit = journal.day(DATE).optJSONObject(local).optJSONArray("queue").optJSONObject(0);
+        journal.rejected(obj("operation", edit.optString("operation"), "topicId", local, "date", DATE), obj("http", 409));
+        assertTrue(journal.day(DATE).optJSONObject(local).has("rejected"));
+        journal.resolveDraft(local, 51);
+        assertFalse(journal.day(DATE).has(local));
+        assertFalse(journal.day(DATE).optJSONObject("51").has("rejected"));
+        assertEquals(version, Journal.version(journal.day(DATE).optJSONObject("51")));
+        assertEquals("B", journal.prepare("2026-12-22", "51").optString("note"));
+        // The file chooser can outlive the first sync.
+        journal.attach(DATE, local, "a.png", new byte[]{43});
+        assertEquals(3, Journal.count(journal.day(DATE).optJSONObject("51")));
+        assertEquals(2, vault.keys("file/").size());
+        assertTrue(journal.drafts().length() == 0);
+        assertTrue(journal.pending().stream().allMatch(p -> p.topic.equals("51")));
+    }
+
+    @Test public void remapCannotDiscardAnotherQueue() {
+        String local = journal.draft("Masa sil");
+        journal.edit(DATE, local, "new", obj("kind", "SET", "note", "A"));
+        journal.edit(DATE, "51", "new", obj("kind", "SET", "note", "B"));
+        assertThrows(IllegalStateException.class, () -> journal.resolveDraft(local, 51));
+        assertTrue(journal.drafts().has(local));
+        assertEquals(2, journal.pending().size());
+    }
+
+    @Test public void healthTotalsRequireMappingAndNeverAddSecondsOrOverwriteOtherNotes() {
+        var first = Map.of("steps", "376", "kcal", "13.5");
+        assertEquals(0, Measurements.queue(journal, DATE, first));
+        assertTrue(journal.pending().isEmpty());
+        assertTrue(Measurements.map(journal, "steps", "1"));
+        assertFalse(Measurements.map(journal, "kcal", "1"));
+        assertTrue(Measurements.mappings(new Journal(vault, "office")).length() == 0);
+        assertEquals(0, Measurements.queue(journal, DATE, first));
+        var change = journal.prepare(DATE, "1");
+        assertEquals("376 steps", change.optString("note"));
+        assertEquals(1, change.optInt("status"));
+        assertFalse(change.has("seconds"));
+        assertFalse(change.has("measurement"));
+        var reply = reply(true, "r1", 0);
+        set(reply.optJSONObject("current"), "note", "376 steps");
+        journal.acknowledge(change, reply);
+        Measurements.queue(journal, DATE, first);
+        Measurements.queue(journal, DATE, Map.of());
+        assertTrue(journal.pending().isEmpty());
+        assertEquals(0, Measurements.queue(journal, DATE, Map.of("steps", "422")));
+        var next = journal.prepare(DATE, "1");
+        assertEquals("422 steps", next.optString("note"));
+        assertEquals("r1", next.optString("revision"));
+        assertFalse(next.has("status"));
+        var latest = reply(true, "r2", 0);
+        set(latest.optJSONObject("current"), "note", "422 steps");
+        journal.acknowledge(next, latest);
+        journal.acceptDay(DATE, new JSONArray().put(reply(true, "r3", 0).optJSONObject("current")));
+        assertEquals(1, Measurements.queue(journal, DATE, Map.of("steps", "900")));
+        assertTrue(journal.pending().isEmpty());
+        assertEquals("Sunucuda", Journal.view(journal.day(DATE).optJSONObject("1")).optString("note"));
+        Measurements.map(journal, "steps", null);
+        assertTrue(Measurements.mappings(journal).length() == 0);
+        assertEquals("3.14", Measurements.decimal(3.14159));
+    }
+
+    @Test public void titleCategoryPrefixAndAccentFiltersAreIndependent() {
+        Catalog.Topic topic = new Catalog.Topic("1", "Oda süpür", "Ev / İş");
+        assertTrue(Catalog.match(topic, new String[]{"is"}, "", false, ""));
+        assertFalse(Catalog.match(topic, new String[]{"is"}, "", true, ""));
+        assertTrue(Catalog.match(topic, new String[]{"supur"}, "", true, "Ev / İş"));
+        assertFalse(Catalog.match(topic, new String[]{"supur"}, "supur", false, "Ev / İş"));
+        assertTrue(Catalog.match(topic, new String[]{"oda"}, "oda", false, ""));
+        assertFalse(Catalog.match(topic, new String[]{"oda"}, "oda", false, "Spor"));
+    }
+
+    @Test public void transferLengthIsEnforcedForSmallAndLargeStreams() throws Exception {
+        byte[] data = new byte[171000];
+        new Random(7).nextBytes(data);
+        var output = new java.io.ByteArrayOutputStream();
+        MobileApi.copy(new java.io.ByteArrayInputStream(data), output, data.length);
+        assertArrayEquals(data, output.toByteArray());
+        for (long wrong : new long[]{0, data.length - 1, data.length + 1, MobileApi.MAX_FILE + 1}) {
+            assertThrows(java.io.IOException.class, () ->
+                    MobileApi.copy(new java.io.ByteArrayInputStream(data), java.io.OutputStream.nullOutputStream(), wrong));
+        }
+    }
+
+    @Test public void overlappingAdditionsRequireExplicitApprovalOfOneRevision() {
+        idle(45);
+        var request = journal.prepare(DATE, "1");
+        var conflict = reply(false, "r2", 123);
+        set(conflict, "overlap", true);
+        journal.acknowledge(request, conflict);
+        assertEquals(0, journal.prepare(DATE, "1").length());
+        var blocked = journal.pending().stream().filter(item -> item.topic.equals("1")).findFirst().orElseThrow();
+        assertTrue(blocked.slot.optBoolean("overlap"));
+        journal.resolve(blocked, true);
+        assertEquals("r2", journal.prepare(DATE, "1").optString("approvedOverlap"));
+        assertFalse(journal.prepare(DATE, "2").has("approvedOverlap"));
+    }
+
+    @Test public void healthRefreshReplacesOnlyUnsentSnapshots() {
+        Measurements.map(journal, "steps", "1");
+        Measurements.queue(journal, DATE, Map.of("steps", "100"));
+        Measurements.queue(journal, DATE, Map.of("steps", "150"));
+        assertEquals(1, Journal.count(journal.day(DATE).optJSONObject("1")));
+        var sent = journal.prepare(DATE, "1");
+        assertEquals("150 steps", sent.optString("note"));
+        assertEquals(1, sent.optInt("status"));
+        Measurements.queue(journal, DATE, Map.of("steps", "250"));
+        Measurements.queue(journal, DATE, Map.of("steps", "305"));
+        assertEquals(2, Journal.count(journal.day(DATE).optJSONObject("1")));
+        assertEquals(sent.optString("operation"), journal.prepare(DATE, "1").optString("operation"));
+        var response = reply(true, "saved", 0);
+        set(response.optJSONObject("current"), "note", "150 steps");
+        journal.acknowledge(sent, response);
+        assertEquals("305 steps", journal.prepare(DATE, "1").optString("note"));
+    }
 }

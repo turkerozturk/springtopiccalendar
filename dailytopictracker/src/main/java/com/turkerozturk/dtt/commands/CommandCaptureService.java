@@ -261,6 +261,14 @@ public class CommandCaptureService {
         existing.put(key, id);
     }
 
+    @Transactional
+    public long createUncategorizedTopic(String name) {
+        var topic = new Topic();
+        topic.setName(name);
+        topic.setCategory(uncategorized());
+        return topics.save(topic).getId();
+    }
+
     private Category uncategorized() {
         // Category names are globally unique. Reuse an existing category without moving it or changing its archive flag.
         return categories.findByName(UNCATEGORIZED).orElseGet(() -> {

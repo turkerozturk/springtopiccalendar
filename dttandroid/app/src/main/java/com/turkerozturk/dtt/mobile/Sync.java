@@ -37,13 +37,43 @@ final class Sync {
             throw new MobileApi.Failure(0, Issue.ZONE_CHANGED);
         }
         Vault vault = journal.vault;
-        if (refreshCatalog || !journal.catalog().has("topics")) {
+        JSONObject problem = null;
+        JSONObject drafts = journal.drafts();
+        java.util.Map<String, Long> resolved = new java.util.LinkedHashMap<>();
+        // Do not publish a cancelled picker or an unfinished form. Send only topics with saved entries.
+        for (Journal.Pending item : journal.pending()) {
+            if (!drafts.has(item.topic) || resolved.containsKey(item.topic)) continue;
+            if (stopped.getAsBoolean()) throw new IOException();
+            try {
+                resolved.put(item.topic, api.createTopic(drafts.optJSONObject(item.topic)));
+            } catch (MobileApi.Failure e) {
+                if (e.status == 401 || e.status == 403 || e.status == 412 || e.status >= 500) throw e;
+                problem = SyncStatus.failure(e);
+                if (e.status == 409 || e.status == 400) {
+                    // Keep the queue available for an explicit choice, even for a previous day.
+                    JSONObject edit = item.slot.optJSONArray("queue").optJSONObject(0);
+                    journal.rejected(obj("operation", edit.optString("operation"),
+                            "date", item.date, "topicId", item.topic), problem);
+                    refreshCatalog = true;
+                }
+                set(problem, "date", item.date);
+                set(problem, "topic", item.topic);
+            }
+        }
+        if (refreshCatalog || !resolved.isEmpty() || !journal.catalog().has("topics")) {
             JSONObject catalog = api.catalog();
             set(catalog, "at", System.currentTimeMillis());
             new CatalogCache(vault, journal.profile).replace(catalog);
+            for (var pair : resolved.entrySet()) {
+                try { journal.resolveDraft(pair.getKey(), pair.getValue()); }
+                catch (IllegalStateException failure) {
+                    if (Issue.find(failure.getMessage()) != Issue.EDIT_CHANGED) throw failure;
+                    problem = SyncStatus.failure(failure);
+                    set(problem, "topic", pair.getKey());
+                }
+            }
         }
         int saved = 0;
-        JSONObject problem = null;
         for (Journal.Pending item : journal.pending()) {
             int retries = 0;
             // A locked or missing topic must not block the other days and topics.

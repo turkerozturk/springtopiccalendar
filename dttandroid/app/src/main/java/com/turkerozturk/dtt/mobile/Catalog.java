@@ -11,12 +11,13 @@ import java.util.function.Consumer;
 
 final class Catalog {
     static final class Topic {
-        final String id, title, path, key;
+        final String id, title, path, key, titleKey;
         Topic(String id, String title, String path) {
             this.id = id;
             this.title = title;
             this.path = path;
-            this.key = fold(title + " " + path + " #" + id);
+            this.titleKey = fold(title);
+            this.key = titleKey + " " + fold(path) + " #" + id;
         }
     }
 
@@ -35,6 +36,16 @@ final class Catalog {
             String id = t.optString("id");
             topics.put(id, new Topic(id, t.optString("name"), categories.getOrDefault(t.optString("categoryId"), "—")));
         });
+        JSONObject drafts = data.optJSONObject("drafts");
+        if (drafts != null) for (String id : Journal.keys(drafts)) {
+            if (id.startsWith("-")) topics.put(id, new Topic(id, drafts.optJSONObject(id).optString("name"), "Uncategorized"));
+        }
+    }
+
+    static boolean match(Topic t, String[] terms, String prefix, boolean titles, String category) {
+        if (!category.isEmpty() && !t.path.equals(category)) return false;
+        if (!prefix.isEmpty()) return t.titleKey.startsWith(prefix);
+        return matches(titles ? t.titleKey : t.key, terms);
     }
 
     private static void each(JSONArray rows, Consumer<JSONObject> action) {
@@ -45,9 +56,11 @@ final class Catalog {
         }
     }
 
+    private static final java.util.regex.Pattern MARKS = java.util.regex.Pattern.compile("\\p{M}+");
+
     static String fold(String text) {
-        return Normalizer.normalize(text.toLowerCase(Locale.ROOT), Normalizer.Form.NFD)
-                .replaceAll("\\p{M}+", "").replace('ı','i');
+        return MARKS.matcher(Normalizer.normalize(text.toLowerCase(Locale.ROOT), Normalizer.Form.NFD))
+                .replaceAll("").replace('ı','i');
     }
 
     static boolean matches(String key, String[] terms) {
