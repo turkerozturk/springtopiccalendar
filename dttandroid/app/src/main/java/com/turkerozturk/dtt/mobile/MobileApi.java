@@ -26,36 +26,34 @@ final class MobileApi {
         token = config.optString("token");
         database = config.optString("database");
         if (!token.matches("[A-Za-z0-9_-]{32,256}")) {
-            throw new IllegalArgumentException("Mobil anahtar 32–256 harf, rakam, - veya _ içermeli.");
+            throw Issue.KEY_FORMAT.invalid();
         }
     }
 
     static class Failure extends IOException {
         final int status;
-        Failure(int code, String reason) { super(reason); status = code; }
-    }
-
-    static String explain(Exception e) {
-        if (e instanceof Failure || e instanceof IllegalArgumentException || e instanceof IllegalStateException)
-            return e.getMessage();
-        if (e instanceof javax.net.ssl.SSLException) return "HTTPS sertifikası veya bağlantısı doğrulanamadı.";
-        return "Bağlantı kurulamadı. Ağ ve sunucu adresini kontrol et. Bekleyen kayıtlar korunuyor.";
+        final Issue issue;
+        Failure(int code, Issue issue) {
+            super(issue.name());
+            status = code;
+            this.issue = issue;
+        }
     }
 
     static Failure error(int status, String path) {
-        String reason = switch (status) {
-            case 401, 403 -> "Sunucu erişimi reddetti. Profildeki mobil anahtarı kontrol et.";
+        Issue reason = switch (status) {
+            case 401, 403 -> Issue.ACCESS_DENIED;
             case 404 -> switch (path) {
-                case "apply", "file" -> "Konu bulunamadı veya mobil API kapalı. Bağlantıyı test et ve konu listesini güncelle.";
-                default -> "Mobil API bulunamadı. Sunucu adresini, DTT sürümünü ve sunucudaki DTT_MOBILE_TOKEN ayarını kontrol et.";
+                case "apply", "file" -> Issue.MISSING_TOPIC;
+                default -> Issue.MISSING_API;
             };
-            case 409 -> "Çakışan işlem kimliği veya birden fazla sunucu kaydı.";
-            case 412 -> "Sunucunun veritabanı değişti. Yeni bir profil oluştur.";
-            case 413 -> "Dosya sunucu boyut sınırını aşıyor.";
-            case 423 -> "Sunucudaki etkin sayacı durdurup tekrar dene.";
-            default -> "Sunucu isteği kabul etmedi.";
+            case 409 -> Issue.CONFLICT;
+            case 412 -> Issue.DATABASE_CHANGED;
+            case 413 -> Issue.SERVER_SIZE;
+            case 423 -> Issue.TIMER_RUNNING;
+            default -> Issue.SERVER_REFUSED;
         };
-        return new Failure(status, reason + " (HTTP " + status + ")");
+        return new Failure(status, reason);
     }
 
     private String request(String path, JSONObject change, byte[] file) throws IOException {
@@ -81,7 +79,7 @@ final class MobileApi {
             int status = c.getResponseCode();
             if (status != 200) throw error(status, path);
             String type = c.getContentType();
-            if (type == null || !type.startsWith("application/json")) throw new Failure(0, "Beklenen mobil API bulunamadı.");
+            if (type == null || !type.startsWith("application/json")) throw new Failure(0, Issue.UNEXPECTED_API);
             try (InputStream input = c.getInputStream()) {
                 return new String(read(input, 24 * 1024 * 1024), StandardCharsets.UTF_8);
             }
@@ -92,7 +90,7 @@ final class MobileApi {
         ByteArrayOutputStream output = new ByteArrayOutputStream();
         byte[] buffer = new byte[16384];
         for (int n; (n = input.read(buffer)) != -1;) {
-            if (n > limit - output.size()) throw new Failure(413, "Boyut sınırı aşıldı.");
+            if (n > limit - output.size()) throw new Failure(413, Issue.TOO_LARGE);
             output.write(buffer, 0, n);
         }
         return output.toByteArray();
@@ -102,7 +100,7 @@ final class MobileApi {
         JSONObject info = parse(request("info", null, null));
         if (info.optInt("version") != 1 || !info.optString("database").matches("[0-9a-f]{32}") ||
                 !ZoneId.getAvailableZoneIds().contains(info.optString("zone"))) {
-            throw new Failure(0, "Uyumsuz sunucu sürümü veya saat dilimi.");
+            throw new Failure(0, Issue.INCOMPATIBLE);
         }
         if (!database.isEmpty() && !database.equals(info.optString("database"))) throw error(412, "info");
         return info;
@@ -112,10 +110,10 @@ final class MobileApi {
         JSONObject result = parse(request("catalog", null, null));
         for (String key : new String[]{"topics", "categories", "groups"}) {
             JSONArray rows = result.optJSONArray(key);
-            if (rows == null) throw new Failure(0, "Eksik konu listesi.");
+            if (rows == null) throw new Failure(0, Issue.CATALOG_INCOMPLETE);
             for (int i = 0; i < rows.length(); i++) {
                 JSONObject row = rows.optJSONObject(i);
-                if (row == null || row.optLong("id") <= 0) throw new Failure(0, "Geçersiz konu listesi.");
+                if (row == null || row.optLong("id") <= 0) throw new Failure(0, Issue.CATALOG_INVALID);
             }
         }
         return result;
@@ -123,7 +121,7 @@ final class MobileApi {
 
     JSONArray day(String date) throws IOException {
         try { return new JSONArray(request("day?date=" + date, null, null)); }
-        catch (JSONException invalid) { throw new Failure(0, "Gün verisi okunamadı."); }
+        catch (JSONException invalid) { throw new Failure(0, Issue.DAY_INVALID); }
     }
 
     JSONObject apply(JSONObject change, byte[] file) throws IOException {

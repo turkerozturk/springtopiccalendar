@@ -23,12 +23,13 @@ import static com.turkerozturk.dtt.mobile.Screen.*;
 
 final class Entries {
     private static final int PICK_FILE = 51;
-    private static final String[] STATES = {"Açık", "Tamamlandı", "Uyarı"};
+    private final String[] states;
     private final MainActivity a;
     private String fileProfile, fileTopic, fileDay;
 
     Entries(MainActivity activity, Bundle saved) {
         a = activity;
+        states = new String[]{a.getString(R.string.state_open), a.getString(R.string.state_done), a.getString(R.string.state_warning)};
         if (saved != null) {
             fileProfile = saved.getString("profile");
             fileTopic = saved.getString("topic");
@@ -42,31 +43,41 @@ final class Entries {
         state.putString("date", fileDay);
     }
 
+    private String name(String id) {
+        Catalog.Topic topic = a.catalog.topics.get(id);
+        return topic == null ? a.getString(R.string.topic_fallback, id) : topic.title;
+    }
+
+    private String state(int status) {
+        return status >= 0 && status < states.length ? states[status] : a.getString(R.string.state_other, status);
+    }
+
     void row(String date, String id, JSONObject slot, JSONObject value) {
         LinearLayout card = a.card(a.content);
-        String name = a.catalog.name(id);
+        String name = name(id);
         LinearLayout top = a.row();
         TextView title = a.text(name, 17, INK, true);
         a.grow(top, title);
         boolean done = value.optInt("status") == 1;
-        Button quick = a.button(done ? "✓ Bitti" : "✓ Bitir", done ? GREEN : LIGHT, done ? PAPER : GREEN, () -> {
+        Button quick = a.button(done ? a.getString(R.string.done) : a.getString(R.string.finish), done ? GREEN : LIGHT, done ? PAPER : GREEN, () -> {
             try {
                 a.journal.edit(date, id, Journal.version(slot), obj("kind", "SET", "status", done ? 0 : 1));
                 a.changed();
-            } catch (IllegalStateException stale) { a.toast(stale.getMessage()); }
+            } catch (IllegalStateException stale) { a.toast(a.message(stale)); }
         });
         top.addView(quick);
         card.addView(top);
-        String extra = slot.has("conflict") ? " · Karar gerekli" : Journal.count(slot) > 0 ? " · Bekliyor" : "";
-        if (value.optInt("attachments") > 0) extra += " · " + value.optInt("attachments") + " ek";
-        a.info(card, Times.hms(value.optLong("seconds")) + "  ·  " + STATES[value.optInt("status")] + extra);
+        String extra = slot.has("conflict") ? " · " + a.getString(R.string.resolve)
+                : Journal.count(slot) > 0 ? " · " + a.getString(R.string.waiting) : "";
+        if (value.optInt("attachments") > 0) extra += " · " + a.getString(R.string.files_count, value.optInt("attachments"));
+        a.info(card, Times.hms(value.optLong("seconds")) + "  ·  " + state(value.optInt("status")) + extra);
         if (!value.optString("note").isEmpty()) a.info(card, value.optString("note")).setMaxLines(3);
         LinearLayout actions = a.row();
-        a.grow(actions, a.soft("Düzenle", () -> edit(id, date)));
+        a.grow(actions, a.soft(a.getString(R.string.edit), () -> edit(id, date)));
         a.gap(actions, 5);
-        a.grow(actions, a.primary("＋ Süre", () -> oneTopic(id, name)));
+        a.grow(actions, a.primary(a.getString(R.string.add_duration), () -> oneTopic(id, name)));
         a.gap(actions, 5);
-        a.grow(actions, a.soft("＋ Dosya", () -> attach(date, id)));
+        a.grow(actions, a.soft(a.getString(R.string.add_file), () -> attach(date, id)));
         card.addView(actions);
     }
 
@@ -75,15 +86,15 @@ final class Entries {
         long end = System.currentTimeMillis();
         long start = Journal.idleStart(j.clock().optLong("since"), end, j.zone());
         long amount = (end - start) / 1000;
-        if (amount <= 0) { a.toast("Henüz bir saniye geçmedi."); return; }
-        a.confirm(name + " kaydına " + Times.hms(amount) + " eklensin mi?", () -> {
+        if (amount <= 0) { a.toast(a.getString(R.string.too_soon)); return; }
+        a.confirm(a.getString(R.string.assign_time, Times.hms(amount), name), () -> {
             try {
                 LinkedHashMap<String, Long> share = new LinkedHashMap<>();
                 share.put(id, amount);
                 j.credit(start, end, share);
                 IdleAlarm.reschedule(a);
                 a.changed();
-            } catch (IllegalStateException stale) { a.toast(stale.getMessage()); }
+            } catch (IllegalStateException stale) { a.toast(a.message(stale)); }
         });
     }
 
@@ -95,63 +106,75 @@ final class Entries {
         LinearLayout body = a.inset(18);
         a.info(body, date + "  ·  " + (a.catalog.topics.containsKey(id) ? a.catalog.topics.get(id).path : "#" + id));
         Spinner status = new Spinner(a);
-        status.setAdapter(new ArrayAdapter<>(a, android.R.layout.simple_spinner_dropdown_item, STATES));
-        status.setSelection(before.optInt("status"));
+        int oldStatus = before.optInt("status");
+        boolean unknown = oldStatus < 0 || oldStatus >= states.length;
+        String[] choices = unknown ? new String[]{states[0], states[1], states[2], state(oldStatus)} : states;
+        status.setAdapter(new ArrayAdapter<>(a, android.R.layout.simple_spinner_dropdown_item, choices));
+        status.setSelection(unknown ? states.length : oldStatus);
         body.addView(status, -1, a.dp(50));
-        EditText note = a.input(body, "Kayıt notu", before.optString("note"), true);
-        EditText duration = a.input(body, "Toplam süre · ss:dd:sn veya dakika", Times.hms(before.optLong("seconds")), false);
+        EditText note = a.input(body, a.getString(R.string.entry_note), before.optString("note"), true);
+        EditText duration = a.input(body, a.getString(R.string.duration), Times.hms(before.optLong("seconds")), false);
         duration.setInputType(InputType.TYPE_CLASS_DATETIME | InputType.TYPE_DATETIME_VARIATION_TIME);
-        a.info(body, "Yalnızca işaretlemek için süreyi sıfır bırakabilirsin. Elle süre düzeltmek saat aralıklarını değiştirmez.");
-        CheckBox file = a.check(body, "Kaydettikten sonra dosya seç", false);
-        Button delete = a.button("Kaydı sil", 0xffffece9, RED, () -> {});
+        a.info(body, a.getString(R.string.duration_tip));
+        CheckBox file = a.check(body, a.getString(R.string.pick_file), false);
+        Button delete = a.button(a.getString(R.string.delete_entry), 0xffffece9, RED, () -> {});
         if (value != null) body.addView(delete, -1, -2);
-        AlertDialog form = a.dialog(a.catalog.name(id), body, "Kaydet", dialog -> {
+        AlertDialog form = a.dialog(name(id), body, a.getString(R.string.save), dialog -> {
             String text = note.getText().toString();
-            if (text.length() > 65536) throw new IllegalArgumentException("Not en fazla 65.536 karakter olabilir.");
+            if (text.length() > 65536) throw new IllegalArgumentException(a.getString(R.string.note_limit));
             long seconds = Times.duration(duration.getText().toString());
             JSONObject update = obj("kind", "SET");
             if (!text.equals(before.optString("note"))) set(update, "note", text);
             if (seconds != before.optLong("seconds")) set(update, "seconds", seconds);
-            if (status.getSelectedItemPosition() != before.optInt("status")) set(update, "status", status.getSelectedItemPosition());
+            int choice = status.getSelectedItemPosition();
+            if (choice >= 0 && choice < states.length && choice != oldStatus) set(update, "status", choice);
             if (update.length() > 1 || value == null) j.edit(date, id, Journal.version(slot), update);
             dialog.dismiss();
             a.changed();
             if (file.isChecked()) attach(date, id);
         });
-        delete.setOnClickListener(v -> a.confirm(date + " kaydı ve ekleri silinecek. Bu işlem eşitlenince sunucuya da uygulanır.", () -> {
+        delete.setOnClickListener(v -> a.confirm(a.getString(R.string.delete_question, date), () -> {
             try {
                 j.edit(date, id, Journal.version(slot), obj("kind", "DELETE"));
                 form.dismiss();
                 a.changed();
-            } catch (IllegalStateException stale) { a.toast(stale.getMessage()); }
+            } catch (IllegalStateException stale) { a.toast(a.message(stale)); }
         }));
     }
 
     void topics() {
         LinearLayout details = a.card(a.content);
         Catalog c = a.catalog;
-        a.title(details, c.topics.size() + " konu");
-        a.info(details, c.categories.size() + " kategori  ·  " + c.groups.size() + " grup\n" + Times.stamp(c.updated));
-        a.pair(details, a.primary("Listeleri yenile", () -> a.sync(true, true)), a.soft("Kategoriler", () -> {
+        if (c.unavailable) a.info(details, a.getString(R.string.catalog_retry)).setTextColor(RED);
+        a.title(details, a.getString(R.string.topics_count, c.topics.size()));
+        a.info(details, a.getString(R.string.catalog_summary, c.categories.size(), c.groups.size(), a.stamp(c.updated)));
+        a.pair(details, a.primary(a.getString(R.string.refresh_catalog), () -> a.sync(true, true)), a.soft(a.getString(R.string.categories), () -> {
             LinearLayout panel = a.inset(18);
-            a.title(panel, "Gruplar");
+            a.title(panel, a.getString(R.string.groups));
             a.info(panel, String.join("\n", c.groups.values()));
-            a.title(panel, "Grup / Kategori");
+            a.title(panel, a.getString(R.string.group_category));
             a.info(panel, String.join("\n", c.categories.values()));
-            a.dialog("Yerel katalog", panel, null, null);
+            a.dialog(a.getString(R.string.local_catalog), panel, null, null);
         }));
-        list(a.content, null, null);
+        list(a.content, search(a.content), null, null);
     }
 
     void pick() {
         if (a.catalog.topics.isEmpty()) { a.show(MainActivity.TOPICS); return; }
         LinearLayout body = a.inset(16);
-        AlertDialog dialog = a.dialog("Bugün için konu seç", body, null, null);
-        list(body, dialog, null);
+        EditText filter = search(body);
+        AlertDialog dialog = a.dialog(a.getString(R.string.choose_topic), body, null, null);
+        list(body, filter, dialog, null);
     }
 
-    private void list(LinearLayout parent, AlertDialog dialog, LinkedHashSet<String> selected) {
-        EditText filter = a.input(parent, "Konu, kategori, grup veya #numara ara", "", false);
+    // AlertDialog checks for text editors when shown. Attach the filter before that check.
+    private EditText search(LinearLayout parent) {
+        EditText filter = a.input(parent, a.getString(R.string.filter), "", false);
+        filter.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_DONE);
+        return filter;
+    }
+
+    private void list(LinearLayout parent, EditText filter, AlertDialog dialog, LinkedHashSet<String> selected) {
         TextView stats = a.info(parent, "");
         LinearLayout rows = a.column();
         parent.addView(rows);
@@ -182,7 +205,7 @@ final class Entries {
                             if (dialog != null) dialog.dismiss();
                             edit(t.id, a.journal.today());
                         });
-                        add.setContentDescription(t.title + " için kayıt");
+                        add.setContentDescription(a.getString(R.string.for_topic, t.title));
                         line.addView(add, a.dp(48), -2);
                         line.setOnClickListener(v -> add.performClick());
                     } else {
@@ -198,7 +221,7 @@ final class Entries {
                     a.gap(rows, 6);
                 }
                 if (shown < matching.size()) {
-                    Button more = a.soft("Devamını göster", () -> {});
+                    Button more = a.soft(a.getString(R.string.more), () -> {});
                     more.setOnClickListener(v -> { rows.removeView(v); more(); });
                     rows.addView(more);
                 }
@@ -220,26 +243,27 @@ final class Entries {
         long end = System.currentTimeMillis();
         long since = Journal.idleStart(journal.clock().optLong("since"), end, journal.zone());
         long total = (end - since) / 1000;
-        if (total <= 0) { a.toast("Henüz bir saniye geçmedi."); return; }
+        if (total <= 0) { a.toast(a.getString(R.string.too_soon)); return; }
         LinkedHashSet<String> picked = new LinkedHashSet<>();
         LinearLayout body = a.inset(16);
-        a.info(body, "Bir veya daha fazla konu seç. Sıralama seçim sırasıdır.");
-        AlertDialog dialog = a.dialog(Times.hms(total) + "  ·  Süre ekle", body, "Paylaştır", d -> {
+        a.info(body, a.getString(R.string.pick_multiple));
+        EditText filter = search(body);
+        AlertDialog dialog = a.dialog(a.getString(R.string.split_title, Times.hms(total)), body, a.getString(R.string.split), d -> {
             if (picked.isEmpty() || picked.size() > Math.min(total, 30)) {
-                throw new IllegalArgumentException("En az bir, en fazla " + Math.min(total, 30) + " konu seç.");
+                throw new IllegalArgumentException(a.getString(R.string.split_limit, Math.min(total, 30)));
             }
             shares(d, journal, picked, since, end, total);
         });
-        list(body, dialog, picked);
+        list(body, filter, dialog, picked);
     }
 
     private void shares(AlertDialog picker, Journal journal, LinkedHashSet<String> selected, long start, long end, long total) {
         LinearLayout body = a.inset(18);
-        a.info(body, "Süreler seçim sırasıyla arka arkaya kaydedilir. Dağıtmadığın süre ve bu ekranda geçen zaman sayaçta kalır.");
+        a.info(body, a.getString(R.string.split_tip));
         LinkedHashMap<String, EditText> fields = new LinkedHashMap<>();
         for (String id : selected) {
             long amount = Journal.share(total, selected.size(), fields.size());
-            EditText input = a.input(body, a.catalog.name(id) + "  ·  ss:dd:sn veya dakika", Times.hms(amount), false);
+            EditText input = a.input(body, a.getString(R.string.share_label, name(id)), Times.hms(amount), false);
             input.setInputType(InputType.TYPE_CLASS_DATETIME | InputType.TYPE_DATETIME_VARIATION_TIME);
             fields.put(id, input);
         }
@@ -250,15 +274,15 @@ final class Entries {
                 for (EditText input : fields.values()) left -= Times.duration(input.getText().toString());
                 balance.setText(a.getString(left < 0 ? R.string.excess : R.string.remaining, Times.hms(Math.abs(left))));
                 balance.setTextColor(left < 0 ? RED : GREEN);
-            } catch (IllegalArgumentException e) { balance.setText(e.getMessage()); }
+            } catch (IllegalArgumentException e) { balance.setText(a.message(e)); }
         };
         for (EditText input : fields.values()) a.watch(input, value -> refresh.run());
         refresh.run();
-        body.addView(a.soft("Eşit böl", () -> {
+        body.addView(a.soft(a.getString(R.string.split_evenly), () -> {
             int index = 0;
             for (EditText input : fields.values()) input.setText(Times.hms(Journal.share(total, fields.size(), index++)));
         }));
-        a.dialog("Toplam  " + Times.hms(total), body, "Süreyi ekle", d -> {
+        a.dialog(a.getString(R.string.total, Times.hms(total)), body, a.getString(R.string.apply_time), d -> {
             LinkedHashMap<String, Long> shares = new LinkedHashMap<>();
             for (String id : selected) shares.put(id, Times.duration(fields.get(id).getText().toString()));
             journal.credit(start, end, shares);
@@ -284,10 +308,10 @@ final class Entries {
         if (!"content".equals(uri.getScheme())) return;
         Journal target = new Journal(a.vault, fileProfile);
         String date = fileDay, topic = fileTopic;
-        a.toast("Dosya telefona kopyalanıyor…");
+        a.toast(a.getString(R.string.copy_file));
         Sync.worker.execute(() -> {
             try {
-                String name = "dosya.bin";
+                String name = "attachment.bin";
                 try (Cursor cursor = a.getContentResolver().query(uri, new String[]{OpenableColumns.DISPLAY_NAME}, null, null, null)) {
                     if (cursor != null && cursor.moveToFirst() && !cursor.isNull(0)) name = cursor.getString(0);
                 }
@@ -301,64 +325,64 @@ final class Entries {
                 if (target.config().optBoolean("auto")) SyncJob.schedule(a);
                 a.runOnUiThread(() -> {
                     if (!a.isDestroyed() && target.profile.equals(a.journal.profile)) {
-                        a.toast("Dosya kaydedildi.");
+                        a.toast(a.getString(R.string.file_saved));
                         a.changed();
                     }
                 });
             } catch (Exception failure) {
-                a.runOnUiThread(() -> a.toast("Dosya eklenemedi. Dosya adını, içeriğini ve boyut sınırını kontrol et."));
+                a.runOnUiThread(() -> a.toast(a.getString(R.string.file_failed)));
             }
         });
     }
 
     void pending() {
         LinearLayout header = a.card(a.content);
-        a.title(header, "Telefondaki işlemler");
-        a.info(header, "Eski günler de orijinal tarihleriyle aktarılır. Başarıyla aktarılan eklerin telefon kopyası kaldırılır.");
-        a.info(header, a.vault.get("sync/" + a.journal.profile).optString("message"));
-        header.addView(a.primary("Şimdi eşitle", () -> a.sync(false, true)));
+        a.title(header, a.getString(R.string.queue_title));
+        a.info(header, a.getString(R.string.queue_tip));
+        a.info(header, SyncStatus.describe(a, a.vault.get("sync/" + a.journal.profile)));
+        header.addView(a.primary(a.getString(R.string.sync_now), () -> a.sync(false, true)));
         List<Journal.Pending> items = a.journal.pending();
-        if (items.isEmpty()) a.info(a.content, "Bekleyen işlem yok.");
+        if (items.isEmpty()) a.info(a.content, a.getString(R.string.empty_queue));
         for (Journal.Pending item : items) {
             LinearLayout card = a.card(a.content);
-            a.title(card, a.catalog.name(item.topic));
-            a.info(card, item.date + "  ·  " + Journal.count(item.slot) + " işlem");
-            a.info(card, "Telefon  ·  " + describe(Journal.view(item.slot))).setTextIsSelectable(true);
+            a.title(card, name(item.topic));
+            a.info(card, a.getString(R.string.edit_count, item.date, Journal.count(item.slot)));
+            a.info(card, a.getString(R.string.phone_copy, describe(Journal.view(item.slot)))).setTextIsSelectable(true);
             for (int i = 0; i < Journal.count(item.slot); i++) {
                 JSONObject edit = item.slot.optJSONArray("queue").optJSONObject(i);
-                if (edit.has("filename")) a.info(card, "Ek  ·  " + edit.optString("filename"));
+                if (edit.has("filename")) a.info(card, a.getString(R.string.attachment, edit.optString("filename")));
             }
             JSONObject remote = item.slot.optJSONObject("conflict");
             if (item.slot.has("rejected")) {
-                a.info(card, item.slot.optString("rejected")).setTextColor(RED);
-                card.addView(a.soft("Yerel işlemleri iptal et", () -> a.confirm(
-                        "Bu kayda ait gönderilmemiş değişiklikler ve ekler silinsin mi?", () -> {
+                a.info(card, SyncStatus.rejection(a, item.slot)).setTextColor(RED);
+                card.addView(a.soft(a.getString(R.string.cancel_local), () -> a.confirm(
+                        a.getString(R.string.discard_question), () -> {
                     try {
                         a.journal.cancelRejected(item);
                         a.show(MainActivity.QUEUE);
-                    } catch (IllegalStateException stale) { a.toast(stale.getMessage()); }
+                    } catch (IllegalStateException stale) { a.toast(a.message(stale)); }
                 })));
             } else if (remote != null) {
-                a.info(card, "Sunucu değişti  ·  " + describe(remote.optLong("id") == 0 ? null : remote)).setTextIsSelectable(true);
-                a.pair(card, a.soft("Sunucuyu al", () -> resolve(item, false)),
-                        a.primary("Telefonu uygula", () -> resolve(item, true)));
+                a.info(card, a.getString(R.string.server_changed, describe(remote.optLong("id") == 0 ? null : remote))).setTextIsSelectable(true);
+                a.pair(card, a.soft(a.getString(R.string.take_server), () -> resolve(item, false)),
+                        a.primary(a.getString(R.string.take_phone), () -> resolve(item, true)));
             }
         }
     }
 
     private String describe(JSONObject value) {
-        return value == null ? "Kayıt yok" : STATES[value.optInt("status")] + " · " + Times.hms(value.optLong("seconds"))
-                + " · " + value.optInt("attachments") + " ek\n" + value.optString("note");
+        return value == null ? a.getString(R.string.missing_entry) : state(value.optInt("status")) + " · " + Times.hms(value.optLong("seconds"))
+                + " · " + a.getString(R.string.files_count, value.optInt("attachments")) + "\n" + value.optString("note");
     }
 
     private void resolve(Journal.Pending item, boolean local) {
-        a.confirm(local ? "Bekleyen adımlar sunucudaki son kayda uygulanacak. Bunlar değişen alanların üzerine yazabilir veya kaydı silebilir. Devam edilsin mi?"
-                : "Bu kayıt için telefondaki bekleyen değişiklikler ve gönderilmemiş ekler silinsin mi?", () -> {
+        a.confirm(local ? a.getString(R.string.use_phone_question)
+                : a.getString(R.string.use_server_question), () -> {
             try {
                 a.journal.resolve(item, local);
                 a.show(MainActivity.QUEUE);
                 if (local) a.sync(false, true);
-            } catch (IllegalStateException failure) { a.toast(failure.getMessage()); }
+            } catch (IllegalStateException failure) { a.toast(a.message(failure)); }
         });
     }
 }

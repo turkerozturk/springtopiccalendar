@@ -2,6 +2,10 @@ package com.turkerozturk.dtt.mobile;
 
 import android.app.AlertDialog;
 import android.view.View;
+import android.view.WindowManager;
+import android.text.Spanned;
+import android.text.style.RelativeSizeSpan;
+import android.widget.Button;
 import android.view.ViewGroup;
 import android.widget.EditText;
 import android.widget.TextView;
@@ -41,8 +45,34 @@ public class OfflineUiTest {
     private static AlertDialog dialog() { return ShadowAlertDialog.getLatestAlertDialog(); }
     private static void ok() { dialog().getButton(AlertDialog.BUTTON_POSITIVE).performClick(); }
 
+    private static EditText editor(View v) {
+        if (v instanceof EditText field) return field;
+        if (v instanceof ViewGroup group) for (int i = 0; i < group.getChildCount(); i++) {
+            EditText field = editor(group.getChildAt(i));
+            if (field != null) return field;
+        }
+        return null;
+    }
+
+    private static EditText checkFilter() {
+        var window = dialog().getWindow();
+        assertEquals(0, window.getAttributes().flags & WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM);
+        View root = window.getDecorView();
+        EditText filter = editor(root);
+        assertNotNull(filter);
+        assertTrue(filter.onCheckIsTextEditor());
+        assertTrue(filter.getShowSoftInputOnFocus());
+        assertTrue(filter.requestFocus());
+        filter.setText("yuruyus");
+        assertNotNull(find(root, "Yürüyüş"));
+        assertNull(find(root, "İş"));
+        return filter;
+    }
+
     @Test public void offlineEntryAndSplit() throws Exception {
         DeviceVault vault = TestVault.fresh();
+        org.robolectric.RuntimeEnvironment.getApplication().getSharedPreferences("display", 0)
+                .edit().putString("language", "tr").apply();
         byte[] bytes = new byte[256 * 1024 * 9];
         new Random(3).nextBytes(bytes);
         vault.write("blob", bytes);
@@ -67,12 +97,19 @@ public class OfflineUiTest {
         vault.put("clock/demo", obj("since", System.currentTimeMillis() - 120000));
         a.bind();
         a.show(MainActivity.TODAY);
+        Button counter = ReflectionHelpers.getField(a, "counter");
+        Spanned text = (Spanned) counter.getText();
+        RelativeSizeSpan span = text.getSpans(0, text.length(), RelativeSizeSpan.class)[0];
+        assertTrue(span.getSizeChange() >= 1.6f);
+        assertEquals("00:02:00", text.subSequence(text.getSpanStart(span), text.getSpanEnd(span)).toString());
         click(a.root, "＋ Kayıt");
+        checkFilter();
         click(dialog().getWindow().getDecorView(), "＋");
         ok();
         click(a.root, "✓ Bitir");
         assertNotNull(find(a.root, "✓ Bitti"));
-        a.editor.split();
+        ((Button) ReflectionHelpers.getField(a, "counter")).performClick();
+        checkFilter().setText("");
         View choices = dialog().getWindow().getDecorView();
         for (String name : new String[]{"Yürüyüş", "İş"}) {
             ((View) find(choices, name).getParent().getParent()).performClick();

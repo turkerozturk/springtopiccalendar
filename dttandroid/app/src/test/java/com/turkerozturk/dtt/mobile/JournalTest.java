@@ -115,9 +115,9 @@ public class JournalTest {
     @Test public void lanHttpRequiresExplicitConsentAndWebLoginStaysOnTheChosenOrigin() {
         assertEquals("http://192.168.1.50:8081", Endpoint.normalize("http://192.168.1.50:8081/", true));
         var blocked = assertThrows(IllegalArgumentException.class, () -> Endpoint.normalize("http://192.168.1.50", false));
-        assertTrue(blocked.getMessage().contains("İstek gönderilmedi"));
+        assertEquals(Issue.HTTP_CONSENT.name(), blocked.getMessage());
         var outsideLan = assertThrows(IllegalArgumentException.class, () -> Endpoint.normalize("http://example.com", true));
-        assertTrue(outsideLan.getMessage().contains("IPv4"));
+        assertEquals(Issue.PRIVATE_IP.name(), outsideLan.getMessage());
         assertEquals("https://example.com", Endpoint.normalize("https://example.com", false));
         for (String site : List.of("http://example.com", "http://172.32.0.1", "https://user@example.com",
                 "http://192.168.01.4", "file:///notes", "https://example.com/sub")) {
@@ -133,14 +133,30 @@ public class JournalTest {
         for (String path : List.of("info", "catalog", "day?date=2026-12-21")) {
             var failure = MobileApi.error(404, path);
             assertEquals(404, failure.status);
-            assertTrue(failure.getMessage().contains("DTT_MOBILE_TOKEN"));
-            assertFalse(failure.getMessage().toLowerCase(Locale.ROOT).contains("konu"));
+            assertEquals(Issue.MISSING_API, failure.issue);
             assertFalse(failure.getMessage().contains(path));
         }
         for (String path : List.of("apply", "file")) {
-            assertTrue(MobileApi.error(404, path).getMessage().contains("Konu"));
+            assertEquals(Issue.MISSING_TOPIC, MobileApi.error(404, path).issue);
         }
-        assertTrue(MobileApi.error(401, "info").getMessage().contains("Profildeki"));
+        assertEquals(Issue.ACCESS_DENIED, MobileApi.error(401, "info").issue);
+    }
+
+    @Test public void missingCatalogPartAllowsRefreshAndOtherProfilesAreUntouched() {
+        var cache = new CatalogCache(vault, "home");
+        var other = new CatalogCache(vault, "work");
+        var catalog = obj("topics", new JSONArray().put(obj("id", 3, "name", "ş".repeat(35000))));
+        other.replace(catalog);
+        cache.replace(catalog);
+        assertEquals(catalog.toString(), cache.read().toString());
+        var parts = vault.keys("catalog-parts/home/");
+        assertTrue(parts.size() > 1);
+        vault.write(parts.get(1), null);
+        assertTrue(cache.read().optBoolean("unavailable"));
+        cache.replace(obj("topics", new JSONArray()));
+        assertTrue(vault.keys("catalog-parts/home/").isEmpty());
+        assertFalse(cache.read().optBoolean("unavailable"));
+        assertEquals(catalog.toString(), other.read().toString());
     }
 
     @Test public void searchAndDurationInputsMatchTurkishAndClockFormats() {

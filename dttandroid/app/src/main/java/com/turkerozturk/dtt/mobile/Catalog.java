@@ -23,9 +23,11 @@ final class Catalog {
     final Map<String,String> groups = new LinkedHashMap<>(), categories = new LinkedHashMap<>();
     final Map<String, Topic> topics = new LinkedHashMap<>();
     final long updated;
+    final boolean unavailable;
 
     Catalog(JSONObject data) {
         updated = data.optLong("at");
+        unavailable = data.optBoolean("unavailable");
         each(data.optJSONArray("groups"), g -> groups.put(g.optString("id"), g.optString("name")));
         each(data.optJSONArray("categories"), c -> categories.put(c.optString("id"),
                 groups.getOrDefault(c.optString("groupId"), "—") + "  /  " + c.optString("name")));
@@ -35,13 +37,12 @@ final class Catalog {
         });
     }
 
-    String name(String id) {
-        Topic t = topics.get(id);
-        return t == null ? "Konu #" + id : t.title;
-    }
-
     private static void each(JSONArray rows, Consumer<JSONObject> action) {
-        if (rows != null) for (int n = 0; n < rows.length(); n++) action.accept(rows.optJSONObject(n));
+        if (rows == null) return;
+        for (int n = 0; n < rows.length(); n++) {
+            JSONObject row = rows.optJSONObject(n);
+            if (row != null && row.optLong("id") > 0) action.accept(row);
+        }
     }
 
     static String fold(String text) {

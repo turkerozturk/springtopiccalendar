@@ -14,15 +14,15 @@ final class Times {
         String value = raw.trim();
         if (value.matches("[0-9]{1,7}")) return Long.parseLong(value) * 60;
         if (!value.matches("[0-9]{1,5}:[0-5][0-9](:[0-5][0-9])?")) {
-            throw new IllegalArgumentException("Dakika veya saat:dakika:saniye gir.");
+            throw Issue.BAD_TIME.invalid();
         }
         String[] parts = value.split(":");
         return Long.parseLong(parts[0]) * 3600 + Long.parseLong(parts[1]) * 60
                 + (parts.length == 3 ? Long.parseLong(parts[2]) : 0);
     }
 
-    static String stamp(long ms) {
-        return ms <= 0 ? "Henüz eşitlenmedi" : DateTimeFormatter.ofPattern("dd.MM HH:mm")
+    static String stamp(long ms, String pattern, Locale locale) {
+        return DateTimeFormatter.ofPattern(pattern, locale)
                 .withZone(ZoneId.systemDefault()).format(Instant.ofEpochMilli(ms));
     }
 }

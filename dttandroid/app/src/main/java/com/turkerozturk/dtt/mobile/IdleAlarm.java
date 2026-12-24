@@ -26,7 +26,7 @@ public final class IdleAlarm extends BroadcastReceiver {
     private static final int FLAGS = PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT;
 
     static void channel(Context context) {
-        NotificationChannel channel = new NotificationChannel(CHANNEL, "Boşta geçen süre", NotificationManager.IMPORTANCE_HIGH);
+        NotificationChannel channel = new NotificationChannel(CHANNEL, context.getString(R.string.idle_channel), NotificationManager.IMPORTANCE_HIGH);
         channel.setSound(Settings.System.DEFAULT_NOTIFICATION_URI, new AudioAttributes.Builder()
                 .setUsage(AudioAttributes.USAGE_NOTIFICATION_EVENT).build());
         channel.enableVibration(true);
@@ -54,6 +54,7 @@ public final class IdleAlarm extends BroadcastReceiver {
 
     @SuppressLint({"ScheduleExactAlarm", "MissingPermission"})
     private static void schedule(Context context, boolean ringing) {
+        context = context.getApplicationContext();
         Vault vault = DeviceVault.open(context);
         AlarmManager alarms = context.getSystemService(AlarmManager.class);
         NotificationManager notices = context.getSystemService(NotificationManager.class);
@@ -74,13 +75,14 @@ public final class IdleAlarm extends BroadcastReceiver {
             Intent open = new Intent(context, MainActivity.class).setAction(OPEN)
                     .setFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
             PendingIntent tap = PendingIntent.getActivity(context, ID, open, FLAGS);
+            Context labels = AppLanguage.wrap(context);
             Notification notification = new Notification.Builder(context, CHANNEL)
-                    .setSmallIcon(R.drawable.ic_alarm).setContentTitle("Boşta geçen süre")
-                    .setContentText("Süreyi bir veya birkaç konuya ekle.")
+                    .setSmallIcon(R.drawable.ic_alarm).setContentTitle(labels.getString(R.string.idle_channel))
+                    .setContentText(labels.getString(R.string.idle_prompt))
                     .setVisibility(Notification.VISIBILITY_PRIVATE).setCategory(Notification.CATEGORY_REMINDER)
                     .setAutoCancel(true).setContentIntent(tap)
-                    .addAction(new Notification.Action.Builder(null, "Süre ekle", tap).build())
-                    .addAction(new Notification.Action.Builder(null, "Bu turu sustur", intent(context, MUTE)).build())
+                    .addAction(new Notification.Action.Builder(null, labels.getString(R.string.idle_add_action), tap).build())
+                    .addAction(new Notification.Action.Builder(null, labels.getString(R.string.mute_action), intent(context, MUTE)).build())
                     .build();
             notices.notify(ID, notification);
             set(clock, "lastAlarm", now);

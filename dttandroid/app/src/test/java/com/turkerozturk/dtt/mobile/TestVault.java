@@ -11,6 +11,7 @@ final class TestVault {
     static DeviceVault fresh() throws Exception {
         // Robolectric can retain the process singleton while replacing its Application between tests.
         var app = RuntimeEnvironment.getApplication();
+        app.getSharedPreferences("display", 0).edit().clear().commit();
         DeviceVault previous = ReflectionHelpers.getStaticField(DeviceVault.class, "instance");
         if (previous != null) previous.close();
         ReflectionHelpers.setStaticField(DeviceVault.class, "instance", null);

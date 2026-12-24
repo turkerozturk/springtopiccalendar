@@ -22,14 +22,15 @@ public final class BrowserActivity extends Screen {
         var server = new Journal(vault, id).config();
         origin = Endpoint.normalize(server.optString("url"), server.optBoolean("http"));
         LinearLayout bar = row();
-        grow(bar, button("‹  DTT", DEEP, PAPER, this::finish));
-        grow(bar, button("Bugün", DEEP, PAPER, () -> web.loadUrl(origin + "/entry-filter/upcoming")));
-        grow(bar, button("Yenile", DEEP, PAPER, () -> web.reload()));
+        grow(bar, button(getString(R.string.web_back), DEEP, PAPER, this::finish));
+        grow(bar, button(getString(R.string.tab_today), DEEP, PAPER, () -> web.loadUrl(origin + "/entry-filter/upcoming")));
+        grow(bar, button(getString(R.string.refresh), DEEP, PAPER, () -> web.reload()));
         root.addView(bar);
         root.addView(text("   " + origin, 13, origin.startsWith("https:") ? PAPER : AMBER, true));
         ProgressBar progress = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
         root.addView(progress, -1, dp(4));
         web = new WebView(this);
+        web.setContentDescription(getString(R.string.web_title));
         grow(root, web);
         WebSettings settings = web.getSettings();
         settings.setJavaScriptEnabled(true);
@@ -46,7 +47,7 @@ public final class BrowserActivity extends Screen {
         web.setWebViewClient(new WebViewClient() {
             @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 if (Endpoint.sameOrigin(origin, request.getUrl().toString())) return false;
-                toast("Bu bağlantı seçili sunucunun dışında.");
+                toast(getString(R.string.web_outside));
                 return true;
             }
             @Override public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {

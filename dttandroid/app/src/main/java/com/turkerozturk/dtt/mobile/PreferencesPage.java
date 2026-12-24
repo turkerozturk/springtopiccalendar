@@ -21,10 +21,21 @@ final class PreferencesPage {
     PreferencesPage(MainActivity activity) { a = activity; }
 
     void render() {
+        LinearLayout language = a.card(a.content);
+        a.title(language, a.getString(R.string.language));
+        boolean tr = AppLanguage.turkish(a);
+        Button english = a.button(a.getString(R.string.english), tr ? LIGHT : GREEN, tr ? GREEN : PAPER,
+                () -> AppLanguage.choose(a, false));
+        Button turkish = a.button(a.getString(R.string.turkish), tr ? GREEN : LIGHT, tr ? PAPER : GREEN,
+                () -> AppLanguage.choose(a, true));
+        english.setSelected(!tr);
+        turkish.setSelected(tr);
+        a.pair(language, english, turkish);
+        a.info(language, a.getString(R.string.language_hint));
         LinearLayout servers = a.card(a.content);
-        a.title(servers, "Sunucular");
+        a.title(servers, a.getString(R.string.servers));
         if (!a.paired()) {
-            a.info(servers, "Önce bağlantıyı test et ve ilk konu listesini indir. Ardından kayıt için ağa gerek yok.");
+            a.info(servers, a.getString(R.string.first_sync));
         }
         for (String key : a.vault.keys("server/")) {
             String id = key.substring(7);
@@ -33,8 +44,9 @@ final class PreferencesPage {
             a.gap(servers, 12);
             servers.addView(a.text((active ? "✓  " : "") + server.optString("name"), 17, GREEN, true));
             a.info(servers, server.optString("url") + "\n" + server.optString("zone") + "  ·  "
-                    + (server.optBoolean("auto") ? "Otomatik" : "Elle") + "  ·  " + new Journal(a.vault, id).pending().size() + " bekleyen");
-            a.pair(servers, a.soft(active ? "Test et" : "Seç", () -> {
+                    + (server.optBoolean("auto") ? a.getString(R.string.auto_sync) : a.getString(R.string.manual_sync))
+                    + "  ·  " + a.getString(R.string.pending_count, new Journal(a.vault, id).pending().size()));
+            a.pair(servers, a.soft(active ? a.getString(R.string.test) : a.getString(R.string.select), () -> {
                 if (active) test(server, a::toast);
                 else {
                     a.vault.put("active", obj("profile", id));
@@ -42,46 +54,47 @@ final class PreferencesPage {
                     a.show(MainActivity.TODAY);
                     if (server.optBoolean("auto")) a.sync(false, false);
                 }
-            }), a.soft("Düzenle", () -> form(id, server)));
+            }), a.soft(a.getString(R.string.edit), () -> form(id, server)));
         }
         a.gap(servers, 14);
-        servers.addView(a.primary("＋ Sunucu ekle", () -> form(UUID.randomUUID().toString(), obj())), -1, -2);
-        if (a.paired()) servers.addView(a.soft("Bekleyen işlemler", () -> a.show(MainActivity.QUEUE)));
+        servers.addView(a.primary(a.getString(R.string.add_server), () -> form(UUID.randomUUID().toString(), obj())), -1, -2);
+        if (a.paired()) servers.addView(a.soft(a.getString(R.string.pending_changes), () -> a.show(MainActivity.QUEUE)));
         LinearLayout panel = a.card(a.content);
-        a.title(panel, "Boşta kalma hatırlatıcısı");
+        a.title(panel, a.getString(R.string.idle_title));
         JSONObject prefs = a.vault.get("alarm");
-        a.info(panel, (prefs.optBoolean("on") ? prefs.optInt("minutes", 15) + " dakikada bir" : "Kapalı")
-                + " · " + (IdleAlarm.precise(a) ? "Kesin alarm izni var" : "Android geciktirebilir"));
-        a.pair(panel, a.primary("Alarm ayarları", this::alarm),
-                a.soft("Ses ve titreşim", this::soundSettings));
+        a.info(panel, (prefs.optBoolean("on") ? a.getString(R.string.idle_period, prefs.optInt("minutes", 15)) : a.getString(R.string.off))
+                + " · " + (IdleAlarm.precise(a) ? a.getString(R.string.exact) : a.getString(R.string.inexact)));
+        a.pair(panel, a.primary(a.getString(R.string.alarm_settings), this::alarm),
+                a.soft(a.getString(R.string.alarm_sound), this::soundSettings));
+        SamsungSteps.settings(a);
         LinearLayout privacy = a.card(a.content);
-        a.title(privacy, "Güvenlik");
-        a.info(privacy, !a.paired() ? "Henüz sunucu yok." : (a.journal.config().optBoolean("http")
-                ? "HTTP · Bağlantı şifresiz. Yalnızca güvendiğin ağda kullan." : "HTTPS · Sistem sertifika doğrulaması açık."));
-        privacy.addView(a.soft("Güvenlik durumu", this::security));
+        a.title(privacy, a.getString(R.string.security));
+        a.info(privacy, !a.paired() ? a.getString(R.string.no_profile) : (a.journal.config().optBoolean("http")
+                ? a.getString(R.string.http_status) : a.getString(R.string.https_status)));
+        privacy.addView(a.soft(a.getString(R.string.security_status), this::security));
     }
 
     private void form(String id, JSONObject old) {
         boolean existing = old.has("database");
         LinearLayout panel = a.inset(16);
-        EditText name = a.input(panel, "Profil adı", old.optString("name"), false);
-        EditText url = a.input(panel, "Sunucu adresi", old.optString("url"), false);
+        EditText name = a.input(panel, a.getString(R.string.profile_name), old.optString("name"), false);
+        EditText url = a.input(panel, a.getString(R.string.server_address), old.optString("url"), false);
         url.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
         url.setHint("http://192.168.1.20:8081");
-        EditText key = a.input(panel, existing ? "Yeni anahtar · boşsa korunur" : "DTT_MOBILE_TOKEN", "", false);
+        EditText key = a.input(panel, existing ? a.getString(R.string.new_key) : a.getString(R.string.key_name), "", false);
         key.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
-        CheckBox local = a.check(panel, "Yerel ağda şifresiz HTTP bağlantısına izin ver", old.optBoolean("http"));
-        a.info(panel, "HTTP kullanırsan anahtarı, notları ve web parolanı ağdaki başkaları okuyabilir ya da değiştirebilir.")
+        CheckBox local = a.check(panel, a.getString(R.string.local_http), old.optBoolean("http"));
+        a.info(panel, a.getString(R.string.http_warning))
                 .setTextColor(RED);
-        CheckBox auto = a.check(panel, "Bu profili ağ varken otomatik eşitle", old.optBoolean("auto"));
-        a.info(panel, "Arka planda da çalışır. HTTP için yalnızca güvenilir ağda veya USB tünelinde aç.");
-        TextView state = a.info(panel, "Kaydetmeden önce erişim doğrulanır.");
+        CheckBox auto = a.check(panel, a.getString(R.string.auto_checkbox), old.optBoolean("auto"));
+        a.info(panel, a.getString(R.string.auto_warning));
+        TextView state = a.info(panel, a.getString(R.string.verify_hint));
         java.util.function.Supplier<JSONObject> config = () -> {
             String address = Endpoint.normalize(url.getText().toString(), local.isChecked());
             String token = key.getText().toString().trim();
             if (token.isEmpty()) {
                 if (!address.equals(old.optString("url"))) {
-                    throw new IllegalArgumentException("Yeni adres için anahtarı gir.");
+                    throw new IllegalArgumentException(a.getString(R.string.new_address_key));
                 }
                 token = old.optString("token");
             }
@@ -89,16 +102,16 @@ final class PreferencesPage {
             return obj("name", label.isEmpty() ? address : label, "url", address, "http", address.startsWith("http:"),
                     "token", token, "database", old.optString("database"), "auto", auto.isChecked());
         };
-        panel.addView(a.soft("Bağlantıyı test et", () -> {
+        panel.addView(a.soft(a.getString(R.string.test_connection), () -> {
             try {
                 JSONObject values = config.get();
                 state.setText(R.string.connecting);
                 test(values, state::setText);
-            } catch (IllegalArgumentException invalid) { state.setText(invalid.getMessage()); }
+            } catch (IllegalArgumentException invalid) { state.setText(a.message(invalid)); }
         }));
-        Button remove = a.button("Profili sil", PAPER, RED, () -> {});
+        Button remove = a.button(a.getString(R.string.delete_profile), PAPER, RED, () -> {});
         if (existing) panel.addView(remove);
-        AlertDialog dialog = a.dialog(existing ? "Profili düzenle" : "Yeni bağlantı", panel, "Kaydet ve al", d -> {
+        AlertDialog dialog = a.dialog(existing ? a.getString(R.string.edit_profile) : a.getString(R.string.new_connection), panel, a.getString(R.string.save_fetch), d -> {
             JSONObject values = config.get();
             state.setText(R.string.checking);
             d.getButton(AlertDialog.BUTTON_POSITIVE).setEnabled(false);
@@ -117,7 +130,7 @@ final class PreferencesPage {
                     });
                 } catch (Exception failure) {
                     a.runOnUiThread(() -> {
-                        state.setText(MobileApi.explain(failure));
+                        state.setText(SyncStatus.describe(a, SyncStatus.failure(failure)));
                         d.getButton(AlertDialog.BUTTON_POSITIVE).setEnabled(true);
                         d.getButton(AlertDialog.BUTTON_NEGATIVE).setEnabled(true);
                         d.setCancelable(true);
@@ -126,9 +139,9 @@ final class PreferencesPage {
                 }
             });
         });
-        remove.setOnClickListener(v -> a.confirm("Bu profil ve yerel önbelleği silinsin mi? Sunucu verisi korunur.", () -> {
+        remove.setOnClickListener(v -> a.confirm(a.getString(R.string.delete_profile_question), () -> {
             Journal j = new Journal(a.vault, id);
-            if (!j.pending().isEmpty()) { a.toast("Önce bekleyen kayıtları eşitle."); return; }
+            if (!j.pending().isEmpty()) { a.toast(a.getString(R.string.sync_first)); return; }
             remove.setEnabled(false);
             dialog.setCancelable(false);
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).setEnabled(false);
@@ -136,7 +149,8 @@ final class PreferencesPage {
             Sync.worker.execute(() -> {
                 a.vault.atomic(() -> {
                     if (!j.pending().isEmpty()) return;
-                    for (String prefix : new String[]{"server/", "catalog/", "clock/", "sync/"}) a.vault.put(prefix + id, null);
+                    new CatalogCache(a.vault, id).clear();
+                    for (String prefix : new String[]{"server/", "clock/", "sync/"}) a.vault.put(prefix + id, null);
                     for (String row : a.vault.keys("day/" + id + "/")) a.vault.put(row, null);
                     if (Journal.active(a.vault).equals(id)) {
                         var remaining = a.vault.keys("server/");
@@ -146,7 +160,7 @@ final class PreferencesPage {
                 a.runOnUiThread(() -> {
                     if (!a.isDestroyed()) {
                         dialog.dismiss();
-                        if (!j.pending().isEmpty()) a.toast("Önce bekleyen kayıtları eşitle.");
+                        if (!j.pending().isEmpty()) a.toast(a.getString(R.string.sync_first));
                         a.bind();
                         a.show(MainActivity.SETTINGS);
                     }
@@ -159,26 +173,26 @@ final class PreferencesPage {
         Sync.worker.execute(() -> {
             try {
                 JSONObject info = new MobileApi(values).test();
-                a.runOnUiThread(() -> result.accept("Bağlantı başarılı · " + info.optString("today") + " · " + info.optString("zone")));
-            } catch (Exception failure) { a.runOnUiThread(() -> result.accept(MobileApi.explain(failure))); }
+                a.runOnUiThread(() -> result.accept(a.getString(R.string.test_ok, info.optString("today"), info.optString("zone"))));
+            } catch (Exception failure) { a.runOnUiThread(() -> result.accept(SyncStatus.describe(a, SyncStatus.failure(failure)))); }
         });
     }
 
     private void alarm() {
         JSONObject old = a.vault.get("alarm");
         LinearLayout panel = a.inset(18);
-        CheckBox enabled = a.check(panel, "Telefon kilitliyken de hatırlat", old.optBoolean("on"));
-        EditText minutes = a.input(panel, "Hatırlatma aralığı · dakika", old.optString("minutes", "15"), false);
+        CheckBox enabled = a.check(panel, a.getString(R.string.alarm_enabled), old.optBoolean("on"));
+        EditText minutes = a.input(panel, a.getString(R.string.alarm_period), old.optString("minutes", "15"), false);
         minutes.setInputType(InputType.TYPE_CLASS_NUMBER);
-        a.info(panel, "Yalnızca seçili profil. Ses, telefonun bildirim kanalından ayarlanır. Bugün ekranından veya bildirimden bu turu susturabilirsin.");
+        a.info(panel, a.getString(R.string.alarm_tip));
         if (Build.VERSION.SDK_INT >= 31 && !IdleAlarm.precise(a)) {
-            panel.addView(a.soft("Kesin alarm iznini aç", () -> open(new Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
+            panel.addView(a.soft(a.getString(R.string.alarm_exact), () -> open(new Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
                     Uri.parse("package:" + a.getPackageName())))));
         }
-        a.dialog("Alarm", panel, "Kaydet", d -> {
+        a.dialog(a.getString(R.string.alarm), panel, a.getString(R.string.save), d -> {
             String input = minutes.getText().toString();
             if (!input.matches("[0-9]{1,4}") || Integer.parseInt(input) < 1 || Integer.parseInt(input) > 1440) {
-                throw new IllegalArgumentException("1–1440 dakika gir.");
+                throw new IllegalArgumentException(a.getString(R.string.alarm_range));
             }
             a.vault.put("alarm", obj("on", enabled.isChecked(), "minutes", Integer.parseInt(input)));
             d.dismiss();
@@ -193,7 +207,7 @@ final class PreferencesPage {
 
     private void open(Intent intent) {
         try { a.startActivity(intent); }
-        catch (android.content.ActivityNotFoundException e) { a.toast("Telefonun sistem ayarlarından izinleri kontrol et."); }
+        catch (android.content.ActivityNotFoundException e) { a.toast(a.getString(R.string.permission_settings)); }
     }
 
     private void soundSettings() {
@@ -203,17 +217,17 @@ final class PreferencesPage {
 
     private void security() {
         LinearLayout panel = a.inset(16);
-        a.title(panel, "Cihaz");
-        a.info(panel, "Kayıtlar, sunucu anahtarları, serbest not ve bekleyen dosyalar Android Keystore anahtarı ve AES-GCM ile korunur. Tarih ve işlem türü gibi depolama etiketleri gizlenmez.");
-        a.info(panel, "Uygulama için bulut yedeklemesi kapalıdır. Uygulamayı kaldırmak veya verisini temizlemek bekleyen kayıtları ve yerel notu kaybettirir.");
-        a.title(panel, "Bağlantı");
+        a.title(panel, a.getString(R.string.device));
+        a.info(panel, a.getString(R.string.device_protection));
+        a.info(panel, a.getString(R.string.backup_status));
+        a.title(panel, a.getString(R.string.connection));
         for (String key : a.vault.keys("server/")) {
             JSONObject s = a.vault.get(key);
-            a.info(panel, s.optString("name") + " · " + (s.optBoolean("http") ? "HTTP · Şifresiz" : "HTTPS · Sertifika kontrolü")
-                    + (s.optBoolean("auto") ? " · Otomatik" : " · Elle")).setTextColor(s.optBoolean("http") ? RED : GREEN);
+            a.info(panel, s.optString("name") + " · " + (s.optBoolean("http") ? a.getString(R.string.http_short) : a.getString(R.string.https_short))
+                    + " · " + a.getString(s.optBoolean("auto") ? R.string.auto_sync : R.string.manual_sync)).setTextColor(s.optBoolean("http") ? RED : GREEN);
         }
-        a.info(panel, "Web oturumu ayrı tutulur. Çerezler ve web sitesi verileri Android WebView tarafından yönetilir. İşin bittiğinde web oturumundan çık.");
-        a.info(panel, "Kilit ekranını kullan. Uygulama anahtarı açık ekranda çalışan kişilere karşı bir parola değildir.");
-        a.dialog("Güvenlik durumu", panel, null, null);
+        a.info(panel, a.getString(R.string.web_privacy));
+        a.info(panel, a.getString(R.string.lock_tip));
+        a.dialog(a.getString(R.string.security_status), panel, null, null);
     }
 }

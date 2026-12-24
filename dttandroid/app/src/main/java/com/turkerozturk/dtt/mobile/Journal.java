@@ -30,7 +30,7 @@ final class Journal {
 
     static String active(Vault vault) { return vault.get("active").optString("profile"); }
     JSONObject config() { return vault.get("server/" + profile); }
-    JSONObject catalog() { return vault.get("catalog/" + profile); }
+    JSONObject catalog() { return new CatalogCache(vault, profile).read(); }
     JSONObject clock() { return vault.get("clock/" + profile); }
     ZoneId zone() { return ZoneId.of(config().optString("zone", ZoneId.systemDefault().getId())); }
     String today() { return LocalDate.now(zone()).toString(); }
@@ -97,7 +97,7 @@ final class Journal {
         vault.atomic(() -> {
             JSONObject day = day(date);
             JSONObject row = day.optJSONObject(topic);
-            if (!version(row).equals(expected)) throw new IllegalStateException("Kayıt değişti. Düzenlemeyi yeniden aç.");
+            if (!version(row).equals(expected)) throw Issue.EDIT_CHANGED.state();
             if (edit.optString("kind").equals("DELETE") && row != null &&
                     base(row).optLong("id") == 0 && !row.optBoolean("sent")) {
                 discardFiles(row);
@@ -112,7 +112,7 @@ final class Journal {
     void attach(String date, String topic, String filename, byte[] bytes) {
         vault.atomic(() -> {
             JSONObject day = day(date);
-            if (view(day.optJSONObject(topic)) == null) throw new IllegalStateException("Önce kaydı oluştur.");
+            if (view(day.optJSONObject(topic)) == null) throw Issue.CREATE_FIRST.state();
             JSONObject file = obj("kind", "FILE", "filename", filename);
             append(day, topic, file);
             vault.write("file/" + file.optString("operation"), bytes);
@@ -133,13 +133,13 @@ final class Journal {
         vault.atomic(() -> {
             ZoneId zone = zone();
             long cursor = idleStart(clock().optLong("since"), through, zone);
-            if (cursor != capturedSince || seconds.isEmpty()) throw new IllegalStateException("Sayaç değişti. Yeniden aç.");
+            if (cursor != capturedSince || seconds.isEmpty()) throw Issue.CLOCK_CHANGED.state();
             String date = Instant.ofEpochMilli(cursor).atZone(zone).toLocalDate().toString();
             JSONObject day = day(date);
             for (Map.Entry<String, Long> part : seconds.entrySet()) {
                 long amount = part.getValue();
                 if (amount < 1 || amount > (through - cursor) / 1000) {
-                    throw new IllegalArgumentException("Payların toplamı boşta geçen süreyi aşamaz.");
+                    throw Issue.OVER_TIME.invalid();
                 }
                 append(day, part.getKey(), obj("kind", "ADD", "seconds", amount, "start", cursor));
                 cursor += amount * 1000;
@@ -156,7 +156,7 @@ final class Journal {
                 JSONObject item = rows.optJSONObject(i);
                 String id = item.optString("topicId");
                 if (fresh.has(id) || id.isEmpty() || !item.has("revision")) {
-                    throw new IllegalArgumentException("Belirsiz sunucu kaydı. Gün yenilenmedi.");
+                    throw Issue.AMBIGUOUS.invalid();
                 }
                 set(fresh, id, slot(item));
             }
@@ -216,7 +216,7 @@ final class Journal {
             JSONObject day = day(date), row = day.optJSONObject(topic);
             JSONObject remote = reply.optJSONObject("current");
             if (remote == null || !topic.equals(remote.optString("topicId")) || !remote.has("revision")
-                    || !reply.has("revision") || !reply.has("applied")) throw new IllegalStateException("Eksik sunucu yanıtı.");
+                    || !reply.has("revision") || !reply.has("applied")) throw Issue.INCOMPLETE.state();
             if (count(row) == 0) return;
             JSONArray queue = row.optJSONArray("queue");
             if (!queue.optJSONObject(0).optString("operation").equals(request.optString("operation"))) return;
@@ -258,7 +258,7 @@ final class Journal {
 
     // A missing topic or a rejected file should not leave an unremovable queue.
     // An ambiguous network failure is never treated as a refusal.
-    void rejected(JSONObject request, String reason) {
+    void rejected(JSONObject request, JSONObject reason) {
         vault.atomic(() -> {
             String date = request.optString("date");
             JSONObject day = day(date), row = day.optJSONObject(request.optString("topicId"));
@@ -274,7 +274,7 @@ final class Journal {
         vault.atomic(() -> {
             JSONObject day = day(item.date), row = day.optJSONObject(item.topic);
             if (row == null || !row.has("rejected") || row.optBoolean("sent") || !version(row).equals(version(item.slot))) {
-                throw new IllegalStateException("Kayıt değişti. Tekrar kontrol et.");
+                throw Issue.ENTRY_CHANGED.state();
             }
             discardFiles(row);
             row.remove("rejected");
@@ -287,12 +287,12 @@ final class Journal {
         vault.atomic(() -> {
             JSONObject day = day(item.date), row = day.optJSONObject(item.topic);
             if (row == null || !row.has("conflict") || !version(row).equals(version(item.slot))) {
-                throw new IllegalStateException("Kayıt değişti. Tekrar kontrol et.");
+                throw Issue.ENTRY_CHANGED.state();
             }
             JSONObject remote = (JSONObject) row.remove("conflict");
             if (!useLocal) discardFiles(row);
             else if (remote.optLong("id") == 0 && "FILE".equals(row.optJSONArray("queue").optJSONObject(0).optString("kind"))) {
-                throw new IllegalStateException("Ek için sunucu kaydı gerekiyor. Önce web üzerinden kaydı geri getir.");
+                throw Issue.RESTORE_ATTACHMENT.state();
             }
             set(row, "base", remote);
             if (count(row) == 0 && remote.optLong("id") == 0) day.remove(item.topic);

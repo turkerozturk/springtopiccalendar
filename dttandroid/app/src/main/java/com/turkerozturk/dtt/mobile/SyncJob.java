@@ -12,8 +12,6 @@ import android.os.Looper;
 import java.io.IOException;
 import java.util.concurrent.atomic.AtomicBoolean;
 
-import static com.turkerozturk.dtt.mobile.Json.obj;
-
 public final class SyncJob extends JobService {
     private static final int ID = 703;
     private AtomicBoolean cancelled;
@@ -43,7 +41,7 @@ public final class SyncJob extends JobService {
                         }
                     } catch (IOException | RuntimeException e) {
                         retry = true;
-                        store.put("sync/" + id, obj("message", MobileApi.explain(e)));
+                        store.put("sync/" + id, SyncStatus.failure(e));
                     }
                 }
             } finally {

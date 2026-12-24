@@ -7,23 +7,23 @@ final class Endpoint {
     static String normalize(String raw, boolean allowLocalHttp) {
         URI value;
         try { value = URI.create(raw.trim()); }
-        catch (IllegalArgumentException invalid) { throw new IllegalArgumentException("Adres okunamadı."); }
+        catch (IllegalArgumentException invalid) { throw Issue.INVALID_URL.invalid(); }
         String host = value.getHost();
         if (host == null || value.getRawUserInfo() != null || value.getRawQuery() != null ||
                 value.getRawFragment() != null || value.getPort() == 0 || value.getPort() > 65535 ||
                 !("".equals(value.getRawPath()) || "/".equals(value.getRawPath()))) {
-            throw new IllegalArgumentException("Yalnızca sunucu adresi ve port gir. Örn. https://dtt.example.org");
+            throw Issue.BASE_URL.invalid();
         }
         String scheme = value.getScheme() == null ? "" : value.getScheme().toLowerCase(Locale.ROOT);
         if ("http".equals(scheme)) {
             if (!local(host)) {
-                throw new IllegalArgumentException("HTTP için bilgisayarın özel ağ IPv4 adresini kullan. Diğer adresler için HTTPS gerekli.");
+                throw Issue.PRIVATE_IP.invalid();
             }
             if (!allowLocalHttp) {
-                throw new IllegalArgumentException("İstek gönderilmedi. Güvendiğin bir ağdaysan “Yerel ağda şifresiz HTTP bağlantısına izin ver” kutusunu işaretle veya HTTPS kullan.");
+                throw Issue.HTTP_CONSENT.invalid();
             }
         } else if (!"https".equals(scheme)) {
-            throw new IllegalArgumentException("Adres http:// veya https:// ile başlamalı.");
+            throw Issue.SCHEME.invalid();
         }
         return scheme + "://" + host.toLowerCase(Locale.ROOT) + (value.getPort() < 0 ? "" : ":" + value.getPort());
     }

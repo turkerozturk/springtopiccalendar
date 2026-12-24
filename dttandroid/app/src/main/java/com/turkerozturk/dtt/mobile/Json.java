@@ -6,7 +6,7 @@ import org.json.JSONObject;
 final class Json {
     static JSONObject parse(String value) {
         try { return new JSONObject(value); }
-        catch (JSONException e) { throw new IllegalArgumentException("Geçersiz veri", e); }
+        catch (JSONException e) { throw new IllegalArgumentException(Issue.BAD_JSON.name(), e); }
     }
 
     static JSONObject obj(Object... pairs) {

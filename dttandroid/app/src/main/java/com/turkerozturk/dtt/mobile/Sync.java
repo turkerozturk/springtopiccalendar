@@ -29,21 +29,21 @@ final class Sync {
         });
     }
 
-    static String run(Journal journal, boolean refreshCatalog, BooleanSupplier stopped) throws IOException {
+    static JSONObject run(Journal journal, boolean refreshCatalog, BooleanSupplier stopped) throws IOException {
         JSONObject config = journal.config();
         MobileApi api = new MobileApi(config);
         JSONObject info = api.test();
         if (!info.optString("zone").equals(config.optString("zone"))) {
-            throw new MobileApi.Failure(0, "Sunucunun saat dilimi değişti. Profili kontrol et.");
+            throw new MobileApi.Failure(0, Issue.ZONE_CHANGED);
         }
         Vault vault = journal.vault;
         if (refreshCatalog || !journal.catalog().has("topics")) {
             JSONObject catalog = api.catalog();
             set(catalog, "at", System.currentTimeMillis());
-            vault.put("catalog/" + journal.profile, catalog);
+            new CatalogCache(vault, journal.profile).replace(catalog);
         }
         int saved = 0;
-        String problem = "";
+        JSONObject problem = null;
         for (Journal.Pending item : journal.pending()) {
             int retries = 0;
             // A locked or missing topic must not block the other days and topics.
@@ -54,7 +54,7 @@ final class Sync {
                 byte[] file = null;
                 if ("FILE".equals(request.optString("kind"))) {
                     file = vault.read("file/" + request.optString("operation"));
-                    if (file == null) throw new MobileApi.Failure(0, "Bekleyen dosya bulunamadı.");
+                    if (file == null) throw new MobileApi.Failure(0, Issue.FILE_MISSING);
                 }
                 try {
                     JSONObject reply = api.apply(request, file);
@@ -63,8 +63,10 @@ final class Sync {
                     else retries++;
                 } catch (MobileApi.Failure e) {
                     if (e.status == 401 || e.status == 403 || e.status == 412 || e.status >= 500) throw e;
-                    if (e.status == 400 || e.status == 404 || e.status == 413) journal.rejected(request, e.getMessage());
-                    problem = item.date + " · #" + item.topic + " · " + e.getMessage();
+                    if (e.status == 400 || e.status == 404 || e.status == 413) journal.rejected(request, SyncStatus.failure(e));
+                    problem = SyncStatus.failure(e);
+                    set(problem, "date", item.date);
+                    set(problem, "topic", item.topic);
                     break;
                 }
             }
@@ -72,10 +74,10 @@ final class Sync {
         String date = journal.today();
         journal.acceptDay(date, api.day(date));
         int remaining = journal.pending().size();
-        String message = saved + " işlem aktarıldı · " + remaining + " kayıt bekliyor";
-        if (!problem.isEmpty()) message += "\n" + problem;
-        vault.put("sync/" + journal.profile, obj("at", System.currentTimeMillis(), "message", message));
+        JSONObject result = obj("at", System.currentTimeMillis(), "sentCount", saved, "pendingCount", remaining);
+        if (problem != null) set(result, "problem", problem);
+        vault.put("sync/" + journal.profile, result);
         generation++;
-        return message;
+        return result;
     }
 }

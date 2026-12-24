@@ -31,6 +31,17 @@ abstract class Screen extends Activity {
     LinearLayout root;
     Vault vault;
 
+    @Override protected void attachBaseContext(android.content.Context base) {
+        super.attachBaseContext(AppLanguage.wrap(base));
+    }
+
+    String message(Exception e) { return Issue.message(this, e); }
+
+    String stamp(long ms) {
+        return ms <= 0 ? getString(R.string.never_synced) : Times.stamp(ms, getString(R.string.stamp_pattern),
+                getResources().getConfiguration().getLocales().get(0));
+    }
+
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
@@ -167,20 +178,21 @@ abstract class Screen extends Activity {
     }
     AlertDialog dialog(String title, View body, String positive, Consumer<AlertDialog> action) {
         AlertDialog.Builder builder = new AlertDialog.Builder(this).setTitle(title).setView(scroll(body))
-                .setNegativeButton("Kapat", null);
+                .setNegativeButton(getString(R.string.close), null);
         if (positive != null) builder.setPositiveButton(positive, null);
         AlertDialog dialog = builder.create();
         dialog.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+        dialog.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
         dialog.show();
         if (positive != null) dialog.getButton(DialogInterface.BUTTON_POSITIVE).setOnClickListener(v -> {
             try { action.accept(dialog); }
-            catch (IllegalArgumentException | IllegalStateException invalid) { toast(invalid.getMessage()); }
+            catch (IllegalArgumentException | IllegalStateException invalid) { toast(message(invalid)); }
         });
         return dialog;
     }
     void confirm(String message, Runnable yes) {
-        new AlertDialog.Builder(this).setMessage(message).setNegativeButton("Vazgeç", null)
-                .setPositiveButton("Onayla", (d, w) -> yes.run()).show();
+        new AlertDialog.Builder(this).setMessage(message).setNegativeButton(getString(R.string.cancel), null)
+                .setPositiveButton(getString(R.string.confirm), (d, w) -> yes.run()).show();
     }
     void toast(String label) { Toast.makeText(this, label, Toast.LENGTH_LONG).show(); }
 }

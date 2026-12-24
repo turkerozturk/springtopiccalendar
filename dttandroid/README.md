@@ -4,6 +4,20 @@ Android 8.0 ve üzeri telefon ve tabletler için çevrimdışı DailyTopicTracke
 Uygulamayı kullanmak için önce bir DTT sunucusundan konu listesini alın.
 Daha sonra internet ve bilgisayar kapalıyken de çalışabilirsiniz. **Not** sekmesini ilk bağlantıdan önce de kullanabilirsiniz.
 
+### Dil ve güncelleme
+
+DTT Mobile 0.2.0 ilk açılışta İngilizce kullanır. **Settings → App language → Türkçe** ile dili değiştirebilirsiniz.
+İngilizceye dönmek için **Ayarlar → Uygulama dili → English** seçin. İki dil de çevrimdışı kullanılabilir.
+Seçim bu cihazdaki tüm profillerde, uyarılarda ve bildirimlerde geçerlidir. Konu adları ve notlar korunur.
+**Web** sekmesindeki sayfalar sunucunun dilini, sistem izin ekranları telefonun dilini kullanır.
+
+Mevcut sürümün üzerine aynı paket adı ve imzalama anahtarıyla kurun. Android 8 cihazınızda eski sürüm
+açılmasa bile uygulamayı kaldırmayın ve verilerini temizlemeyin. Kayıtlı konu listesi okunamazsa
+**Today → Get topics** veya **Bugün → Konuları al** ile çevrimiçi olarak yenileyin. Bu işlem normal
+eşitlemeyi de çalıştırır. Önceki liste ancak yeni liste kaydedilince değiştirilir. Profilin kendisi
+açılamıyorsa kilidi açıp **Try again / Tekrar dene** düğmesine basın. Sorun sürerse kişisel verileri
+paylaşmadan ekrandaki tanı kodunu iletebilirsiniz.
+
 ## 1. Sunucuyu hazırlayın
 
 Uygulamada mobil API'si bulunan sunucu sürümünü kullanın. Mevcut DTT'yi kapatın. Önce SQLite dosyanızı ve eklerinizin bulunduğu klasörleri yedekleyin.
@@ -184,7 +198,7 @@ Debug kurulum geliştirme içindir. Kalıcı özel veriler için Android Studio'
 
 ### Ayrı deneme APK'sı
 
-İlk deneme için `DTT Deneme` uygulamasının paket adı `com.turkerozturk.dtt.mobile.trial` olur.
+İlk deneme için `DTT Trial` uygulamasının paket adı `com.turkerozturk.dtt.mobile.trial` olur.
 Normal `DTT Mobile` uygulamasına geçerken yerel not, bekleyen işlemler ve anahtarlar taşınmaz.
 Deneme APK'sı debug imzalıdır. Ayrı bir test veritabanı ve test anahtarı kullanın.
 Sunucuya bağlandığında gerçek yazma ve silme işlemleri yapar.
@@ -209,6 +223,19 @@ Bu komut da aynı çıktı yolunu kullanır. Kalıcı kullanım için `-Ptrial` 
 5. **Eşitle** bekleyen değişiklikleri gönderir ve bugünün kayıtlarını yeniler. Her profil için ayrı açılan otomatik eşitleme, uygulama açıkken ve Android'in ağ işi çalıştığında devreye girer. USB tünelinde Android ağ olmadığını düşünürse elle eşitleyin.
 6. **Web** ekranında DTT'nin web kullanıcısıyla giriş yapın. Uygulama mobil anahtarı tarayıcıya vermez. Profil değişince oturum yeniden açılır. Dış site bağlantıları ve özel tarayıcı izinleri sınırlıdır.
 7. **Not** tek bir otomatik kaydedilen düz metin alanıdır. Profiller arasında ortaktır. Mobil API'ye iletilmez.
+
+### Samsung Health adımları
+
+Bu isteğe bağlı özellik başlangıçta kapalıdır. Bu sürüm [Android 14 ve üzerindeki yerleşik Health Connect](https://developer.android.com/health-and-fitness/health-connect/get-started)
+aracılığıyla yalnızca Samsung Health kaynaklı adımları okur. Daha eski cihazlarda anahtar devre dışı kalır.
+
+1. Samsung Health'te **Ayarlar → Health Connect → Uygulama izinleri → Samsung Health** bölümünde
+   adım verisi yazma iznini açın. [Samsung'un eşitleme rehberine](https://developer.samsung.com/health/health-connect-faq.html) göre uygulamayı tekrar açarak verilerin aktarılmasını bekleyin.
+2. DTT Mobile'da **Settings → Samsung Health → Show today’s steps** veya **Ayarlar → Samsung Health → Bugünkü adımları göster** seçeneğini açın. Adım okuma iznini verin.
+3. Profilinizde **Today / Bugün** ekranını açın. Adımlar, etkin profilin saat diliminde gece yarısından şimdiye kadar hesaplanır. Karttaki **Refresh / Yenile** ile tekrar okuyun. Diğer uygulamaların adımları toplama katılmaz. Veri gelmediyse iki uygulamanın izinlerini kontrol edin.
+4. Seçeneği kapatmak okumayı durdurur. Sistem iznini de kaldırmak için **Manage access / İzinleri yönet** düğmesini kullanın.
+
+Adım sayısı yalnızca ekranda gösterilir. DTT Mobile bunu telefona kaydetmez, entry oluşturmaz ve sunucuya göndermez. Arka planda sağlık verisi okumaz. Telefonun kendi sağlık uygulamaları veriyi kendi ayarlarına göre yönetir.
 
 ## 4. Alarm, kayıt güvenliği ve sınırlar
 

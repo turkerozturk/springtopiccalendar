@@ -34,10 +34,13 @@ public class IdleAlarmTest {
         AlarmManager alarms = app.getSystemService(AlarmManager.class);
         IdleAlarm.reschedule(app);
         assertNotNull(shadowOf(alarms).peekNextScheduledAlarm());
+        app.getSharedPreferences("display", 0).edit().putString("language", "tr").apply();
         new IdleAlarm().onReceive(app, new Intent("dtt.idle.RING"));
         Notification notification = shadowOf(notices).getNotification(701);
         assertNotNull(notification);
         assertEquals(2, notification.actions.length);
+        assertEquals("Boşta geçen süre", notification.extras.getString(Notification.EXTRA_TITLE));
+        assertEquals("Süre ekle", notification.actions[0].title.toString());
         Intent mute = shadowOf(notification.actions[1].actionIntent).getSavedIntent();
         new IdleAlarm().onReceive(app, mute);
         assertTrue(vault.get("clock/home").optBoolean("muted"));

@@ -41,7 +41,7 @@ final class DeviceVault extends SQLiteOpenHelper implements Vault {
     }
 
     @Override public void onUpgrade(SQLiteDatabase db, int oldVersion, int newVersion) {
-        throw new IllegalStateException("Desteklenmeyen veritabanı sürümü");
+        throw Issue.STORAGE_VERSION.state();
     }
 
     private SecretKey key() throws GeneralSecurityException, IOException {
@@ -79,7 +79,7 @@ final class DeviceVault extends SQLiteOpenHelper implements Vault {
             cipher.updateAAD(aad);
             return cipher.doFinal(bytes, 12, bytes.length - 12);
         } catch (GeneralSecurityException | IOException failure) {
-            throw new IllegalStateException("Cihaz anahtarına veya şifreli veriye erişilemedi.", failure);
+            throw Issue.STORAGE_ACCESS.state(failure);
         }
     }
 
