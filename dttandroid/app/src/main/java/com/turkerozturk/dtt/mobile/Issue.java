@@ -11,6 +11,8 @@ enum Issue {
     EDIT_CHANGED(R.string.edit_changed),
     CREATE_FIRST(R.string.create_first),
     CLOCK_CHANGED(R.string.clock_changed),
+    IDLE_OVERLAP(R.string.idle_overlap),
+    IDLE_TIME(R.string.idle_time_invalid),
     OVER_TIME(R.string.over_time),
     AMBIGUOUS(R.string.ambiguous),
     INCOMPLETE(R.string.incomplete),

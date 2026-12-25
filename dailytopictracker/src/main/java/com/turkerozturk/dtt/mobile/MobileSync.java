@@ -116,12 +116,20 @@ public class MobileSync {
 
     @Transactional(rollbackFor = IOException.class)
     public Reply apply(String database, Change c, byte[] file, boolean checkOverlap) throws IOException {
+        return apply(database, c, file, checkOverlap, null);
+    }
+
+    @Transactional(rollbackFor = IOException.class)
+    public Reply apply(String database, Change c, byte[] file, boolean checkOverlap, Long end) throws IOException {
         if (c == null || c.operation() == null || !c.operation().matches("[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}")
                 || c.topicId() <= 0 || c.revision() == null || c.kind() == null
                 || (file != null) != (c.kind() == Kind.FILE)) throw error(BAD_REQUEST);
         long start = midnight(c.date());
         if (c.date().isAfter(LocalDate.now(zone.getZoneId()))) throw error(BAD_REQUEST);
-        String fingerprint = hash(c, file);
+        if (end != null && c.kind() != Kind.ADD) throw error(BAD_REQUEST);
+        // Retain v1 fingerprints for ordinary intervals and for phones retrying an older operation.
+        String fingerprint = hash(end == null ? c : new Object[]{c, end}, file);
+        long intervalEnd = 0;
         // Acquire SQLite's writer lock before reading either the revision or the receipt.
         if (db.update("UPDATE mobile_identity SET id=id WHERE database_id=?", database) != 1) {
             throw error(PRECONDITION_FAILED);
@@ -142,14 +150,21 @@ public class MobileSync {
         if (c.kind() == Kind.ADD) {
             long until = c.date().plusDays(1).atStartOfDay(zone.getZoneId()).toInstant().toEpochMilli();
             if (c.seconds() == null || c.seconds() < 1 || c.seconds() > (until - start) / 1000
-                    || c.start() == null || c.start() < start || c.start() > until - c.seconds() * 1000
+                    || c.start() == null || c.start() < start || c.start() >= until
                     || old.seconds() > Long.MAX_VALUE - c.seconds() || old.count() == Long.MAX_VALUE) {
                 throw error(BAD_REQUEST);
             }
+            // A transferred clock may straddle midnight at a fractional second. Only slices
+            // touching midnight can differ from their whole-second credit, by less than 1 s.
+            long calculated = c.start() + c.seconds() * 1000;
+            intervalEnd = end == null ? calculated : end;
+            if (intervalEnd <= c.start() || intervalEnd > until ||
+                    (intervalEnd != calculated && ((c.start() != start && intervalEnd != until)
+                            || Math.abs(intervalEnd - calculated) >= 1000))) throw error(BAD_REQUEST);
             if ((stale || checkOverlap) && old.id() > 0 && Boolean.TRUE.equals(db.queryForObject("""
                     SELECT EXISTS(SELECT 1 FROM entry_time_intervals
                         WHERE entry_id=? AND started_at < ? AND ended_at > ?)
-                    """, Boolean.class, old.id(), c.start() + c.seconds() * 1000, c.start()))) {
+                    """, Boolean.class, old.id(), intervalEnd, c.start()))) {
                 return new Reply(false, old.revision(), old, true);
             }
         }
@@ -172,7 +187,7 @@ public class MobileSync {
                 db.update("UPDATE entries SET duration_seconds=?,duration_count=? WHERE id=?",
                         old.seconds() + c.seconds(), old.count() + 1, id);
                 db.update("INSERT INTO entry_time_intervals(entry_id,started_at,ended_at) VALUES (?,?,?)",
-                        id, c.start(), c.start() + c.seconds() * 1000);
+                        id, c.start(), intervalEnd);
             } else {
                 if (c.status() != null) {
                     if (c.status() < 0 || c.status() > 2) throw error(BAD_REQUEST);

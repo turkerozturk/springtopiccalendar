@@ -30,6 +30,7 @@ public final class MainActivity extends Screen {
     EditText scratch;
     private Transfers transfers;
     private Button counter;
+    private ClockPanel clockPanel;
     private TextView summary;
     private long since, generation;
     private String shownDay;
@@ -93,6 +94,17 @@ public final class MainActivity extends Screen {
         // onResume must never see a profile without its matching catalog.
         catalog = nextCatalog;
         journal = next;
+        clockPanel = paired() ? new ClockPanel(this, new PhoneClock(journal)) : null;
+    }
+
+    boolean receiving(ClockPanel panel) {
+        return resumed && clockPanel == panel && tab == TODAY && paired() && !isFinishing() && !isDestroyed();
+    }
+
+    void clockChanged(long start) {
+        since = start;
+        if (counter != null) updateCounter(System.currentTimeMillis());
+        IdleAlarm.reschedule(this);
     }
 
     boolean foreground() { return resumed; }
@@ -169,11 +181,27 @@ public final class MainActivity extends Screen {
                     show(TODAY);
                 }
                 if (counter != null) updateCounter(System.currentTimeMillis());
+                if (clockPanel != null) clockPanel.tick(since);
             }
             handler.postDelayed(this, 1000);
         }
     };
     private java.time.ZoneId activeZone;
+
+    private void resetClock() {
+        long displayedStart = since;
+        confirm(getString(R.string.reset_question), () -> {
+            long resetAt = System.currentTimeMillis();
+            JSONObject previous = journal.clock();
+            if (Journal.idleStart(previous, resetAt, activeZone) != displayedStart) {
+                toast(getString(R.string.clock_changed));
+                return;
+            }
+            vault.put("clock/" + journal.profile, obj("since", resetAt, "recordedUntil", previous.optLong("recordedUntil")));
+            IdleAlarm.reschedule(this);
+            show(TODAY);
+        });
+    }
 
     void show(int page) {
         if (page == WEB) {
@@ -199,6 +227,13 @@ public final class MainActivity extends Screen {
         summary.setSingleLine();
         labels.addView(summary);
         grow(bar, labels);
+        if (page == TODAY && clockPanel != null) {
+            Button handoff = button("⇄", DEEP, PAPER, clockPanel::open);
+            handoff.setTextSize(21);
+            handoff.setContentDescription(getString(R.string.idle_transfer));
+            handoff.setTooltipText(getString(R.string.idle_transfer));
+            bar.addView(handoff, dp(48), dp(48));
+        }
         if (paired()) bar.addView(button(getString(syncing ? R.string.syncing : R.string.sync), DEEP, PAPER, () -> sync(false, true)));
         root.addView(bar);
         content = inset(14);
@@ -244,7 +279,7 @@ public final class MainActivity extends Screen {
         JSONObject day = journal.day(shownDay);
         JSONObject clock = journal.clock();
         long now = System.currentTimeMillis();
-        since = Journal.idleStart(clock.optLong("since"), now, activeZone);
+        since = Journal.idleStart(clock, now, activeZone);
         int done = 0, total = 0;
         long seconds = 0;
         for (String id : Journal.keys(day)) {
@@ -303,11 +338,7 @@ public final class MainActivity extends Screen {
             pair(hero, button(muted ? getString(R.string.unmute) : getString(R.string.mute), DEEP, LIGHT, () -> {
                 IdleAlarm.mute(this, !muted);
                 show(TODAY);
-            }), button(getString(R.string.reset_timer), DEEP, LIGHT, () -> confirm(getString(R.string.reset_question), () -> {
-                vault.put("clock/" + journal.profile, obj("since", System.currentTimeMillis()));
-                IdleAlarm.reschedule(this);
-                show(TODAY);
-            })));
+            }), button(getString(R.string.reset_timer), DEEP, LIGHT, this::resetClock));
             pair(content, primary(getString(R.string.new_entry), editor::pick),
                     soft(getString(R.string.pending_count, pending), () -> show(QUEUE)));
             if (resumed) steps.render(this, activeZone, LocalDate.parse(shownDay));

@@ -68,7 +68,7 @@ public final class IdleAlarm extends BroadcastReceiver {
         JSONObject clock = journal.clock();
         if (clock.optBoolean("muted")) return;
         long now = System.currentTimeMillis();
-        long since = Journal.idleStart(clock.optLong("since"), now, journal.zone());
+        long since = Journal.idleStart(clock, now, journal.zone());
         long delay = prefs.optInt("minutes", 15) * 60000L;
         long due = Math.max(since + delay, clock.optLong("lastAlarm") + delay);
         if (ringing && now >= due) {

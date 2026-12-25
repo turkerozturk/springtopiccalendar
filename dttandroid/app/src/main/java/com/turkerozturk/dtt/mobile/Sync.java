@@ -26,6 +26,7 @@ final class Sync {
                 vault.put("clock/" + profile, obj("since", System.currentTimeMillis()));
             }
             vault.put("active", obj("profile", profile));
+            PhoneClock.cache(new Journal(vault, profile), info.optJSONObject("idle"));
         });
     }
 
@@ -37,6 +38,7 @@ final class Sync {
             throw new MobileApi.Failure(0, Issue.ZONE_CHANGED);
         }
         Vault vault = journal.vault;
+        PhoneClock.cache(journal, info.optJSONObject("idle"));
         JSONObject problem = null;
         JSONObject drafts = journal.drafts();
         java.util.Map<String, Long> resolved = new java.util.LinkedHashMap<>();

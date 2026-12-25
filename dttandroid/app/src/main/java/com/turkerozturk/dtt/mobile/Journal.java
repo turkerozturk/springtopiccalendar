@@ -206,6 +206,14 @@ final class Journal {
         return Math.max(midnight, since <= 0 || since > now ? now : since);
     }
 
+    // A clock explicitly taken over from the web keeps its exact start past midnight.
+    // Ordinary local clocks retain their existing today-only behaviour.
+    static long idleStart(JSONObject clock, long now, ZoneId zone) {
+        long since = clock.optLong("since");
+        if (clock.optBoolean("transferred") && since > 0 && since <= now) return since;
+        return idleStart(since, now, zone);
+    }
+
     static long share(long total, int parts, int index) {
         return total / parts + (index < total % parts ? 1 : 0);
     }
@@ -213,20 +221,33 @@ final class Journal {
     void credit(long capturedSince, long through, LinkedHashMap<String, Long> seconds) {
         vault.atomic(() -> {
             ZoneId zone = zone();
-            long cursor = idleStart(clock().optLong("since"), through, zone);
+            long cursor = idleStart(clock(), through, zone);
             if (cursor != capturedSince || seconds.isEmpty()) throw Issue.CLOCK_CHANGED.state();
-            String date = Instant.ofEpochMilli(cursor).atZone(zone).toLocalDate().toString();
-            JSONObject day = day(date);
+            Map<String, JSONObject> changed = new LinkedHashMap<>();
             for (Map.Entry<String, Long> part : seconds.entrySet()) {
                 long amount = part.getValue();
-                if (amount < 1 || amount > (through - cursor) / 1000) {
-                    throw Issue.OVER_TIME.invalid();
+                if (amount < 1 || amount > (through - cursor) / 1000) throw Issue.OVER_TIME.invalid();
+                String topic = canonical(part.getKey());
+                long from = cursor, end = from + amount * 1000;
+                while (cursor < end) {
+                    LocalDate date = Instant.ofEpochMilli(cursor).atZone(zone).toLocalDate();
+                    long next = date.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli();
+                    long until = Math.min(end, next);
+                    // As on the web, allocate rounded seconds cumulatively so they add up exactly.
+                    long credit = (until - from) / 1000 - (cursor - from) / 1000;
+                    if (credit > 0) {
+                        JSONObject day = changed.computeIfAbsent(date.toString(), this::day);
+                        JSONObject edit = obj("kind", "ADD", "seconds", credit, "start", cursor);
+                        if (until != cursor + credit * 1000) set(edit, "intervalEnd", until);
+                        append(day, topic, edit);
+                    }
+                    cursor = until;
                 }
-                append(day, canonical(part.getKey()), obj("kind", "ADD", "seconds", amount, "start", cursor));
-                cursor += amount * 1000;
             }
-            vault.put(prefix + date, day);
-            vault.put("clock/" + profile, obj("since", cursor));
+            changed.forEach((date, data) -> vault.put(prefix + date, data));
+            JSONObject nextClock = obj("since", cursor, "recordedUntil", cursor);
+            if (cursor < idleStart(cursor, through, zone)) set(nextClock, "transferred", true);
+            vault.put("clock/" + profile, nextClock);
         });
     }
 

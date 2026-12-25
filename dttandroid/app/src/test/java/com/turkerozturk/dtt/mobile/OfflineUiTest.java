@@ -169,4 +169,36 @@ public class OfflineUiTest {
         assertNull(find(a.root, "Shelf 11"));
         controller.pause().stop().destroy();
     }
+
+    @Test public void compactClockCanBeSetWhileServerIsOffOnlyAfterConfirmation() throws Exception {
+        DeviceVault vault = TestVault.fresh();
+        vault.put("active", obj("profile", "home"));
+        vault.put("server/home", obj("name", "Home", "zone", "Europe/Istanbul"));
+        long old = System.currentTimeMillis() - 120000;
+        vault.put("clock/home", obj("since", old));
+        vault.put("catalog/home", obj("topics", new JSONArray().put(obj("name", "Walk", "id", 1))));
+        var controller = Robolectric.buildActivity(MainActivity.class).setup();
+        MainActivity a = controller.get();
+        if (find(a.root, "⌃") != null) click(a.root, "⌃");
+        click(a.root, "⇄");
+        AlertDialog transfer = dialog();
+        View body = transfer.getWindow().getDecorView();
+        assertNotNull(find(body, a.getString(R.string.idle_to_web)));
+        assertFalse(new PhoneClock(a.journal).enabled);
+        click(body, a.getString(R.string.idle_manual));
+        View manual = dialog().getWindow().getDecorView();
+        editor(manual).setText("23:55");
+        click(manual, a.getString(R.string.idle_yesterday));
+        long expected = new PhoneClock(a.journal).manualStart("23:55", true, System.currentTimeMillis());
+        ok();
+        assertEquals(old, a.journal.clock().optLong("since"));
+        ok();
+        org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(100, java.util.concurrent.TimeUnit.MILLISECONDS);
+        assertEquals(expected, a.journal.clock().optLong("since"));
+        transfer.dismiss();
+        controller.pause().resume();
+        assertEquals(expected, (long) ReflectionHelpers.getField(a, "since"));
+        assertTrue(a.journal.pending().isEmpty());
+        controller.pause().stop().destroy();
+    }
 }

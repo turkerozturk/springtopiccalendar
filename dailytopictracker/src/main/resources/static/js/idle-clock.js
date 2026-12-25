@@ -7,6 +7,7 @@
     const add = panel.querySelector("[data-idle-add]");
     const reset = panel.querySelector("[data-idle-reset]");
     let resetting = false;
+    const handoff = panel.querySelector("[data-idle-handoff]");
     const mute = panel.querySelector("[data-idle-mute]");
     const sound = panel.querySelector("[data-idle-sound]");
     const finder = document.getElementById("tracker-quick-add");
@@ -156,6 +157,7 @@
         panel.querySelector("[data-idle-label]").hidden = add.hidden = !fresh;
         if (fresh) output.textContent = window.dttDuration(seconds);
         add.disabled = !fresh || seconds < 1;
+        if (handoff) handoff.hidden = !fresh;
         if (reset) reset.disabled = add.disabled || resetting;
         if (available !== !add.disabled) {
             available = !add.disabled;
@@ -167,7 +169,7 @@
         mute.hidden = !due;
         sound.hidden = !due || !AudioEngine || audio?.state === "running";
         const mayPlay = due && !window.dttCountdown?.hasAudio() && audio?.state === "running" && !finder?.open &&
-            !document.getElementById("idle-sounds")?.open &&
+            !document.getElementById("idle-sounds")?.open && !document.getElementById("idle-handoff")?.open &&
             (!navigator.locks ? document.hasFocus() : true);
         if (!mayPlay || (reminder && reminder.since !== state.since)) reminder?.abort.abort();
         if (!mayPlay || reminder) return;

@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.turkerozturk.dtt.attachments.AttachmentSettings;
 import com.turkerozturk.dtt.bridge.TopicCatalogController;
 import com.turkerozturk.dtt.component.AppTimeZoneProvider;
+import com.turkerozturk.dtt.service.IdleClock;
 import com.turkerozturk.dtt.mobile.MobileSync.Change;
 import com.turkerozturk.dtt.mobile.MobileSync.Reply;
 import jakarta.servlet.http.HttpServletRequest;
@@ -25,6 +26,7 @@ import java.util.List;
 public class MobileController {
     private final MobileSync sync;
     private final MobileTopics topics;
+    private final IdleClock idle;
 
     @PostMapping("/topic")
     public MobileTopics.Result create(@RequestHeader("X-DTT-Database") String database,
@@ -37,7 +39,7 @@ public class MobileController {
     private final AppTimeZoneProvider zone;
     private final ObjectMapper json;
 
-    public record Info(int version, String database, String zone, LocalDate today, int maxFileMiB) {}
+    public record Info(int version, String database, String zone, LocalDate today, int maxFileMiB, IdleClock.Snapshot idle) {}
 
     // Spring's normal /error dispatch is behind the browser login page.
     @ExceptionHandler(ResponseStatusException.class)
@@ -47,7 +49,7 @@ public class MobileController {
 
     @GetMapping("/info")
     public Info info() {
-        return new Info(1, sync.identity(), zone.getZoneId().getId(), LocalDate.now(zone.getZoneId()), limit());
+        return new Info(1, sync.identity(), zone.getZoneId().getId(), LocalDate.now(zone.getZoneId()), limit(), idle.snapshot());
     }
 
     @GetMapping("/catalog")
@@ -65,8 +67,9 @@ public class MobileController {
     @PostMapping(value = "/apply", consumes = MediaType.APPLICATION_JSON_VALUE)
     public Reply apply(@RequestHeader("X-DTT-Database") String database,
                        @RequestHeader(value = "X-DTT-Check-Overlap", defaultValue = "false") boolean checkOverlap,
+                       @RequestHeader(value = "X-DTT-Interval-End", required = false) Long end,
                        @RequestBody Change change) throws IOException {
-        return sync.apply(database, change, null, checkOverlap);
+        return sync.apply(database, change, null, checkOverlap, end);
     }
 
     private int limit() { return Math.min(8, attachments.limitMiB()); }

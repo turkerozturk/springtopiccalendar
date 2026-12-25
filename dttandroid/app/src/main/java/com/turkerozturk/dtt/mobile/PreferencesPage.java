@@ -150,7 +150,7 @@ final class PreferencesPage {
                 a.vault.atomic(() -> {
                     if (!j.pending().isEmpty()) return;
                     new CatalogCache(a.vault, id).clear();
-                    for (String prefix : new String[]{"server/", "clock/", "sync/", "drafts/", "aliases/", "health/", "measurements/"}) a.vault.put(prefix + id, null);
+                    for (String prefix : new String[]{"server/", "clock/", "sync/", "drafts/", "aliases/", "health/", "measurements/", "handoff/", "last-clock/"}) a.vault.put(prefix + id, null);
                     for (String row : a.vault.keys("day/" + id + "/")) a.vault.put(row, null);
                     if (Journal.active(a.vault).equals(id)) {
                         var remaining = a.vault.keys("server/");

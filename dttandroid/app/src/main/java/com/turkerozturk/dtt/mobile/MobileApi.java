@@ -71,11 +71,19 @@ final class MobileApi {
     private String request(String path, JSONObject change, byte[] file) throws IOException {
         HttpURLConnection c = connect(path);
         try {
+            if (path.startsWith("idle/")) {
+                c.setConnectTimeout(3000);
+                c.setReadTimeout(4000);
+            }
             if (change != null) {
                 if ("ADD".equals(change.optString("kind"))) {
                     if (!change.optString("revision").equals(change.optString("approvedOverlap")))
                         c.setRequestProperty("X-DTT-Check-Overlap", "true");
                     change.remove("approvedOverlap");
+                    if (change.has("intervalEnd")) {
+                        c.setRequestProperty("X-DTT-Interval-End", change.optString("intervalEnd"));
+                        change.remove("intervalEnd");
+                    }
                 }
                 byte[] json = change.toString().getBytes(StandardCharsets.UTF_8);
                 byte[] body = file == null ? json : file;
@@ -114,6 +122,14 @@ final class MobileApi {
         }
         if (!database.isEmpty() && !database.equals(info.optString("database"))) throw error(412, "info");
         return info;
+    }
+
+    JSONObject contact(JSONObject phone) throws IOException {
+        return parse(request("idle/contact", phone, null));
+    }
+
+    JSONObject publish(long since, long now, String zone, long expected) throws IOException {
+        return parse(request("idle/publish", Json.obj("since", since, "now", now, "zone", zone, "webSince", expected), null));
     }
 
     JSONObject catalog() throws IOException {

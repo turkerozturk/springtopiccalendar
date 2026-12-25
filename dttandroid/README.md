@@ -6,7 +6,7 @@ Daha sonra internet ve bilgisayar kapalıyken de çalışabilirsiniz. **Not** se
 
 ### Dil ve güncelleme
 
-DTT Mobile 0.3.0 ilk açılışta İngilizce kullanır. **Settings → App language → Türkçe** ile dili değiştirebilirsiniz.
+DTT Mobile 0.4.0 ilk açılışta İngilizce kullanır. **Settings → App language → Türkçe** ile dili değiştirebilirsiniz.
 İngilizceye dönmek için **Ayarlar → Uygulama dili → English** seçin. İki dil de çevrimdışı kullanılabilir.
 Seçim bu cihazdaki tüm profillerde, uyarılarda ve bildirimlerde geçerlidir. Konu adları ve notlar korunur.
 **Web** sekmesindeki sayfalar sunucunun dilini, sistem izin ekranları telefonun dilini kullanır.
@@ -21,7 +21,7 @@ paylaşmadan ekrandaki tanı kodunu iletebilirsiniz.
 ## 1. Sunucuyu hazırlayın
 
 Uygulamada mobil API'si bulunan sunucu sürümünü kullanın. Mevcut DTT'yi kapatın. Önce SQLite dosyanızı ve eklerinizin bulunduğu klasörleri yedekleyin.
-İlk mobil sürümün Flyway V63 tabloları kullanılmaya devam ediyor. 0.3.0 için yeni bir veritabanı geçişi gerekmez. Önce sunucu JAR’ını, ardından telefonlardaki uygulamaları güncelleyin. Eski sunucuya bağlanmak yeni API’leri veya süre çakışması denetimini etkinleştirmez.
+İlk mobil sürümün Flyway V63 tabloları kullanılmaya devam ediyor. 0.4.0 için yeni bir veritabanı geçişi gerekmez. Önce sunucu JAR’ını, ardından telefonlardaki uygulamaları güncelleyin. Eski sunucuya bağlanmak yeni API’leri veya süre çakışması denetimini etkinleştirmez.
 
 Depo kökünde PowerShell açın ve sunucuyu derleyin.
 
@@ -232,13 +232,24 @@ Bu komut da aynı çıktı yolunu kullanır. Kalıcı kullanım için `-Ptrial` 
 - Tam ad yoksa aradığınız adı yazıp **＋ Yeni konu** ile onaylayın. Süre bölüyorsanız yeni konu seçime katılır. İlk kaydı eşitlenene kadar konu telefonda tutulur. Ağ bağlantısı geldiğinde sunucuda aynı isimde tek bir konu varsa kullanılır. Yoksa **Uncategorized** altında oluşturulur. Gerekirse kategori ve grup da oluşturulur. Sunucuda farklı kategorilerde birden fazla tam eşleşme varsa uygulama otomatik seçim yapmaz. **Bekleyenler → Mevcut bir konu seç** ile doğru konuyu seçerek bu taslağın tüm günlerini ve eklerini bağlayabilirsiniz.
 - Yeni konunun geçmiş tarihli bekleyen kayıtları ve ekleri de eşitlenir. Diğer telefonlarda listeyi yenilemek için **Konular → Listeleri yenile** kullanın.
 
+### ⇄ Boşta geçen süreyi aktar
+
+Web ve telefondaki **⇄** düğmeleri yalnızca sayacın başlangıç anını aktarır. Örneğin gönderirken 8 dakika 40 saniye görünen sayaç, 5 saniye sonra karşı tarafta 8 dakika 45 saniyeyi gösterir. İşlem kayıt oluşturmaz, açık web sayfasını değiştirmez ve bekleyenleri göndermez. Web sekmeleri aynı sayacı kullanır ve birkaç saniyede yenilenir.
+
+- **Telefondan bilgisayara geçiş.** Telefonda **Bugün → ⇄ → Telefon → Web** yolunu izleyin. İki süreyi karşılaştırıp onaylayın. Web’de yeni süre göründüğünde devam edin. Bekleyen kayıtlar için ayrıca **Eşitle** düğmesini kullanın.
+- **Bilgisayarı kapatmadan önce.** Telefonda **Bugün → ⇄** penceresini açık tutun. Web’de yüzen panelde **⇄** düğmesine basın. Telefondaki sekiz karakterli kodu ve süreyi karşılaştırıp doğru cihazı seçin. Web’de telefonun kaydettiği onaylanınca bilgisayarı kapatabilirsiniz. Aynı aktarımı telefondan **Web → Telefon** ile de başlatabilirsiniz.
+- **Sık geçiş.** İsterseniz telefonda **Bugün ekranı açıkken web’den aktarım al** seçeneğini açın. Bu ayar sunucu profiline özeldir ve başlangıçta kapalıdır. Açıkken dar görünümde de aktarım alabilirsiniz. Telefonunuz beklerken metin, dosya veya konu adı gönderilmez. Ekran kilitliyken veya arkadayken bu özellik bağlantı kurmaz.
+- **Bilgisayar zaten kapalıysa.** Telefon bir bağlantı veya eşitlemede gördüğü son web başlangıcını saklar. **Bugün → ⇄** penceresinde bağlantı kurulamazsa **Son sayacı al** seçeneğinde önce son kontrol zamanına ve başlangıç saatine bakın. Sunucudaki sonraki işlemler eksik olabilir. Saati biliyorsanız **Başlangıç gir** ile sunucunun saat diliminde örneğin 14:05 veya 14:05:30 yazın. Gerekirse **Dün** kutusunu işaretleyin. Bağlantı geri geldiğinde web’de **/reports/time/coverage** sayfasından aralıkları kontrol edin.
+
+İki cihazın tarih ve saatini otomatik ayarlayın. Sunucu ile saat farkı 10 saniyeyi geçerse, sunucu profili uyuşmazsa veya web sayacı çalışan bir zamanlayıcı nedeniyle durmuşsa çevrimiçi aktarım yapılmaz. Aktarılacak aralık bilinen bir süre kaydıyla kesişiyorsa önce kayıtları kontrol edin. Cihazın daha yeni bir sayacı varsa eski onayın uygulanması engellenir. Web’de gönderilen istek 45 saniye geçerlidir. Onay ulaşmazsa tekrar denemeden önce telefonu kontrol edin.
+
 ### İki telefonla çalışma
 
-Her iki telefonda aynı sunucu ve veritabanını seçin. Evdeki telefona geçerken önce yanınızdaki telefonda, sonra evdekinde **Eşitle** düğmesine basın. İkinci telefonun kullanmadığınız süre boyunca ilerlemiş sayacını sıfırlayın. Çevrimdışı kayıtlar da sonraki eşitlemede kendi tarihlerine gider.
+İki telefonda aynı sunucu ve veritabanını seçin. İlk telefonda **Eşitle**, ardından **Telefon → Web** kullanın. İkinci telefonda **Eşitle**, ardından **Web → Telefon** seçin. Aynı süreyi yalnızca devam ettiğiniz cihazda kaydedin. Sayaçlar aktarım sonrasında bağımsız ilerler. Bir sonraki cihaz değişiminde tekrar aktarın. Çevrimdışı kayıtlar sonraki eşitlemede kendi tarihlerine gider.
 
 - Bir cihazın aynı işlemi yeniden göndermesi ikinci kez sayılmaz. İki bağımsız işlem farklıdır. Aynı konudaki bitişik veya ayrı zaman aralıkları toplanır. Aynı konu ve gün için kayıtlı bir aralıkla kesişen mobil süre eklemesi **Bekleyenler** ekranında onay bekler. **Telefonu uygula** kesişen süreyi de ekler. **Sunucuyu al** o gün o konu için bekleyen tüm yerel adımları ve henüz gönderilmemiş ekleri kaldırır.
 - Farklı konulardaki eşzamanlı işler veya yalnızca toplam süresi elle yazılan kayıtlar bu aralık denetimine girmez. Not, durum ve silme çakışmalarında iki sürümü kontrol edin. Her cihazın saati doğru olmalıdır.
-- Bilgisayara dönünce yüzen panelde **Geçmiş** düğmesinin solundaki **Sıfırla** ile web sayacını onaylayarak baştan başlatın. Bu sayaç aynı veritabanının bütün web sekmelerinde ortaktır. İşlem kayıtları, eski geçmişi veya telefon sayaçlarını değiştirmez. Onay beklerken sayaç zaten değiştiyse eski işlem reddedilir.
+- Süreyi tamamen bırakmak istediğinizde yüzen panelde **Geçmiş** düğmesinin solundaki **Sıfırla** ile web sayacını onaylayarak baştan başlatabilirsiniz. İşlem kayıtları, eski geçmişi veya telefon sayaçlarını değiştirmez. Onay beklerken sayaç zaten değiştiyse eski işlem reddedilir.
 
 ### Metin ve dosya paylaşımı
 
@@ -265,7 +276,7 @@ Her metin (UTF-8, en fazla 64 KiB) veya dosya (boyutu bilinen, boş olmayan, en 
 - **Ayarlar → Alarm ayarları** ile süreyi seçin. Android 13 ve üzerinde bildirim iznini verin. Android 12 ve üzerinde kesin alarm erişimini isteğe bağlı açabilirsiniz.
 - **Ses ve titreşim** telefonun bildirim kanalı ayarlarını açar. Bildirim sesi, sessiz mod ve Rahatsız Etmeyin ayarları geçerlidir. Hatırlatma bir bildirim sesi çalar ve belirlenen aralıkla yinelenir. Açık kalan bir siren veya TTS yoktur.
 - **Turu sustur** bir sonraki süre eklemesine veya sayaç sıfırlamasına kadar sessize alır. Yalnızca seçili profil alarm üretir. Samsung'da gerekirse uygulamayı derin uyku listesinden çıkarın. Güç tasarrufu, Android'in uyku kotaları ve zorla durdurma hatırlatmayı veya arka plan işini geciktirebilir.
-- Bugünün sınırı, sunucunun saat diliminde gece yarısıdır. Telefonun tarihi doğru olmalıdır. O ana kadar kaydedilmiş bütün işlemler özgün tarihleriyle korunur. Henüz bir konuya atanmamış dünün süresi bugüne taşınmaz. Telefon sayacı ile masaüstü sayacı bağımsızdır. Aynı zaman aralığını iki cihazdan girerseniz toplamlar artar.
+- Bugünün sınırı, sunucunun saat diliminde gece yarısıdır. Telefonun tarihi doğru olmalıdır. O ana kadar kaydedilmiş bütün işlemler özgün tarihleriyle korunur. Normal telefon sayacı gece yarısı yeniden başlar. Web’den alınan veya elle seçilen başlangıç gece yarısını aşabilir. Örneğin 23:55–00:10 aralığını bir konuya eklerseniz önceki güne 5, yeni güne 10 dakika yazılır. Mobil istemci günleri takvim tarihine göre ayırır. Web’de özel gün sınırı kullanıyorsanız kayıt tarihleri farklı olabilir. Aynı zaman aralığını iki cihazdan girerseniz toplamlar artar.
 - Bugünkü toplam, kayıt sürelerinin toplamıdır. Çakışan süreler bu toplamda iki kez yer alabilir. Elle toplam düzenlemek mevcut saat aralıklarını yeniden oluşturmaz.
 - Bekleyen ekler uygulama alanına şifreli kopyalanır. Sınır dosya başına 8 MiB veya sunucunun daha düşük olan sınırıdır. Başarılı aktarım sonrası telefonun uygulama kopyası silinir. Asıl dosya yerinde kalır. Sunucudaki ekler Web ekranından açılır.
 - **Bekleyenler** eski günleri de içerir. Sunucu aynı işlemi tekrar alınca süreyi veya eki ikinci kez eklemez. Farklı cihazlardaki yalnızca süre ekleyen değişiklikler aynı kayda eklenebilir. Çakışan düzenlemelerde iki sürümü inceleyin. **Sunucuyu al** o kaydın bekleyen yerel işlemlerini ve eklerini siler. **Telefonu uygula** bekleyen adımları son sunucu kaydına uygular. Silme de bu adımlardan biri olabilir.

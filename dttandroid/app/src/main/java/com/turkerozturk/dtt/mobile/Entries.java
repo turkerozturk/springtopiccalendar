@@ -84,10 +84,12 @@ final class Entries {
     private void oneTopic(String id, String name) {
         Journal j = a.journal;
         long end = System.currentTimeMillis();
-        long start = Journal.idleStart(j.clock().optLong("since"), end, j.zone());
+        long start = Journal.idleStart(j.clock(), end, j.zone());
         long amount = (end - start) / 1000;
         if (amount <= 0) { a.toast(a.getString(R.string.too_soon)); return; }
-        a.confirm(a.getString(R.string.assign_time, Times.hms(amount), name), () -> {
+        String question = a.getString(R.string.assign_time, Times.hms(amount), name);
+        if (start < Journal.idleStart(start, end, j.zone())) question += "\n" + a.getString(R.string.idle_split_days);
+        a.confirm(question, () -> {
             try {
                 LinkedHashMap<String, Long> share = new LinkedHashMap<>();
                 share.put(id, amount);
@@ -319,12 +321,13 @@ final class Entries {
     void split() {
         Journal journal = a.journal;
         long end = System.currentTimeMillis();
-        long since = Journal.idleStart(journal.clock().optLong("since"), end, journal.zone());
+        long since = Journal.idleStart(journal.clock(), end, journal.zone());
         long total = (end - since) / 1000;
         if (total <= 0) { a.toast(a.getString(R.string.too_soon)); return; }
         LinkedHashSet<String> picked = new LinkedHashSet<>();
         LinearLayout body = a.inset(16);
         a.info(body, a.getString(R.string.pick_multiple));
+        if (since < Journal.idleStart(since, end, journal.zone())) a.info(body, a.getString(R.string.idle_split_days));
         EditText filter = search(body);
         AlertDialog dialog = a.dialog(a.getString(R.string.split_title, Times.hms(total)), body, a.getString(R.string.split), d -> {
             if (picked.isEmpty() || picked.size() > Math.min(total, 30)) {

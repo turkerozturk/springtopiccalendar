@@ -7,6 +7,8 @@ import com.turkerozturk.dtt.component.AppTimeZoneProvider;
 import com.turkerozturk.dtt.mobile.MobileSync.Change;
 import com.turkerozturk.dtt.mobile.MobileSync.Kind;
 import com.turkerozturk.dtt.mobile.MobileSync.Reply;
+import com.turkerozturk.dtt.helper.TimerDaySettings;
+import com.turkerozturk.dtt.service.IdleClock;
 import com.turkerozturk.dtt.service.TopicService;
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.BeforeEach;
@@ -184,5 +186,96 @@ class MobileSyncTest {
         assertEquals(180, adjacent.current().seconds());
         assertTrue(service.apply(id, current, null, false).overlap());
         assertTrue(service.apply(id, add(adjacent.revision(), START + 60_000), null, false).applied());
+    }
+
+    private IdleHandoff handoff(long start) {
+        db.update("UPDATE idle_clock SET idle_since=?", start);
+        var clock = new IdleClock(db, new TimerDaySettings(null, null, null) {
+            @Override public DayBoundary current() { return new DayBoundary(ZONE, java.time.LocalTime.MIDNIGHT); }
+        });
+        return new IdleHandoff(service, clock);
+    }
+
+    private IdleHandoff.Contact phone(UUID device, long since, UUID receipt) {
+        return new IdleHandoff.Contact(device, since, System.currentTimeMillis(), ZONE.getId(), receipt, receipt != null);
+    }
+
+    @Test void phoneCanReplaceHoursWithEightMinutesFortyWithoutWritingAnyTime() {
+        long now = System.currentTimeMillis(), web = now - 7200000, mobile = now - 520000;
+        var h = handoff(web);
+        var request = new IdleHandoff.Publish(mobile, now, ZONE.getId(), web);
+        assertThrows(ResponseStatusException.class, () -> h.publish("other", request));
+        assertThrows(ResponseStatusException.class, () ->
+                h.publish(id, new IdleHandoff.Publish(mobile, now + 60000, ZONE.getId(), web)));
+        assertThrows(ResponseStatusException.class, () ->
+                h.publish(id, new IdleHandoff.Publish(mobile, now, "UTC", web)));
+        var adopted = tx.execute(status -> h.publish(id, request));
+        assertEquals(mobile, adopted.since());
+        assertEquals(mobile, h.directory().clock().since());
+        assertEquals(HttpStatus.CONFLICT, assertThrows(ResponseStatusException.class, () -> h.publish(id, request)).getStatusCode());
+        assertEquals(0, db.queryForObject("SELECT count(*) FROM entries", Integer.class));
+        assertEquals(0, db.queryForObject("SELECT count(*) FROM idle_time_history", Integer.class));
+    }
+
+    @Test void webWaitsForCommitFromTheSelectedPhoneAndRejectsStaleClocks() {
+        long now = System.currentTimeMillis(), web = now - 520000, mobile = now - 7200000;
+        UUID one = UUID.randomUUID(), two = UUID.randomUUID();
+        var h = handoff(web);
+        assertNull(h.contact(id, phone(one, mobile, null)).offer());
+        h.contact(id, phone(two, mobile, null));
+        assertEquals(2, h.directory().phones().size());
+        var send = new IdleHandoff.Send(id, one, mobile, web);
+        var ticket = h.send(send).ticket();
+        assertEquals(ticket, h.send(send).ticket());
+        assertNull(h.contact(id, phone(two, web, ticket)).offer());
+        var message = h.contact(id, phone(one, mobile, null));
+        assertEquals(ticket, message.offer().ticket());
+        assertEquals(mobile, message.offer().expected());
+        assertEquals(web, message.clock().since());
+        assertEquals(IdleHandoff.Outcome.WAITING, h.status(ticket).outcome());
+        assertNull(h.contact(id, phone(one, web, ticket)).offer());
+        assertEquals(IdleHandoff.Outcome.SAVED, h.status(ticket).outcome());
+        assertThrows(ResponseStatusException.class, () -> h.send(send));
+
+        h.contact(id, phone(one, mobile, null));
+        var next = h.send(send).ticket();
+        assertNull(h.contact(id, phone(one, mobile + 1000, null)).offer());
+        assertEquals(IdleHandoff.Outcome.DECLINED, h.status(next).outcome());
+        h.contact(id, phone(one, mobile, null));
+        var last = h.send(send).ticket();
+        db.update("UPDATE idle_clock SET idle_since=?", web + 3000);
+        assertNull(h.contact(id, phone(one, mobile, null)).offer());
+        assertEquals(IdleHandoff.Outcome.DECLINED, h.status(last).outcome());
+        assertEquals(IdleHandoff.Outcome.EXPIRED, h.status(UUID.randomUUID()).outcome());
+    }
+
+    @Test void neitherDirectionCanOfferAnAlreadyRecordedInterval() {
+        var h = handoff(START - 1000);
+        submit(add("new", START), null);
+        var device = UUID.randomUUID();
+        var web = h.contact(id, phone(device, START + 100000, null)).clock();
+        assertFalse(web.available());
+        assertEquals(START + 90000, web.recordedUntil());
+        assertEquals(HttpStatus.UNPROCESSABLE_ENTITY, assertThrows(ResponseStatusException.class,
+                () -> h.send(new IdleHandoff.Send(id, device, START + 100000, web.since()))).getStatusCode());
+        assertEquals(HttpStatus.UNPROCESSABLE_ENTITY, assertThrows(ResponseStatusException.class,
+                () -> h.publish(id, new IdleHandoff.Publish(START, web.now(), web.zone(), web.since()))).getStatusCode());
+        assertEquals(web.since(), h.directory().clock().since());
+        assertTrue(h.publish(id, new IdleHandoff.Publish(START + 90000, web.now(), web.zone(), web.since())).available());
+    }
+
+    @Test void splitMidnightPreservesExactBoundsAndOldRetrySemantics() throws IOException {
+        var first = new Change(UUID.randomUUID().toString(), 1, DAY.minusDays(1), "new",
+                Kind.ADD, null, null, 1L, START - 1750, null);
+        var second = new Change(UUID.randomUUID().toString(), 1, DAY, "new",
+                Kind.ADD, null, null, 3L, START, null);
+        var reply = service.apply(id, first, null, true, START);
+        assertEquals(reply, service.apply(id, first, null, true, START));
+        assertThrows(ResponseStatusException.class, () -> service.apply(id, first, null, true, START - 1));
+        assertThrows(ResponseStatusException.class, () -> service.apply(id, second, null, true, START + 2000));
+        assertTrue(service.apply(id, second, null, true, START + 2250).applied());
+        assertEquals(java.util.List.of(START, START + 2250),
+                db.queryForList("SELECT ended_at FROM entry_time_intervals ORDER BY started_at", Long.class));
+        assertEquals(4, db.queryForObject("SELECT sum(duration_seconds) FROM entries", Integer.class));
     }
 }

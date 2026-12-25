@@ -57,6 +57,7 @@ class IdleClockTest {
         timers.start(2, timed, days.cutoff());
         assertNull(idle.state().since());
         assertThrows(ResponseStatusException.class, () -> idle.reset(start + 10_000));
+        assertThrows(ResponseStatusException.class, () -> idle.adopt(start + 10_000, start + 20_000));
         assertThrows(ResponseStatusException.class, () -> idle.claim(new IdleClock.Claim(start + 10_000, start + 20_000)));
         timers.stop(timed);
         Long resumed = idle.state().since();

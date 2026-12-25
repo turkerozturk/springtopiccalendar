@@ -3,6 +3,7 @@
     background: var(--bs-warning-bg-subtle) !important;
 }
 
+#idle-handoff,
 #idle-sounds {
     width: min(26rem, 96vw);
     max-height: 92dvh;
@@ -10,5 +11,9 @@
     overflow-y: auto;
     pointer-events: auto;
 }
+#idle-handoff::backdrop,
 #idle-sounds::backdrop { background: rgb(0 0 0 / 35%); }
 #dtt-idle [data-open-sounds] { font-size: 1rem; line-height: 1.25; min-width: 2rem; }
+#dtt-idle .btn-sm { padding-inline: .28rem; }
+#dtt-idle > .gap-1 { gap: .16rem !important; }
+#dtt-idle [data-idle-handoff] { min-width: 1.85rem; font-size: 1rem; line-height: 1.25; }

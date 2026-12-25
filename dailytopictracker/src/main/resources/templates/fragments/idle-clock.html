@@ -1,6 +1,6 @@
 <th:block xmlns:th="http://www.thymeleaf.org" th:fragment="panel">
-    <link rel="stylesheet" th:href="@{/css/idle-clock.css(v=3)}">
-    <aside id="dtt-idle" class="bg-body border rounded shadow-sm p-2" th:aria-label="#{idle.panel.title}" hidden
+    <link rel="stylesheet" th:href="@{/css/idle-clock.css(v=4)}">
+    <aside id="dtt-idle" class="bg-body border rounded shadow-sm py-2 px-1" th:aria-label="#{idle.panel.title}" hidden
            th:with="browserScope=${@countdownSettings.browserScope()}, idleMinutes=${@idleSettings.minutes()},
                     sounds=${@idleSettings.sounds()}"
            th:data-url="@{/entry-timers/idle}" th:data-scope="${browserScope}"
@@ -8,7 +8,7 @@
            th:data-alarm="@{/alarm-sounds/clip/default.wav}" th:data-speech="@{/voice/idle-reminder}"
            th:data-alarm-on="${sounds.alarm}" th:data-speech-on="${sounds.speech and sounds.speechAvailable}"
            th:data-alarm-volume="${sounds.alarmVolume}" th:data-speech-volume="${sounds.speechVolume}">
-        <div class="d-flex flex-wrap align-items-center gap-2">
+        <div class="d-flex flex-wrap align-items-center gap-1">
             <span data-idle-label><span th:text="#{idle.panel.title}">Idle</span> <output class="font-monospace" aria-live="off" data-idle-time>00:00:00</output></span>
             <button type="button" class="btn btn-sm btn-outline-primary" data-idle-add disabled
                     th:aria-label="#{idle.panel.add}" th:title="#{idle.panel.add}">+</button>
@@ -16,6 +16,8 @@
                     th:title="#{idle.sounds.title}" th:aria-label="#{idle.sounds.title}">&#9835;</button>
             <button type="button" class="btn btn-sm btn-outline-danger" data-music-stop hidden th:text="#{idle.music.stop}"></button>
             <button type="button" class="btn btn-sm btn-outline-secondary" data-idle-mute hidden th:text="#{idle.panel.mute}">Mute reminder</button>
+            <button type="button" class="btn btn-sm btn-outline-secondary" data-idle-handoff aria-haspopup="dialog"
+                    th:title="#{idle.share.title}" th:aria-label="#{idle.share.title}">⇄</button>
             <button type="button" class="btn btn-sm btn-outline-secondary" disabled data-idle-reset
                     th:data-confirm="#{idle.panel.reset.confirm}" th:data-failure="#{idle.panel.reset.failure}"
                     th:text="#{idle.panel.reset}">Reset</button>
@@ -25,6 +27,29 @@
         <div data-idle-saved hidden role="status" class="small mt-1 text-success"></div>
         <div data-music-error hidden role="status" class="small mt-1 text-danger" th:text="#{idle.music.empty}"></div>
     </aside>
+    <dialog id="idle-handoff" class="bg-body text-body border rounded-3 shadow p-3 text-start"
+            aria-labelledby="idle-handoff-title" th:data-url="@{/entry-timers/idle/phones}"
+            th:data-confirm="#{idle.share.confirm}" th:data-send="#{idle.share.send}"
+            th:data-waiting="#{idle.share.waiting}" th:data-saved="#{idle.share.saved}"
+            th:data-declined="#{idle.share.declined}" th:data-expired="#{idle.share.expired}"
+            th:data-error="#{idle.share.error}" th:data-overlap="#{idle.share.overlap}">
+        <div class="d-flex gap-2 align-items-center mb-2">
+            <h2 class="h5 me-auto mb-0" id="idle-handoff-title" th:text="#{idle.share.title}"></h2>
+            <button type="button" class="btn-close" th:aria-label="#{idle.sounds.close}" data-close></button>
+        </div>
+        <div class="d-flex align-items-center justify-content-between gap-2">
+            <span th:text="#{idle.share.web}"></span>
+            <strong class="font-monospace fs-5" data-elapsed></strong>
+        </div>
+        <div class="small text-body-secondary mb-3">
+            <span th:text="#{idle.share.start}"></span> <span data-start></span>
+        </div>
+        <div class="d-grid gap-2" data-phones></div>
+        <p class="small mt-2 mb-1" data-guide th:text="#{idle.share.guide}"></p>
+        <div role="status" class="small fw-semibold mt-2" data-result></div>
+        <button type="button" class="btn btn-sm btn-outline-secondary mt-3" data-retry hidden
+                th:text="#{idle.share.retry}"></button>
+    </dialog>
     <dialog id="idle-sounds" class="bg-body text-body border rounded-3 shadow p-3 text-start" aria-labelledby="idle-sounds-title"
             th:data-url="@{/voice/idle-sounds}" th:data-music="@{/voice/idle-music}" th:data-empty="#{idle.music.empty}"
             th:data-error="#{idle.sounds.error}" th:data-saved="#{idle.sounds.saved}">
@@ -62,5 +87,6 @@
         </div>
     </dialog>
     <script defer th:src="@{/js/idle-sounds.js}"></script>
-    <script defer th:src="@{/js/idle-clock.js(v=7)}"></script>
+    <script defer th:src="@{/js/idle-clock.js(v=8)}"></script>
+    <script defer th:src="@{/js/idle-handoff.js}"></script>
 </th:block>

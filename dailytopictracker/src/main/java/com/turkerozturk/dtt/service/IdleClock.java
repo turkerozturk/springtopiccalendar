@@ -18,6 +18,40 @@ public class IdleClock {
 
     public record Target(long id, String name) {}
     public record State(Long since, long serverNow, Long nextBoundary, Target lastTarget) {}
+    public record Snapshot(Long since, long now, long recordedUntil, String zone) {
+        public boolean available() { return since != null && since >= recordedUntil; }
+    }
+
+    // A hand-off carries an instant. Do not expose the last topic (or any entry data) to peers.
+    @Transactional(readOnly = true)
+    public Snapshot snapshot() {
+        var state = state();
+        long recorded = jdbc.queryForObject("""
+                SELECT coalesce(max(ended_at), 0) FROM entry_time_intervals WHERE started_at < ?
+                """, Long.class, state.serverNow());
+        return new Snapshot(state.since(), state.serverNow(), recorded, days.current().zone().getId());
+    }
+
+    // Compare both clocks against the persisted intervals under the same write lock.
+    @Transactional
+    public Snapshot adopt(long expected, long incoming) {
+        long now = System.currentTimeMillis();
+        if (incoming <= 0 || incoming > now) throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
+        if (jdbc.update("""
+                UPDATE idle_clock SET idle_since = ?
+                WHERE id = 1 AND idle_since = ? AND idle_since <= ?
+                  AND NOT EXISTS (SELECT 1 FROM entry_stopwatches WHERE keep_idle = 0)
+                  AND NOT EXISTS (SELECT 1 FROM countdown_reservation WHERE keep_idle = 0 AND expires_at > ?)
+                  AND NOT EXISTS (SELECT 1 FROM entry_time_intervals WHERE started_at < ? AND ended_at > ?)
+                """, incoming, expected, now, now, now, incoming) != 1) {
+            if (incoming < snapshot().recordedUntil()) throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY);
+            throw new ResponseStatusException(HttpStatus.CONFLICT);
+        }
+        var next = snapshot();
+        if (!next.available()) throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY);
+        return next;
+    }
+
     public record Claim(long since, long through) {}
 
     public State state() {
