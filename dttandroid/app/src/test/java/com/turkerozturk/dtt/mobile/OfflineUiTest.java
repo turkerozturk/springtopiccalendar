@@ -201,4 +201,116 @@ public class OfflineUiTest {
         assertTrue(a.journal.pending().isEmpty());
         controller.pause().stop().destroy();
     }
+
+    private static void settle() {
+        org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper())
+                .idleFor(360, java.util.concurrent.TimeUnit.MILLISECONDS);
+    }
+
+    private static boolean protectedWindow(android.view.Window window) {
+        return (window.getAttributes().flags & WindowManager.LayoutParams.FLAG_SECURE) != 0;
+    }
+
+    private static void setupMenu() throws Exception {
+        var vault = TestVault.fresh();
+        vault.put("active", obj("profile", "home"));
+        vault.put("server/home", obj("name", "Home", "zone", "Europe/Istanbul"));
+        vault.put("clock/home", obj("since", System.currentTimeMillis() - 120000));
+        vault.put("catalog/home", FoodTest.menu());
+    }
+
+    @Test public void screenshotsAndFiltersArePersistentAndOnlyHidePickers() throws Exception {
+        setupMenu();
+        var controller = Robolectric.buildActivity(MainActivity.class).setup();
+        MainActivity a = controller.get();
+        assertTrue(protectedWindow(a.getWindow()));
+        click(a.root, a.getString(R.string.new_entry));
+        AlertDialog picker = dialog();
+        assertTrue(protectedWindow(picker.getWindow()));
+        click(picker.getWindow().getDecorView(), a.getString(R.string.filters_active));
+        View settings = dialog().getWindow().getDecorView();
+        assertTrue(((android.widget.CheckBox) find(settings, a.getString(R.string.title_only))).isChecked());
+        click(settings, a.getString(R.string.title_only));
+        click(settings, a.getString(R.string.starts_with));
+        click(settings, a.getString(R.string.include_food));
+        ok();
+        assertNull(find(picker.getWindow().getDecorView(), "Yoğurt"));
+        assertNotNull(find(picker.getWindow().getDecorView(), "Walk"));
+        picker.dismiss();
+        a.show(MainActivity.SETTINGS);
+        click(a.root, a.getString(R.string.screenshots));
+        assertFalse(protectedWindow(a.getWindow()));
+        controller.pause().stop().destroy();
+        controller = Robolectric.buildActivity(MainActivity.class).setup();
+        a = controller.get();
+        assertFalse(protectedWindow(a.getWindow()));
+        ((Button) ReflectionHelpers.getField(a, "counter")).performClick();
+        picker = dialog();
+        assertFalse(protectedWindow(picker.getWindow()));
+        assertNull(find(picker.getWindow().getDecorView(), "Yoğurt"));
+        click(picker.getWindow().getDecorView(), a.getString(R.string.filters_active));
+        settings = dialog().getWindow().getDecorView();
+        assertFalse(((android.widget.CheckBox) find(settings, a.getString(R.string.title_only))).isChecked());
+        assertTrue(((android.widget.CheckBox) find(settings, a.getString(R.string.starts_with))).isChecked());
+        assertFalse(((android.widget.CheckBox) find(settings, a.getString(R.string.include_food))).isChecked());
+        dialog().dismiss();
+        picker.dismiss();
+        a.show(MainActivity.SETTINGS);
+        click(a.root, a.getString(R.string.screenshots));
+        assertTrue(protectedWindow(a.getWindow()));
+        controller.pause().stop().destroy();
+    }
+
+    @Test public void typePlanSwitchTabsCommitAndAddMoreFromRegularEntry() throws Exception {
+        setupMenu();
+        var controller = Robolectric.buildActivity(MainActivity.class).setup();
+        MainActivity a = controller.get();
+        click(a.root, a.getString(R.string.food_tab));
+        String lines = "yogurt a40\nyoğurt b50";
+        editor(a.root).setText(lines);
+        click(a.root, a.getString(R.string.tab_today));
+        assertTrue(a.journal.pending().isEmpty());
+        click(a.root, a.getString(R.string.food_tab));
+        assertEquals(lines, editor(a.root).getText().toString());
+        settle();
+        click(a.root, a.getString(R.string.food_commit));
+        assertTrue(a.journal.pending().isEmpty());
+        ok();
+        settle();
+        String date = a.journal.today();
+        assertEquals("", a.journal.foodPlan());
+        assertEquals("a40+b50", Journal.view(a.journal.day(date).optJSONObject("1")).optString("note"));
+        assertEquals(1, a.journal.pending().size());
+        a.show(MainActivity.TODAY);
+        a.editor.edit("1", date);
+        View body = dialog().getWindow().getDecorView();
+        editor(body).setText("15");
+        ok();
+        assertEquals("a40+b50+15", Journal.view(a.journal.day(date).optJSONObject("1")).optString("note"));
+        controller.pause().stop().destroy();
+    }
+
+    @Test public void foodPickerResolvesDuplicateNamesAndCommitsJustOneLine() throws Exception {
+        setupMenu();
+        var controller = Robolectric.buildActivity(MainActivity.class).setup();
+        MainActivity a = controller.get();
+        click(a.root, a.getString(R.string.food_tab));
+        editor(a.root).setText("elma 100\nyoğurt 40");
+        settle();
+        assertFalse(find(a.root, a.getString(R.string.food_commit)).isEnabled());
+        click(a.root, a.getString(R.string.food_fix));
+        View results = dialog().getWindow().getDecorView();
+        click(results, "Elma  ·  60 kcal / 100 g\n—  ·  #3");
+        assertEquals("100", editor(dialog().getWindow().getDecorView()).getText().toString());
+        ok();
+        settle();
+        assertTrue(find(a.root, a.getString(R.string.food_commit)).isEnabled());
+        click(a.root, "＋");
+        ok();
+        settle();
+        assertEquals("yoğurt 40", a.journal.foodPlan());
+        assertEquals("3", a.journal.pending().get(0).topic);
+        assertEquals(1, a.journal.pending().size());
+        controller.pause().stop().destroy();
+    }
 }

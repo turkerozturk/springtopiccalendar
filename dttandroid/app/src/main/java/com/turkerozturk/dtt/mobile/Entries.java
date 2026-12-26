@@ -108,13 +108,27 @@ final class Entries {
         LinearLayout body = a.inset(18);
         a.info(body, date + "  ·  " + (a.catalog.topics.containsKey(id) ? a.catalog.topics.get(id).path : "#" + id));
         Spinner status = new Spinner(a);
-        int oldStatus = before.optInt("status");
+        boolean food = a.catalog.foods.containsKey(id);
+        int oldStatus = food && value == null ? 1 : before.optInt("status");
         boolean unknown = oldStatus < 0 || oldStatus >= states.length;
         String[] choices = unknown ? new String[]{states[0], states[1], states[2], state(oldStatus)} : states;
         status.setAdapter(new ArrayAdapter<>(a, android.R.layout.simple_spinner_dropdown_item, choices));
         status.setSelection(unknown ? states.length : oldStatus);
         body.addView(status, -1, a.dp(50));
-        EditText note = a.input(body, a.getString(R.string.entry_note), before.optString("note"), true);
+        EditText amount = food ? a.input(body, a.getString(R.string.food_extra), "", false) : null;
+        if (food) {
+            amount.setHint("50   ·   b50   ·   2x30");
+            String old = Food.first(before.optString("note"));
+            if (!old.isEmpty()) a.info(body, a.getString(R.string.food_previous, old));
+        }
+        LinearLayout notes = a.column();
+        EditText note = a.input(notes, a.getString(R.string.entry_note), before.optString("note"), true);
+        if (food) {
+            notes.setVisibility(View.GONE);
+            body.addView(a.soft(a.getString(R.string.food_edit_note), () ->
+                    notes.setVisibility(notes.getVisibility() == View.VISIBLE ? View.GONE : View.VISIBLE)), -1, -2);
+        }
+        body.addView(notes, -1, -2);
         EditText duration = a.input(body, a.getString(R.string.duration), Times.hms(before.optLong("seconds")), false);
         duration.setInputType(InputType.TYPE_CLASS_DATETIME | InputType.TYPE_DATETIME_VARIATION_TIME);
         a.info(body, a.getString(R.string.duration_tip));
@@ -130,6 +144,15 @@ final class Entries {
             if (seconds != before.optLong("seconds")) set(update, "seconds", seconds);
             int choice = status.getSelectedItemPosition();
             if (choice >= 0 && choice < states.length && choice != oldStatus) set(update, "status", choice);
+            if (amount != null && !amount.getText().toString().trim().isEmpty()) {
+                var serving = Food.input(amount.getText().toString());
+                if (serving == null) throw Issue.FOOD_AMOUNT.invalid();
+                Food.check(text, serving.expression);
+                // Pure additions can safely retry after a second device adds another serving.
+                if (update.length() == 1) update = obj("kind", "FOOD", "note", serving.expression);
+                else set(update, "note", Food.append(text, serving.expression));
+            }
+            if (food && value == null && "SET".equals(update.optString("kind"))) set(update, "status", choice);
             if (update.length() > 1 || value == null) j.edit(date, id, Journal.version(slot), update);
             dialog.dismiss();
             a.changed();
@@ -203,13 +226,21 @@ final class Entries {
         List<Catalog.Topic> matching = new ArrayList<>();
         class Page {
             int shown;
-            boolean titles, prefix;
-            String category = "";
+            final JSONObject prefs = choose == null ? a.journal.filters() : obj();
+            boolean titles = prefs.optBoolean("titles", true), prefix = prefs.optBoolean("prefix");
+            boolean food = prefs.optBoolean("food", true);
+            String category = prefs.optString("category");
+
+            void label() {
+                options.setText(titles || prefix || !category.isEmpty() || !food
+                        ? R.string.filters_active : R.string.filter_options);
+            }
 
             void settings() {
                 LinearLayout body = a.inset(16);
                 CheckBox only = a.check(body, a.getString(R.string.title_only), titles);
                 CheckBox start = a.check(body, a.getString(R.string.starts_with), prefix);
+                CheckBox include = choose == null ? a.check(body, a.getString(R.string.include_food), food) : null;
                 List<String> choices = new ArrayList<>(a.catalog.categories.values());
                 if (a.catalog.topics.keySet().stream().anyMatch(id -> id.startsWith("-"))) choices.add("Uncategorized");
                 choices.add(0, a.getString(R.string.category_all));
@@ -222,7 +253,11 @@ final class Entries {
                     prefix = start.isChecked();
                     int index = spinner.getSelectedItemPosition();
                     category = index <= 0 ? "" : choices.get(index);
-                    options.setText(titles || prefix || index > 0 ? R.string.filters_active : R.string.filter_options);
+                    if (include != null) {
+                        food = include.isChecked();
+                        a.journal.filters(titles, prefix, category, food);
+                    }
+                    label();
                     d.dismiss();
                     refresh(filter.getText().toString());
                 });
@@ -240,7 +275,7 @@ final class Entries {
                     if (selected != null) {
                         selected.add(id);
                         category = "";
-                        options.setText(titles || prefix ? R.string.filters_active : R.string.filter_options);
+                        label();
                         refresh(name);
                     } else {
                         if (dialog != null) dialog.dismiss();
@@ -259,6 +294,7 @@ final class Entries {
                 for (Catalog.Topic t : a.catalog.topics.values()) {
                     if (choose != null && t.id.startsWith("-")) continue;
                     if (t.title.trim().equalsIgnoreCase(trimmed)) exact = true;
+                    if (!food && a.catalog.foods.containsKey(t.id)) continue;
                     if (Catalog.match(t, terms, prefix ? folded : "", titles, category)) matching.add(t);
                 }
                 create.setEnabled(!exact && !folded.isEmpty());
@@ -312,6 +348,9 @@ final class Entries {
             }
         }
         Page page = new Page();
+        if (!a.catalog.categories.containsValue(page.category) && !("Uncategorized".equals(page.category) &&
+                a.catalog.topics.keySet().stream().anyMatch(id -> id.startsWith("-")))) page.category = "";
+        page.label();
         options.setOnClickListener(v -> page.settings());
         create.setOnClickListener(v -> page.create());
         a.watch(filter, page::refresh);

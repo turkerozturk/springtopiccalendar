@@ -21,10 +21,12 @@ import java.util.Locale;
 import static com.turkerozturk.dtt.mobile.Json.*;
 
 public final class MainActivity extends Screen {
-    static final int TODAY = 0, TOPICS = 1, NOTE = 2, WEB = 3, SETTINGS = 4, QUEUE = 5;
+    static final int TODAY = 0, TOPICS = 1, NOTE = 2, WEB = 3, SETTINGS = 4, QUEUE = 5, FOOD = 6;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private static final int[] TABS = {R.string.tab_today, R.string.tab_topics, R.string.tab_note,
             R.string.tab_web, R.string.tab_settings};
+    private static final int[] NAV = {TODAY, FOOD, TOPICS, NOTE, WEB, SETTINGS};
+    private FoodPage food;
     private int tab;
     private boolean resumed, syncing;
     EditText scratch;
@@ -125,6 +127,7 @@ public final class MainActivity extends Screen {
     }
 
     @Override protected void onSaveInstanceState(Bundle out) {
+        if (food != null) food.flush();
         super.onSaveInstanceState(out);
         out.putInt("tab", tab);
         editor.saveState(out);
@@ -145,6 +148,7 @@ public final class MainActivity extends Screen {
             if (!journal.profile.equals(Journal.active(vault))) bind();
             if (paired()) IdleAlarm.reschedule(this);
             if (tab == TODAY || tab == SETTINGS || tab == QUEUE) show(tab);
+            else if (tab == FOOD && paired()) refreshFood();
             handler.post(tick);
             if (paired() && journal.config().optBoolean("auto")) sync(false, false);
         } catch (RuntimeException problem) {
@@ -166,6 +170,7 @@ public final class MainActivity extends Screen {
 
     @Override protected void onPause() {
         resumed = false;
+        if (food != null) food.flush();
         steps.detach();
         handler.removeCallbacks(tick);
         saveScratch();
@@ -183,6 +188,8 @@ public final class MainActivity extends Screen {
                 if (counter != null) updateCounter(System.currentTimeMillis());
                 if (clockPanel != null) clockPanel.tick(since);
             }
+            if (tab == FOOD && paired() && (generation != Sync.generation || !shownDay.equals(LocalDate.now(activeZone).toString())))
+                refreshFood();
             handler.postDelayed(this, 1000);
         }
     };
@@ -203,12 +210,27 @@ public final class MainActivity extends Screen {
         });
     }
 
+    private void refreshFood() {
+        if (food == null || food.journal != journal) { show(FOOD); return; }
+        if (generation != Sync.generation) catalog = new Catalog(journal.catalog());
+        generation = Sync.generation;
+        activeZone = journal.zone();
+        shownDay = journal.today();
+        food.refresh();
+    }
+
+    private int label(int page) {
+        return page == QUEUE ? R.string.queue : page == FOOD ? R.string.food_tab : TABS[page];
+    }
+
     void show(int page) {
         if (page == WEB) {
+            if (food != null) food.flush();
             if (!paired()) toast(getString(R.string.server_first));
             else startActivity(new Intent(this, BrowserActivity.class));
             return;
         }
+        if (food != null) { food.close(); food = null; }
         saveScratch();
         steps.detach();
         scratch = null;
@@ -221,7 +243,7 @@ public final class MainActivity extends Screen {
         LinearLayout bar = row();
         bar.setPadding(dp(15), dp(6), dp(10), dp(6));
         LinearLayout labels = column();
-        labels.addView(text("DTT   /   " + getString(page == QUEUE ? R.string.queue : TABS[page]), 19, PAPER, true));
+        labels.addView(text("DTT   /   " + getString(label(page)), 19, PAPER, true));
         String name = paired() ? journal.config().optString("name") : getString(R.string.no_server);
         summary = text(name, 13, LIGHT, false);
         summary.setSingleLine();
@@ -245,10 +267,10 @@ public final class MainActivity extends Screen {
         grow(root, scroll);
         LinearLayout nav = row();
         nav.setPadding(dp(4), dp(5), dp(4), dp(5));
-        for (int i = 0; i < TABS.length; i++) {
-            int target = i;
-            Button b = button(getString(TABS[i]), i == page ? LIGHT : DEEP, i == page ? DEEP : PAPER, () -> show(target));
-            b.setTextSize(13);
+        for (int target : NAV) {
+            if (target == FOOD && !paired()) continue;
+            Button b = button(getString(label(target)), target == page ? LIGHT : DEEP, target == page ? DEEP : PAPER, () -> show(target));
+            b.setTextSize(width < 400 ? 12 : 13);
             b.setPadding(0, dp(4), 0, dp(4));
             grow(nav, b);
         }
@@ -256,6 +278,12 @@ public final class MainActivity extends Screen {
         if (page == NOTE) notes();
         else if (page == SETTINGS || !paired()) settings.render();
         else if (page == QUEUE) editor.pending();
+        else if (page == FOOD) {
+            generation = Sync.generation;
+            activeZone = journal.zone();
+            shownDay = journal.today();
+            food = new FoodPage(this);
+        }
         else if (page == TOPICS) editor.topics();
         else today();
     }
@@ -426,7 +454,7 @@ public final class MainActivity extends Screen {
     void changed() {
         boolean auto = journal.config().optBoolean("auto");
         if (auto) SyncJob.schedule(this);
-        show(TODAY);
+        if (tab == FOOD) refreshFood(); else show(TODAY);
         if (auto) sync(false, false);
     }
 
@@ -462,7 +490,10 @@ public final class MainActivity extends Screen {
                 catalog = new Catalog(target.catalog());
                 if (manual && resumed) toast(SyncStatus.describe(this, result));
                 if (tab == TODAY || tab == QUEUE || (tab == TOPICS && manual) || tab == SETTINGS) show(tab);
-                else if (summary != null) summary.setText(target.config().optString("name"));
+                else {
+                    if (summary != null) summary.setText(target.config().optString("name"));
+                    if (tab == FOOD) refreshFood();
+                }
             });
         });
     }

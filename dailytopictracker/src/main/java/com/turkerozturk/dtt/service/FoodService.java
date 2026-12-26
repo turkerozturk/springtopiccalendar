@@ -1476,7 +1476,7 @@ public class FoodService {
     //        .sorted(Comparator.comparing(FoodConsumptionDto::getFoodWeight).reversed())
     //        .forEach(System.out::println);
 
-    private Map<Character, String> parseMealLabels(String raw) {
+    public static Map<Character, String> parseMealLabels(String raw) {
 
         Map<Character, String> result = new HashMap<>();
 

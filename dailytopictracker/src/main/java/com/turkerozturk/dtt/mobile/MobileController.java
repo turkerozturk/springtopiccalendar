@@ -5,6 +5,8 @@ import com.turkerozturk.dtt.attachments.AttachmentSettings;
 import com.turkerozturk.dtt.bridge.TopicCatalogController;
 import com.turkerozturk.dtt.component.AppTimeZoneProvider;
 import com.turkerozturk.dtt.service.IdleClock;
+import com.turkerozturk.dtt.helper.SettingHelper;
+import com.turkerozturk.dtt.service.FoodService;
 import com.turkerozturk.dtt.mobile.MobileSync.Change;
 import com.turkerozturk.dtt.mobile.MobileSync.Reply;
 import jakarta.servlet.http.HttpServletRequest;
@@ -12,6 +14,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -19,6 +22,7 @@ import java.io.IOException;
 import java.time.LocalDate;
 import java.util.Base64;
 import java.util.List;
+import java.util.Map;
 
 @RestController
 @RequestMapping("/api/mobile/v1")
@@ -38,8 +42,9 @@ public class MobileController {
     private final AttachmentSettings attachments;
     private final AppTimeZoneProvider zone;
     private final ObjectMapper json;
+    private final SettingHelper settings;
 
-    public record Info(int version, String database, String zone, LocalDate today, int maxFileMiB, IdleClock.Snapshot idle) {}
+    public record Info(int version, String database, String zone, LocalDate today, int maxFileMiB, IdleClock.Snapshot idle, boolean foodCatalog) {}
 
     // Spring's normal /error dispatch is behind the browser login page.
     @ExceptionHandler(ResponseStatusException.class)
@@ -49,13 +54,20 @@ public class MobileController {
 
     @GetMapping("/info")
     public Info info() {
-        return new Info(1, sync.identity(), zone.getZoneId().getId(), LocalDate.now(zone.getZoneId()), limit(), idle.snapshot());
+        return new Info(1, sync.identity(), zone.getZoneId().getId(), LocalDate.now(zone.getZoneId()), limit(), idle.snapshot(), true);
     }
 
+    public record Catalog(List<TopicCatalogController.Group> groups, List<TopicCatalogController.Category> categories,
+                          List<TopicCatalogController.Topic> topics, Map<String, MobileFood> foods,
+                          Map<Character, String> mealLabels) {}
+
     @GetMapping("/catalog")
-    public TopicCatalogController.Catalog catalog(@RequestHeader("X-DTT-Database") String database) {
+    @Transactional(readOnly = true)
+    public Catalog catalog(@RequestHeader("X-DTT-Database") String database) {
         sync.checkIdentity(database);
-        return catalog.catalog();
+        var all = catalog.catalog();
+        return new Catalog(all.groups(), all.categories(), all.topics(), sync.foods(),
+                FoodService.parseMealLabels(settings.get("customMealLabels", "")));
     }
 
     @GetMapping("/day")

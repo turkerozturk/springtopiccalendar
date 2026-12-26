@@ -62,8 +62,12 @@ final class Sync {
                 set(problem, "topic", item.topic);
             }
         }
-        if (refreshCatalog || !resolved.isEmpty() || !journal.catalog().has("topics")) {
+        JSONObject cached = journal.catalog();
+        if (refreshCatalog || !resolved.isEmpty() || !cached.has("topics")
+                || (info.optBoolean("foodCatalog") && !cached.has("foods"))) {
             JSONObject catalog = api.catalog();
+            if (info.optBoolean("foodCatalog") && catalog.optJSONObject("foods") == null)
+                throw new MobileApi.Failure(0, Issue.CATALOG_INCOMPLETE);
             set(catalog, "at", System.currentTimeMillis());
             new CatalogCache(vault, journal.profile).replace(catalog);
             for (var pair : resolved.entrySet()) {

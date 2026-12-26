@@ -24,6 +24,9 @@ public class IdleHandoffController {
     @PostMapping("/entry-timers/idle/phones")
     public IdleHandoff.Status send(@RequestBody IdleHandoff.Send data) { return handoff.send(data); }
 
+    @PostMapping("/entry-timers/idle/phones/resume")
+    public IdleClock.Snapshot resume(@RequestBody IdleHandoff.Resume data) { return handoff.resume(data); }
+
     @GetMapping("/entry-timers/idle/phones/{ticket}")
     public IdleHandoff.Status status(@PathVariable UUID ticket) { return handoff.status(ticket); }
 

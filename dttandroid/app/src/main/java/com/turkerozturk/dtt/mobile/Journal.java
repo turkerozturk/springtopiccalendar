@@ -38,6 +38,11 @@ final class Journal {
         }
     }
 
+    JSONObject filters() { return vault.get("picker/" + profile); }
+    void filters(boolean titles, boolean prefix, String category, boolean food) {
+        vault.put("picker/" + profile, obj("titles", titles, "prefix", prefix, "category", category, "food", food));
+    }
+
     JSONObject drafts() { return vault.get("drafts/" + profile); }
 
     String draft(String title) {
@@ -128,6 +133,12 @@ final class Journal {
                 exists = false;
                 continue;
             }
+            if ("FOOD".equals(kind)) {
+                if (!exists) set(value, "status", 1);
+                set(value, "note", Food.append(value.optString("note"), edit.optString("note")));
+                exists = true;
+                continue;
+            }
             exists = true;
             if ("ADD".equals(kind)) {
                 set(value, "seconds", Math.addExact(value.optLong("seconds"), edit.optLong("seconds")));
@@ -175,6 +186,34 @@ final class Journal {
                 append(day, topic, edit);
             }
             vault.put(prefix + date, day);
+        });
+    }
+
+    String foodPlan() { return vault.get("food-plan/" + profile).optString("text"); }
+
+    void savePlan(String text) {
+        vault.put("food-plan/" + profile, text.isEmpty() ? null : obj("text", text));
+    }
+
+    // Validate the entire batch before saving. Move the plan and pending operations together.
+    void recordFood(String date, FoodPlan plan, int line) {
+        vault.atomic(() -> {
+            if (!profile.equals(active(vault)) || !today().equals(date) || !foodPlan().equals(plan.raw))
+                throw Issue.FOOD_CHANGED.state();
+            Map<String, String> portions = plan.portions(line);
+            var latest = new FoodPlan(plan.raw, new FoodPlan.Index(new Catalog(catalog())));
+            if (!latest.portions(line).equals(portions)) throw Issue.FOOD_CHANGED.state();
+            JSONObject day = day(date);
+            for (var part : portions.entrySet()) {
+                String id = part.getKey();
+                JSONObject row = day.optJSONObject(id);
+                if (row != null && (row.has("conflict") || row.has("rejected"))) throw Issue.CONFLICT.state();
+                JSONObject old = view(row);
+                Food.check(old == null ? "" : old.optString("note"), part.getValue());
+                append(day, id, obj("kind", "FOOD", "note", part.getValue()));
+            }
+            vault.put(prefix + date, day);
+            savePlan(plan.remaining(line));
         });
     }
 
@@ -338,9 +377,9 @@ final class Journal {
             } else if (reply.optBoolean("overlap")) {
                 set(row, "overlap", true);
                 set(row, "conflict", remote);
-            } else if (additionsOnly(queue) && remote.optLong("id") != 0 &&
+            } else if (additionsOnly(queue, remote) && remote.optLong("id") != 0 &&
                     (base(row).optLong("id") == 0 || base(row).optLong("id") == remote.optLong("id"))) {
-                // Retry additive time against the latest totals. Notes and status stay on the server.
+                // Retry only deltas against the latest snapshot. Never rebase a replacement note.
                 set(row, "base", remote);
             } else {
                 set(row, "conflict", remote);
@@ -349,8 +388,17 @@ final class Journal {
         });
     }
 
-    private static boolean additionsOnly(JSONArray queue) {
-        for (int i = 0; i < queue.length(); i++) if (!"ADD".equals(queue.optJSONObject(i).optString("kind"))) return false;
+    private static boolean additionsOnly(JSONArray queue, JSONObject remote) {
+        String note = remote.optString("note");
+        for (int i = 0; i < queue.length(); i++) {
+            JSONObject edit = queue.optJSONObject(i);
+            if ("ADD".equals(edit.optString("kind"))) continue;
+            if (!"FOOD".equals(edit.optString("kind"))) return false;
+            try {
+                Food.check(note, edit.optString("note"));
+                note = Food.append(note, edit.optString("note"));
+            } catch (IllegalArgumentException invalid) { return false; }
+        }
         return true;
     }
 

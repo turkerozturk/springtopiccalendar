@@ -29,6 +29,7 @@ final class TodayList {
         this.grid = grid;
         if (grid) {
             ids.addAll(a.catalog.topics.keySet());
+            if (!a.journal.filters().optBoolean("food", true)) ids.removeAll(a.catalog.foods.keySet());
             var prefs = a.getSharedPreferences("display", 0);
             var sort = a.check(a.content, a.getString(R.string.sort_alpha), prefs.getBoolean("gridAlpha", false));
             sort.setOnCheckedChangeListener((v, checked) -> {

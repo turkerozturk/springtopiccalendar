@@ -21,6 +21,8 @@ import java.security.NoSuchAlgorithmException;
 import java.time.LocalDate;
 import java.util.HexFormat;
 import java.util.List;
+import java.util.Map;
+import java.util.LinkedHashMap;
 
 import static org.springframework.http.HttpStatus.*;
 
@@ -35,13 +37,23 @@ public class MobileSync {
     private final AttachmentStorage files;
     private final ObjectMapper json;
 
-    public enum Kind { ADD, SET, DELETE, FILE }
+    public enum Kind { ADD, SET, DELETE, FILE, FOOD }
     public record Change(String operation, long topicId, LocalDate date, String revision, Kind kind,
                          Integer status, String note, Long seconds, Long start, String filename) {}
     public record Item(long topicId, long id, int status, String note, long seconds, long count,
                        int attachments, String revision) {}
     public record Reply(boolean applied, String revision, Item current, boolean overlap) {
         public Reply(boolean applied, String revision, Item current) { this(applied, revision, current, false); }
+    }
+
+    @Transactional(readOnly = true)
+    public Map<String, MobileFood> foods() {
+        var foods = new LinkedHashMap<String, MobileFood>();
+        db.query("SELECT id,description FROM topics WHERE description LIKE '#food%'", row -> {
+            var description = row.getString(2);
+            if (MobileFood.marked(description)) foods.put(row.getString(1), MobileFood.read(description));
+        });
+        return foods;
     }
 
     public String identity() {
@@ -169,6 +181,14 @@ public class MobileSync {
             }
         }
         if (stale) return new Reply(false, old.revision(), old);
+        String note = c.note();
+        if (c.kind() == Kind.FOOD) {
+            if (c.seconds() != null || c.start() != null || c.filename() != null || c.status() != null ||
+                    !MobileFood.marked(db.queryForObject("SELECT description FROM topics WHERE id=?", String.class, c.topicId())))
+                throw error(BAD_REQUEST);
+            note = MobileFood.append(old.note(), note);
+            if (note.length() > 65536) throw error(BAD_REQUEST);
+        }
         if (c.kind() == Kind.DELETE) {
             if (old.id() != 0) {
                 checkTimer(old.id());
@@ -189,16 +209,17 @@ public class MobileSync {
                 db.update("INSERT INTO entry_time_intervals(entry_id,started_at,ended_at) VALUES (?,?,?)",
                         id, c.start(), intervalEnd);
             } else {
+                if (c.kind() == Kind.FOOD && old.id() == 0) db.update("UPDATE entries SET status=1 WHERE id=?", id);
                 if (c.status() != null) {
                     if (c.status() < 0 || c.status() > 2) throw error(BAD_REQUEST);
                     db.update("UPDATE entries SET status=? WHERE id=?", c.status(), id);
                 }
-                if (c.note() != null) {
-                    if (c.note().length() > 65536) throw error(BAD_REQUEST);
+                if (note != null) {
+                    if (note.length() > 65536) throw error(BAD_REQUEST);
                     db.update("""
                             INSERT INTO notes(entry_id,content) VALUES (?,?)
                             ON CONFLICT(entry_id) DO UPDATE SET content=excluded.content
-                            """, id, c.note());
+                            """, id, note);
                 }
                 if (c.seconds() != null) {
                     if (c.seconds() < 0 || c.seconds() > Integer.MAX_VALUE) throw error(BAD_REQUEST);

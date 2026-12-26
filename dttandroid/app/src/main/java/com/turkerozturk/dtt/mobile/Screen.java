@@ -42,9 +42,23 @@ abstract class Screen extends Activity {
                 getResources().getConfiguration().getLocales().get(0));
     }
 
+    boolean allowScreenshots() {
+        return getSharedPreferences("display", 0).getBoolean("allowScreenshots", false);
+    }
+
+    void capturePolicy(android.view.Window window) {
+        if (allowScreenshots()) window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE);
+        else window.addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+    }
+
+    void showDialog(AlertDialog dialog) {
+        capturePolicy(dialog.getWindow());
+        dialog.show();
+    }
+
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
-        getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+        capturePolicy(getWindow());
         vault = DeviceVault.open(this);
         root = column();
         root.setBackgroundColor(DEEP);
@@ -181,9 +195,8 @@ abstract class Screen extends Activity {
                 .setNegativeButton(getString(R.string.close), null);
         if (positive != null) builder.setPositiveButton(positive, null);
         AlertDialog dialog = builder.create();
-        dialog.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
         dialog.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
-        dialog.show();
+        showDialog(dialog);
         if (positive != null) dialog.getButton(DialogInterface.BUTTON_POSITIVE).setOnClickListener(v -> {
             try { action.accept(dialog); }
             catch (IllegalArgumentException | IllegalStateException invalid) { toast(message(invalid)); }
@@ -191,8 +204,8 @@ abstract class Screen extends Activity {
         return dialog;
     }
     void confirm(String message, Runnable yes) {
-        new AlertDialog.Builder(this).setMessage(message).setNegativeButton(getString(R.string.cancel), null)
-                .setPositiveButton(getString(R.string.confirm), (d, w) -> yes.run()).show();
+        showDialog(new AlertDialog.Builder(this).setMessage(message).setNegativeButton(getString(R.string.cancel), null)
+                .setPositiveButton(getString(R.string.confirm), (d, w) -> yes.run()).create());
     }
     void toast(String label) { Toast.makeText(this, label, Toast.LENGTH_LONG).show(); }
 }

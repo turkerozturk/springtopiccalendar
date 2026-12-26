@@ -6,7 +6,7 @@ Daha sonra internet ve bilgisayar kapalıyken de çalışabilirsiniz. **Not** se
 
 ### Dil ve güncelleme
 
-DTT Mobile 0.4.0 ilk açılışta İngilizce kullanır. **Settings → App language → Türkçe** ile dili değiştirebilirsiniz.
+DTT Mobile 0.5.0 ilk açılışta İngilizce kullanır. **Settings → App language → Türkçe** ile dili değiştirebilirsiniz.
 İngilizceye dönmek için **Ayarlar → Uygulama dili → English** seçin. İki dil de çevrimdışı kullanılabilir.
 Seçim bu cihazdaki tüm profillerde, uyarılarda ve bildirimlerde geçerlidir. Konu adları ve notlar korunur.
 **Web** sekmesindeki sayfalar sunucunun dilini, sistem izin ekranları telefonun dilini kullanır.
@@ -21,7 +21,7 @@ paylaşmadan ekrandaki tanı kodunu iletebilirsiniz.
 ## 1. Sunucuyu hazırlayın
 
 Uygulamada mobil API'si bulunan sunucu sürümünü kullanın. Mevcut DTT'yi kapatın. Önce SQLite dosyanızı ve eklerinizin bulunduğu klasörleri yedekleyin.
-İlk mobil sürümün Flyway V63 tabloları kullanılmaya devam ediyor. 0.4.0 için yeni bir veritabanı geçişi gerekmez. Önce sunucu JAR’ını, ardından telefonlardaki uygulamaları güncelleyin. Eski sunucuya bağlanmak yeni API’leri veya süre çakışması denetimini etkinleştirmez.
+İlk mobil sürümün Flyway V63 tabloları kullanılmaya devam ediyor. 0.5.0 için yeni bir veritabanı geçişi gerekmez. Önce sunucu JAR’ını, ardından telefonlardaki uygulamaları güncelleyin. Eski sunucuya bağlanmak yeni API’leri veya süre çakışması denetimini etkinleştirmez.
 
 Depo kökünde PowerShell açın ve sunucuyu derleyin.
 
@@ -232,6 +232,33 @@ Bu komut da aynı çıktı yolunu kullanır. Kalıcı kullanım için `-Ptrial` 
 - Tam ad yoksa aradığınız adı yazıp **＋ Yeni konu** ile onaylayın. Süre bölüyorsanız yeni konu seçime katılır. İlk kaydı eşitlenene kadar konu telefonda tutulur. Ağ bağlantısı geldiğinde sunucuda aynı isimde tek bir konu varsa kullanılır. Yoksa **Uncategorized** altında oluşturulur. Gerekirse kategori ve grup da oluşturulur. Sunucuda farklı kategorilerde birden fazla tam eşleşme varsa uygulama otomatik seçim yapmaz. **Bekleyenler → Mevcut bir konu seç** ile doğru konuyu seçerek bu taslağın tüm günlerini ve eklerini bağlayabilirsiniz.
 - Yeni konunun geçmiş tarihli bekleyen kayıtları ve ekleri de eşitlenir. Diğer telefonlarda listeyi yenilemek için **Konular → Listeleri yenile** kullanın.
 
+### Ekran görüntüsü ve kalıcı filtreler
+
+**Ayarlar → Güvenlik → Ekran görüntüsüne izin ver** seçeneği ilk kurulumda kapalıdır. Açınca bu cihazdaki bütün profillerde, web görünümünde ve DTT pencerelerinde ekran görüntüsü alabilirsiniz. Sunucu bilgilerini, notlarınızı ve özel verilerinizi paylaşmadan önce görüntüyü inceleyin. Deneme sonrasında korumayı tekrar açmak için izni kapatın.
+
+**＋ Kayıt** veya **＋ Süre ekle → Filtreler** altında ilk kullanımda yalnızca konu adlarında arama seçilidir. Başlangıç, kategori ve **#food konularını göster** tercihleriyle birlikte seçiminiz sunucu profilinde saklanır. Gıdaları gizlemek konu seçicileri ve kutuları etkiler. Bugün kaydedilmiş satırları ve Gıda sekmesini kullanmaya devam edebilirsiniz.
+
+### Gıda · çevrimdışı plan ve tüketim
+
+Sunucuyu güncelledikten sonra telefonda **Konular → Listeleri yenile** seçin. İlk normal eşitleme de eski katalogda eksik olan besin verilerini alır. Bir gıdanın tanımını değiştirirseniz listeyi tekrar yenileyin. Sunucuda açıklamasının ilk satırında tek başına `#food` bulunan konular kullanılır. Web raporlarının kullandığı eski sıralı değerler ve etiketli biçim desteklenir. Besin değerleri 100 g içindir. Mobil kataloğa hesaplanmış değerler ve öğün etiketleri eklenir. Açıklamanın kalan metni gönderilmez.
+
+**Gıda** sekmesinde **Gıda seç** ile aratarak miktar girebilir veya doğrudan satır satır yazabilirsiniz. Örnekteki konu adları kendi kataloğunuzda bulunmalıdır.
+
+```text
+yoğurt a40
+yulaf ezmesi 2x30
+yoğurt b50
+elma 120,5 g
+```
+
+- Büyük harf gerekmez. Arama Türkçe karakterlerin sadeleştirilmiş karşılıklarını da tanır. Ondalık virgül veya nokta kullanabilirsiniz. Aynı adlı konularda **Düzelt** ile kategoriyi ve numarayı kontrol ederek doğru konuyu seçin. Numarayı biliyorsanız `#42 100` biçimini de kullanabilirsiniz.
+- **Bugün** telefonda görülen bugünkü gıda kayıtlarını kapsar. Web’deki genel toplam gibi tüm durumlar dahildir. **Plan** yalnızca geçerli satırları, **Toplam** ise bugünkü kayıtlar ile planın toplamını gösterir. Eksik veya hatalı satırları tamamlayın. **Besinler ve öğünler** altında yağ, karbonhidrat, protein, lif, sodyum, doymuş yağ, şeker ve öğün toplamlarını inceleyin.
+- Enerji konu verisindeki kcal alanından gelir. Makro yüzdelerinde payda, yağ × 9 + karbonhidrat × 4 + protein × 4 toplamıdır. Eksik besin alanları sıfır kabul edilir. Hatalı miktar satırları uyarıyla dışarıda tutulur. Web’in eski hatalı ifade yedeğinden dolayı bu satırlarda sonuçlar farklı olabilir.
+- Her sunucu profili için bir yerel plan saklanır. Sekmeyi veya uygulamayı kapattığınızda plan kalır. Eşitlemek, planı sunucuya göndermez. Planı ertesi gün açarsanız kayıt hedefi, onayda gösterilen gün olur.
+- Satırdaki **＋** yalnızca o satırı, **＋ Tümünü bugüne ekle** bütün planı kayda geçirir. Kaydedilen satırlar plandan çıkar. Diğer satırlar kalır. Yeni gıda kayıtları tamamlandı durumunda açılır. Var olan kayıtların durumu korunur. Bekleyen kayıtlar bağlantı sağlandığında normal eşitlemeyle gönderilir.
+- Örnekteki yoğurt için günün tek kaydında `a40+b50` bulunur. Bu ifade iki öğünde 90 g eder. Bir kez daha 15 g girerseniz ilk satır `a40+b50+15` olur. Sonraki satırlardaki notlar korunur. İki cihazın ayrı ayrı yaptığı eklemeler toplanır. Aynı fiziksel tüketimi iki kez kaydetmeyin.
+- Normal gıda kaydında **Öncekine eklenecek gram** alanını kullanın. Bir yanlışı düzeltmek için **Notun tamamını gör veya düzelt** ile ilk satırı düzenleyin. El ile düzenleme çakışmalarında **Bekleyenler** ekranını kontrol edin. Planlama ve gramaj kaydetme idle süresini etkilemez.
+
 ### ⇄ Boşta geçen süreyi aktar
 
 Web ve telefondaki **⇄** düğmeleri yalnızca sayacın başlangıç anını aktarır. Örneğin gönderirken 8 dakika 40 saniye görünen sayaç, 5 saniye sonra karşı tarafta 8 dakika 45 saniyeyi gösterir. İşlem kayıt oluşturmaz, açık web sayfasını değiştirmez ve bekleyenleri göndermez. Web sekmeleri aynı sayacı kullanır ve birkaç saniyede yenilenir.
@@ -240,6 +267,8 @@ Web ve telefondaki **⇄** düğmeleri yalnızca sayacın başlangıç anını a
 - **Bilgisayarı kapatmadan önce.** Telefonda **Bugün → ⇄** penceresini açık tutun. Web’de yüzen panelde **⇄** düğmesine basın. Telefondaki sekiz karakterli kodu ve süreyi karşılaştırıp doğru cihazı seçin. Web’de telefonun kaydettiği onaylanınca bilgisayarı kapatabilirsiniz. Aynı aktarımı telefondan **Web → Telefon** ile de başlatabilirsiniz.
 - **Sık geçiş.** İsterseniz telefonda **Bugün ekranı açıkken web’den aktarım al** seçeneğini açın. Bu ayar sunucu profiline özeldir ve başlangıçta kapalıdır. Açıkken dar görünümde de aktarım alabilirsiniz. Telefonunuz beklerken metin, dosya veya konu adı gönderilmez. Ekran kilitliyken veya arkadayken bu özellik bağlantı kurmaz.
 - **Bilgisayar zaten kapalıysa.** Telefon bir bağlantı veya eşitlemede gördüğü son web başlangıcını saklar. **Bugün → ⇄** penceresinde bağlantı kurulamazsa **Son sayacı al** seçeneğinde önce son kontrol zamanına ve başlangıç saatine bakın. Sunucudaki sonraki işlemler eksik olabilir. Saati biliyorsanız **Başlangıç gir** ile sunucunun saat diliminde örneğin 14:05 veya 14:05:30 yazın. Gerekirse **Dün** kutusunu işaretleyin. Bağlantı geri geldiğinde web’de **/reports/time/coverage** sayfasından aralıkları kontrol edin.
+
+**En son nerede süre eklediğinizi hatırlamıyorsanız** önce kullandığınız cihazları eşitleyin. Web’de **⇄** penceresi sunucudaki son kayıtlı zaman aralığının bitişini gösterir. Telefonda ayrıca o telefondaki son süre kaydının bitişini görürsünüz. Sayaç kayıtlı aralığın gerisinde kaldığında **Son kayıt bitişinden devam et** seçeneği çıkar. İşlem yalnızca kullandığınız taraftaki sayacı değiştirir. Web’de sunucuda kayıtlı son bitiş, telefonda ise bilinen en geç bitiş esas alınır. Diğer cihazın eşitlenmemiş kayıtları henüz görünmez. Notlar, gramajlar ve başlangıç/bitiş saati bulunmayan toplam süre değişiklikleri bu bitişi belirlemez.
 
 İki cihazın tarih ve saatini otomatik ayarlayın. Sunucu ile saat farkı 10 saniyeyi geçerse, sunucu profili uyuşmazsa veya web sayacı çalışan bir zamanlayıcı nedeniyle durmuşsa çevrimiçi aktarım yapılmaz. Aktarılacak aralık bilinen bir süre kaydıyla kesişiyorsa önce kayıtları kontrol edin. Cihazın daha yeni bir sayacı varsa eski onayın uygulanması engellenir. Web’de gönderilen istek 45 saniye geçerlidir. Onay ulaşmazsa tekrar denemeden önce telefonu kontrol edin.
 

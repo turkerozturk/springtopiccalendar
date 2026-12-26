@@ -6,6 +6,9 @@
     const d = dialog.dataset;
     const phones = dialog.querySelector("[data-phones]");
     const retry = dialog.querySelector("[data-retry]");
+    const record = dialog.querySelector("[data-record]");
+    const resume = dialog.querySelector("[data-use-end]");
+    const end = dialog.querySelector("[data-end]");
     const output = dialog.querySelector("[data-result]");
     const elapsed = dialog.querySelector("[data-elapsed]");
     let generation = 0, timer, ticking, directory, readAt;
@@ -67,7 +70,12 @@
             if (clock.since == null) return finish(d.declined);
             dialog.querySelector("[data-start]").textContent = startLabel(clock);
             elapsed.textContent = duration(clock.since);
-            if (clock.since < clock.recordedUntil) return finish(d.overlap);
+            record.hidden = !clock.recordedUntil;
+            if (!record.hidden) end.textContent = startLabel({ ...clock, since: clock.recordedUntil });
+            if (clock.since < clock.recordedUntil) {
+                resume.hidden = clock.recordedUntil > clock.now;
+                return finish(d.overlap);
+            }
             const ids = data.phones.map(phone => phone.device).join(",");
             if (ids !== Array.from(phones.children, b => b.dataset.device).join(",")) {
                 phones.replaceChildren();
@@ -126,6 +134,7 @@
 
     function refresh() {
         const version = stop();
+        resume.hidden = record.hidden = true;
         retry.hidden = true;
         output.className = "small fw-semibold mt-2";
         output.textContent = "";
@@ -136,6 +145,30 @@
         ticking = setInterval(tick, 500);
         void load(version);
     }
+
+    resume.addEventListener("click", async () => {
+        if (!directory || !window.confirm(d.resume.replace("{end}", end.textContent))) return;
+        const { database, clock } = directory;
+        const version = stop();
+        retry.hidden = resume.hidden = true;
+        try {
+            const response = await window.dttSession.write(d.url + "/resume", {
+                method: "POST", headers: { "Content-Type": "application/json" },
+                signal: AbortSignal.timeout(6000),
+                body: JSON.stringify({ database, webSince: clock.since, recordedUntil: clock.recordedUntil })
+            });
+            if (version !== generation) return;
+            if (response.status === 409) return finish(d.declined);
+            if (!response.ok || (await response.json()).since !== clock.recordedUntil) throw new Error();
+            await window.dttIdle.refresh();
+            if (version !== generation) return;
+            refresh();
+            output.textContent = d.resumed;
+            output.classList.add("text-success");
+        } catch {
+            if (version === generation) finish(d.error);
+        }
+    });
 
     open.addEventListener("click", () => { dialog.showModal(); refresh(); });
     retry.addEventListener("click", refresh);

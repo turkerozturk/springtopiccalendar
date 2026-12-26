@@ -69,6 +69,12 @@ final class PreferencesPage {
         SamsungSteps.settings(a);
         LinearLayout privacy = a.card(a.content);
         a.title(privacy, a.getString(R.string.security));
+        CheckBox capture = a.check(privacy, a.getString(R.string.screenshots), a.allowScreenshots());
+        capture.setOnCheckedChangeListener((v, checked) -> {
+            a.getSharedPreferences("display", 0).edit().putBoolean("allowScreenshots", checked).apply();
+            a.capturePolicy(a.getWindow());
+        });
+        a.info(privacy, a.getString(R.string.screenshots_hint));
         a.info(privacy, !a.paired() ? a.getString(R.string.no_profile) : (a.journal.config().optBoolean("http")
                 ? a.getString(R.string.http_status) : a.getString(R.string.https_status)));
         privacy.addView(a.soft(a.getString(R.string.security_status), this::security));
@@ -150,7 +156,7 @@ final class PreferencesPage {
                 a.vault.atomic(() -> {
                     if (!j.pending().isEmpty()) return;
                     new CatalogCache(a.vault, id).clear();
-                    for (String prefix : new String[]{"server/", "clock/", "sync/", "drafts/", "aliases/", "health/", "measurements/", "handoff/", "last-clock/"}) a.vault.put(prefix + id, null);
+                    for (String prefix : new String[]{"server/", "clock/", "sync/", "drafts/", "aliases/", "health/", "measurements/", "handoff/", "last-clock/", "picker/", "food-plan/"}) a.vault.put(prefix + id, null);
                     for (String row : a.vault.keys("day/" + id + "/")) a.vault.put(row, null);
                     if (Journal.active(a.vault).equals(id)) {
                         var remaining = a.vault.keys("server/");
@@ -219,6 +225,8 @@ final class PreferencesPage {
         LinearLayout panel = a.inset(16);
         a.title(panel, a.getString(R.string.device));
         a.info(panel, a.getString(R.string.device_protection));
+        a.info(panel, a.getString(a.allowScreenshots() ? R.string.capture_on : R.string.capture_off))
+                .setTextColor(a.allowScreenshots() ? RED : GREEN);
         a.info(panel, a.getString(R.string.backup_status));
         a.title(panel, a.getString(R.string.connection));
         for (String key : a.vault.keys("server/")) {

@@ -28,7 +28,9 @@ final class ClockPanel {
     private final ZoneId zone;
     private AlertDialog dialog;
     private TextView phone, web, status, notice;
-    private Button send, take;
+    private Button send, take, resume;
+    private TextView ends;
+    private long localEnd;
     private JSONObject snapshot;
     private boolean online, busy, confirming, saved, editing;
     private long next, readAt;
@@ -63,6 +65,10 @@ final class ClockPanel {
         send = a.primary(a.getString(R.string.idle_to_web), () -> confirm(true));
         take = a.soft(a.getString(R.string.idle_to_phone), () -> confirm(false));
         a.pair(body, send, take);
+        ends = a.info(body, "");
+        resume = a.soft(a.getString(R.string.idle_continue), this::resume);
+        body.addView(resume, -1, -2);
+        localEnd = clock.journal.clock().optLong("recordedUntil");
         notice = a.info(body, "");
         CheckBox enable = a.check(body, a.getString(R.string.idle_receive), clock.enabled);
         enable.setOnCheckedChangeListener((v, checked) -> clock.enable(checked));
@@ -77,7 +83,8 @@ final class ClockPanel {
             if (dialog == d) {
                 dialog = null;
                 phone = web = status = notice = null;
-                send = take = null;
+                send = take = resume = null;
+                ends = null;
             }
         });
         if (!live()) {
@@ -114,6 +121,14 @@ final class ClockPanel {
             if (covered) hint += "\n" + a.getString(R.string.idle_overlap);
             status.setText(hint);
         }
+        long serverEnd = snapshot == null ? 0 : snapshot.optLong("recordedUntil");
+        long latest = Math.max(serverEnd, localEnd);
+        ends.setVisibility(latest > 0 ? android.view.View.VISIBLE : android.view.View.GONE);
+        ends.setText(a.getString(R.string.idle_ends, localEnd == 0 ? "—" : time(localEnd),
+                serverEnd == 0 ? "—" : time(serverEnd)));
+        resume.setVisibility(latest > local && latest <= System.currentTimeMillis() &&
+                ((current && remote > 0) || failure == R.string.idle_offline) ? android.view.View.VISIBLE : android.view.View.GONE);
+        resume.setEnabled(!busy && !confirming);
         send.setEnabled(current && remote > 0 && local >= snapshot.optLong("recordedUntil") && !confirming && !busy);
         take.setText(current ? R.string.idle_to_phone : R.string.idle_cached);
         take.setEnabled(remote > 0 && !covered && !confirming && !busy && (current || failure == R.string.idle_offline));
@@ -247,14 +262,38 @@ final class ClockPanel {
 
     private void ask(String message, Runnable yes) {
         confirming = true;
-        new AlertDialog.Builder(a).setMessage(message)
+        a.showDialog(new AlertDialog.Builder(a).setMessage(message)
                 .setNegativeButton(a.getString(R.string.cancel), null)
                 .setPositiveButton(a.getString(R.string.confirm), (d, w) -> {
                     if (visible() && a.receiving(this)) {
                         notice.setText("");
                         yes.run();
                     }
-                }).setOnDismissListener(d -> confirming = false).show();
+                }).setOnDismissListener(d -> confirming = false).create());
+    }
+
+    private void resume() {
+        if (busy || confirming) return;
+        long now = System.currentTimeMillis(), local = clock.start(now);
+        long end = Math.max(localEnd, snapshot == null ? 0 : snapshot.optLong("recordedUntil"));
+        if (end <= local || end > now) return;
+        String question = a.getString(R.string.idle_resume_confirm, time(end), duration(end));
+        boolean cached = !live();
+        if (cached) question += "\n" + a.getString(R.string.idle_offline);
+        JSONObject recovered = obj("since", end, "now", now, "zone", clock.zone, "recordedUntil", end);
+        ask(question, () -> {
+            if (cached) { adopt(recovered, local); return; }
+            run(MobileApi::test, info -> {
+                JSONObject fresh = info.optJSONObject("idle");
+                if (fresh == null || fresh.optLong("since") == 0 || fresh.optLong("recordedUntil") != end) {
+                    showResult(a.getString(R.string.clock_changed));
+                    next = 0;
+                } else {
+                    remember(fresh);
+                    adopt(recovered, local);
+                }
+            });
+        });
     }
 
     private void manual() {

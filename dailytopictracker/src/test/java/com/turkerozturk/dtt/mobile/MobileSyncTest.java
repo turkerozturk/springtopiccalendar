@@ -278,4 +278,71 @@ class MobileSyncTest {
                 db.queryForList("SELECT ended_at FROM entry_time_intervals ORDER BY started_at", Long.class));
         assertEquals(4, db.queryForObject("SELECT sum(duration_seconds) FROM entries", Integer.class));
     }
+
+    private Change portion(String revision, String expression) {
+        return new Change(UUID.randomUUID().toString(), 1, DAY, revision, Kind.FOOD,
+                null, expression, null, null, null);
+    }
+
+    @Test void mobileFoodCatalogUsesBothWebFormatsAndOnlyTheFirstLineMarker() {
+        db.update("UPDATE topics SET description=? WHERE id=1", "#food\r\nkcal 450\r\nfat=2,5\r\nprotein: 15\r\n\r\nprivate note");
+        db.update("INSERT INTO topics(id,name,category_id,weight,description) VALUES(2,'B',1,1,?)",
+                "#food\n125\n5\n10\n8\n1,5\n0.4\n2\n3");
+        db.update("INSERT INTO topics(id,name,category_id,weight,description) VALUES(3,'C',1,1,?)", "#foodie\n92");
+        db.update("INSERT INTO topics(id,name,category_id,weight,description) VALUES(4,'D',1,1,?)", "other\n#food\n30");
+        var foods = service.foods();
+        assertEquals(2, foods.size());
+        assertEquals(450, foods.get("1").kcal());
+        assertEquals(2.5, foods.get("1").fat());
+        assertEquals(15, foods.get("1").protein());
+        assertEquals(new MobileFood(125, 5, 10, 8, 1.5, .4, 2, 3), foods.get("2"));
+        assertFalse(foods.toString().contains("private"));
+    }
+
+    @Test void sameFoodCanBeAddedFromTwoDevicesAndRetriedWithoutLosingTheNote() {
+        db.update("UPDATE topics SET description='#food' WHERE id=1");
+        var first = portion("new", "a40");
+        var saved = submit(first, null);
+        assertEquals(1, saved.current().status());
+        var annotated = submit(new Change(UUID.randomUUID().toString(), 1, DAY, saved.revision(), Kind.SET,
+                2, "a40\r\nnot + 123", 180L, null, null), null);
+        var next = portion(saved.revision(), "b50");
+        assertFalse(submit(next, null).applied());
+        var retry = new Change(next.operation(), 1, DAY, annotated.revision(), Kind.FOOD, null, "b50", null, null, null);
+        var second = submit(retry, null);
+        assertEquals(second, submit(retry, null));
+        var item = second.current();
+        assertEquals("a40+b50\r\nnot + 123", item.note());
+        assertEquals(180, item.seconds());
+        assertEquals(2, item.status());
+        assertEquals(90.0, com.turkerozturk.dtt.helper.FoodParser.extractMealGrams(item.note())
+                .values().stream().mapToDouble(Double::doubleValue).sum());
+        assertTrue(submit(first, null).applied());
+        assertEquals(item, service.day(DAY).get(0));
+        var third = submit(portion(item.revision(), "a2x12,5+5"), null);
+        assertEquals("a40+b50+a2x12,5+5\r\nnot + 123", third.current().note());
+        assertEquals(0, db.queryForObject("SELECT count(*) FROM entry_time_intervals", Integer.class));
+    }
+
+    @Test void rejectInvalidServingsAndRemovedFoodMarkersWithoutCreatingAnEntry() {
+        assertThrows(ResponseStatusException.class, () -> submit(portion("new", "80"), null));
+        db.update("UPDATE topics SET description='#food' WHERE id=1");
+        for (String bad : new String[]{"", "0", "a10+", "a-40", "x", "b5\ntext", "a2x0", "NaN"})
+            assertThrows(ResponseStatusException.class, () -> submit(portion("new", bad), null));
+        assertTrue(service.day(DAY).isEmpty());
+        assertEquals("a20\nold note", MobileFood.append("old note", "a20"));
+        assertThrows(ResponseStatusException.class, () -> MobileFood.append("a20+?", "b50"));
+    }
+
+    @Test void resumeFromLastRecordedEndRequiresAnUnchangedClockAndInterval() {
+        var h = handoff(START - 1000);
+        submit(add("new", START), null);
+        var request = new IdleHandoff.Resume(id, START - 1000, START + 90000);
+        assertThrows(ResponseStatusException.class, () -> h.resume(new IdleHandoff.Resume(id, START - 1000, START + 100)));
+        var result = tx.execute(s -> h.resume(request));
+        assertEquals(START + 90000, result.since());
+        assertThrows(ResponseStatusException.class, () -> h.resume(request));
+        assertThrows(ResponseStatusException.class, () -> h.resume(new IdleHandoff.Resume("wrong", START - 1000, START + 90000)));
+        assertEquals(90L, service.day(DAY).get(0).seconds());
+    }
 }

@@ -32,6 +32,18 @@ public class IdleClock {
         return new Snapshot(state.since(), state.serverNow(), recorded, days.current().zone().getId());
     }
 
+    // Recover only if the web clock actually includes recorded time, never undo a later reset.
+    @Transactional
+    public Snapshot resume(long expected, long end) {
+        if (end <= expected || jdbc.update("""
+                UPDATE idle_clock SET idle_since=idle_since WHERE id=1 AND idle_since=?
+                """, expected) != 1) throw new ResponseStatusException(HttpStatus.CONFLICT);
+        var current = snapshot();
+        if (current.since() == null || end != current.recordedUntil() || end > current.now())
+            throw new ResponseStatusException(HttpStatus.CONFLICT);
+        return adopt(expected, end);
+    }
+
     // Compare both clocks against the persisted intervals under the same write lock.
     @Transactional
     public Snapshot adopt(long expected, long incoming) {

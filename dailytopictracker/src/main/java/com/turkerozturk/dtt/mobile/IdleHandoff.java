@@ -32,6 +32,7 @@ public class IdleHandoff {
     public record Offer(UUID ticket, long expected, long until) {}
     public record Response(Snapshot clock, Offer offer) {}
     public record Send(String database, UUID device, long phoneSince, long webSince) {}
+    public record Resume(String database, long webSince, long recordedUntil) {}
     public record Publish(long since, long now, String zone, long webSince) {}
     public enum Outcome { WAITING, SAVED, DECLINED, EXPIRED }
     public record Status(UUID ticket, Outcome outcome) {}
@@ -120,6 +121,11 @@ public class IdleHandoff {
             else p.check(web);
         }
         return new Response(web, p.outcome == Outcome.WAITING ? p.offer : null);
+    }
+
+    public synchronized Snapshot resume(Resume request) {
+        sync.checkIdentity(request.database());
+        return clock.resume(request.webSince(), request.recordedUntil());
     }
 
     public synchronized Snapshot publish(String db, Publish request) {

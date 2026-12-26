@@ -32,6 +32,7 @@
             th:data-confirm="#{idle.share.confirm}" th:data-send="#{idle.share.send}"
             th:data-waiting="#{idle.share.waiting}" th:data-saved="#{idle.share.saved}"
             th:data-declined="#{idle.share.declined}" th:data-expired="#{idle.share.expired}"
+            th:data-resume="#{idle.share.resumeConfirm}" th:data-resumed="#{idle.share.resumed}"
             th:data-error="#{idle.share.error}" th:data-overlap="#{idle.share.overlap}">
         <div class="d-flex gap-2 align-items-center mb-2">
             <h2 class="h5 me-auto mb-0" id="idle-handoff-title" th:text="#{idle.share.title}"></h2>
@@ -44,6 +45,11 @@
         <div class="small text-body-secondary mb-3">
             <span th:text="#{idle.share.start}"></span> <span data-start></span>
         </div>
+        <div class="small mb-2" data-record hidden>
+            <span th:text="#{idle.share.record}"></span> <strong data-end></strong>
+        </div>
+        <button type="button" class="btn btn-primary w-100 mb-1" data-use-end hidden
+                th:text="#{idle.share.resume}"></button>
         <div class="d-grid gap-2" data-phones></div>
         <p class="small mt-2 mb-1" data-guide th:text="#{idle.share.guide}"></p>
         <div role="status" class="small fw-semibold mt-2" data-result></div>
@@ -88,5 +94,5 @@
     </dialog>
     <script defer th:src="@{/js/idle-sounds.js}"></script>
     <script defer th:src="@{/js/idle-clock.js(v=8)}"></script>
-    <script defer th:src="@{/js/idle-handoff.js}"></script>
+    <script defer th:src="@{/js/idle-handoff.js(v=2)}"></script>
 </th:block>

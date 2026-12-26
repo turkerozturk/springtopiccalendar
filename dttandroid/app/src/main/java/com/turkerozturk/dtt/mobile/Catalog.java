@@ -23,6 +23,9 @@ final class Catalog {
 
     final Map<String,String> groups = new LinkedHashMap<>(), categories = new LinkedHashMap<>();
     final Map<String, Topic> topics = new LinkedHashMap<>();
+    final Map<String, JSONObject> foods = new LinkedHashMap<>();
+    final JSONObject mealLabels;
+    final boolean foodCatalog;
     final long updated;
     final boolean unavailable;
 
@@ -36,6 +39,13 @@ final class Catalog {
             String id = t.optString("id");
             topics.put(id, new Topic(id, t.optString("name"), categories.getOrDefault(t.optString("categoryId"), "—")));
         });
+        JSONObject nutrients = data.optJSONObject("foods");
+        foodCatalog = nutrients != null;
+        mealLabels = data.optJSONObject("mealLabels");
+        if (nutrients != null) for (String id : Journal.keys(nutrients)) {
+            JSONObject facts = nutrients.optJSONObject(id);
+            if (facts != null && topics.containsKey(id)) foods.put(id, facts);
+        }
         JSONObject drafts = data.optJSONObject("drafts");
         if (drafts != null) for (String id : Journal.keys(drafts)) {
             if (id.startsWith("-")) topics.put(id, new Topic(id, drafts.optJSONObject(id).optString("name"), "Uncategorized"));
