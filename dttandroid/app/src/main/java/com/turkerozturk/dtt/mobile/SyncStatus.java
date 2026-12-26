@@ -12,6 +12,8 @@ final class SyncStatus {
     private SyncStatus() {}
 
     static JSONObject failure(Exception error) {
+        if (Issue.find(error.getMessage()) == Issue.CATALOG_STORAGE)
+            return obj("issue", Issue.CATALOG_STORAGE.name(), "diagnostic", CatalogCache.diagnostic(error));
         if (error instanceof MobileApi.Failure api) {
             return obj("issue", api.issue.name(), "http", api.status);
         }
@@ -31,6 +33,7 @@ final class SyncStatus {
         }
         Issue issue = Issue.find(result.optString("issue"));
         if (issue == null) return c.getString(result.has("message") ? R.string.legacy_sync : R.string.local_only);
+        if (issue == Issue.CATALOG_STORAGE) return c.getString(issue.label) + " · " + result.optString("diagnostic");
         int http = result.optInt("http");
         return c.getString(issue.label) + (http > 0 ? " (HTTP " + http + ")" : "");
     }

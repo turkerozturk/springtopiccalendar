@@ -32,6 +32,7 @@ public final class MainActivity extends Screen {
     private boolean resumed, syncing;
     EditText scratch;
     private Transfers transfers;
+    FavoriteFiles layouts;
     private Button counter;
     private ClockPanel clockPanel;
     private TextView summary;
@@ -54,6 +55,7 @@ public final class MainActivity extends Screen {
         IdleAlarm.channel(this);
         editor = new Entries(this, state);
         transfers = new Transfers(this, state);
+        layouts = new FavoriteFiles(this, state);
         settings = new PreferencesPage(this);
         try {
             bind();
@@ -133,12 +135,14 @@ public final class MainActivity extends Screen {
         out.putInt("tab", tab);
         editor.saveState(out);
         transfers.saveState(out);
+        layouts.saveState(out);
     }
 
     @Override protected void onActivityResult(int code, int result, Intent data) {
         super.onActivityResult(code, result, data);
         editor.fileResult(code, result, data);
         transfers.fileResult(code, result, data);
+        layouts.result(code, result, data);
     }
 
     @Override protected void onResume() {
@@ -270,6 +274,13 @@ public final class MainActivity extends Screen {
         summary.setSingleLine();
         labels.addView(summary);
         grow(bar, labels);
+        if (page == TODAY) {
+            Button sounds = button("♫", DEEP, LIGHT, () -> startActivity(new Intent(this, SoundActivity.class)));
+            sounds.setContentDescription(getString(R.string.sound_tools));
+            sounds.setTooltipText(getString(R.string.sound_tools));
+            sounds.setTextSize(23);
+            bar.addView(sounds, dp(48), dp(48));
+        }
         if (page == TODAY && paired()) {
             Button star = button("★", DEEP, AMBER, () -> show(FAVORITES));
             star.setTextSize(25);
@@ -414,7 +425,7 @@ public final class MainActivity extends Screen {
             info(content, stamp(status.optLong("at")) + "  ·  " + SyncStatus.describe(this, status));
         }
         if (catalog.topics.isEmpty()) {
-            if (catalog.unavailable) info(content, getString(R.string.catalog_retry)).setTextColor(RED);
+            if (catalog.unavailable) info(content, getString(R.string.catalog_retry) + " · " + catalog.diagnostic).setTextColor(RED);
             content.addView(soft(getString(R.string.get_topics), () -> sync(true, true)));
         } else if (total == 0) {
             info(content, getString(R.string.no_entries));

@@ -28,10 +28,12 @@ final class Catalog {
     final boolean foodCatalog;
     final long updated;
     final boolean unavailable;
+    final String diagnostic;
 
     Catalog(JSONObject data) {
         emoji = data.optJSONObject("emoji");
         updated = data.optLong("at");
+        diagnostic = data.optString("diagnostic");
         unavailable = data.optBoolean("unavailable");
         each(data.optJSONArray("groups"), g -> groups.put(g.optString("id"), g.optString("name")));
         each(data.optJSONArray("categories"), c -> categories.put(c.optString("id"),

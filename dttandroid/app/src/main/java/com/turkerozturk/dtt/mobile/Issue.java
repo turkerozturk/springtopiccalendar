@@ -43,6 +43,8 @@ enum Issue {
     TOO_LARGE(R.string.too_large),
     INCOMPATIBLE(R.string.incompatible),
     CATALOG_INCOMPLETE(R.string.catalog_incomplete),
+    LAYOUT_INVALID(R.string.layout_invalid),
+    CATALOG_STORAGE(R.string.catalog_storage),
     CATALOG_INVALID(R.string.catalog_invalid),
     DAY_INVALID(R.string.day_invalid),
     ZONE_CHANGED(R.string.zone_changed),

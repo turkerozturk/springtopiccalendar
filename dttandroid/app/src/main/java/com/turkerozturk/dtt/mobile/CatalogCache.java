@@ -7,13 +7,26 @@ import static com.turkerozturk.dtt.mobile.Json.obj;
 final class CatalogCache extends ProfileDocument {
     CatalogCache(Vault vault, String profile) { super(vault, "catalog", profile); }
 
+    static String diagnostic(Throwable failure) {
+        // A stable diagnostic for old phones, without server addresses, keys or topic data.
+        for (int i = 0; i < 5 && failure.getCause() != null; i++) failure = failure.getCause();
+        Issue known = Issue.find(failure.getMessage());
+        return known == null ? failure.getClass().getSimpleName() : known.name();
+    }
+
     @Override JSONObject read() {
         try {
             return super.read();
-        } catch (IllegalStateException | IllegalArgumentException | java.security.ProviderException
-                 | android.database.sqlite.SQLiteException failure) {
-            // Never discard the previous bytes on a failed read. The next refresh replaces them atomically.
-            return obj("unavailable", true);
+        } catch (RuntimeException failure) {
+            return obj("unavailable", true, "diagnostic", diagnostic(failure));
+        }
+    }
+
+    @Override void replace(JSONObject catalog) {
+        try {
+            super.replace(catalog);
+        } catch (RuntimeException failure) {
+            throw Issue.CATALOG_STORAGE.state(failure);
         }
     }
 }

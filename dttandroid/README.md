@@ -6,7 +6,7 @@ Daha sonra internet ve bilgisayar kapalıyken de çalışabilirsiniz. **Not** se
 
 ### Dil ve güncelleme
 
-DTT Mobile 0.6.0 ilk açılışta İngilizce kullanır. **Settings → App language → Türkçe** ile dili değiştirebilirsiniz.
+DTT Mobile 0.7.0 ilk açılışta İngilizce kullanır. **Settings → App language → Türkçe** ile dili değiştirebilirsiniz.
 İngilizceye dönmek için **Ayarlar → Uygulama dili → English** seçin. İki dil de çevrimdışı kullanılabilir.
 Seçim bu cihazdaki tüm profillerde, uyarılarda ve bildirimlerde geçerlidir. Konu adları ve notlar korunur.
 **Web** sekmesindeki sayfalar sunucunun dilini, sistem izin ekranları telefonun dilini kullanır.
@@ -18,10 +18,15 @@ eşitlemeyi de çalıştırır. Önceki liste ancak yeni liste kaydedilince değ
 açılamıyorsa kilidi açıp **Try again / Tekrar dene** düğmesine basın. Sorun sürerse kişisel verileri
 paylaşmadan ekrandaki tanı kodunu iletebilirsiniz.
 
+Android 8.0 veya 8.1’de isimler yerine **Topic #51** gibi numaralar görünüyorsa **Konular → Listeleri yenile** seçin.
+Uygulama büyük listeleri sıkıştırıp küçük parçalar halinde şifreler. Yazdıktan sonra her parçayı geri okur ve bütünlüğü
+doğrular. Gerekirse daha küçük parçalarla yeniden dener. Önceki biçimdeki okunabilir listeler de desteklenir.
+Yeniledikten sonra uygulamayı kapatıp çevrimdışı açarak konu adlarını kontrol edin.
+
 ## 1. Sunucuyu hazırlayın
 
 Uygulamada mobil API'si bulunan sunucu sürümünü kullanın. Mevcut DTT'yi kapatın. Önce SQLite dosyanızı ve eklerinizin bulunduğu klasörleri yedekleyin.
-İlk mobil sürümün Flyway V63 tabloları kullanılmaya devam ediyor. 0.6.0 için yeni bir veritabanı geçişi gerekmez. Önce sunucu JAR’ını, ardından telefonlardaki uygulamaları güncelleyin. Eski sunucuya bağlanmak yeni API’leri veya süre çakışması denetimini etkinleştirmez.
+İlk mobil sürümün Flyway V63 tabloları kullanılmaya devam ediyor. 0.7.0 için yeni bir veritabanı geçişi gerekmez. 0.6.0 ile kullandığınız sunucuyu bu güncelleme için yeniden derlemeniz gerekmez. Eski sunucuya bağlanmak yeni API’leri veya süre çakışması denetimini etkinleştirmez.
 
 Depo kökünde PowerShell açın ve sunucuyu derleyin.
 
@@ -192,7 +197,7 @@ $env:ANDROID_HOME = Join-Path $env:LOCALAPPDATA 'Android\Sdk'
 ```
 
 APK yolu `app\build\outputs\apk\debug\app-debug.apk`. Fiziksel cihaz bağlı olmadan da ilk komut çalışır.
-Testlerde kullanılan Robolectric, Android 8 ve 15 için ek dosyalar indirir. Uygulamanın çalışma zamanında bu test bağımlılıkları yoktur.
+Testlerde kullanılan Robolectric, Android 8.0, 8.1 ve 15 için ek dosyalar indirir. Uygulamanın çalışma zamanında bu test bağımlılıkları yoktur.
 Debug kurulum geliştirme içindir. Kalıcı özel veriler için Android Studio'dan kendi anahtarınızla imzalı APK üretin ve anahtarı saklayın.
 İmza değiştirmeden önce bekleyen kayıtları eşitleyin ve yerel notunuzu ayrıca saklayın.
 
@@ -247,6 +252,26 @@ Bir konunun işaretini kaldırdığınızda konu ve kayıtları korunur. Tüm ko
 Favoriler ve düzen ayarları telefondaki şifreli veritabanında her sunucu profili için ayrı tutulur. Sunucuya normal konu kayıtları gönderilir. Profil silinince o cihazdaki düzen de silinir. Çevrimdışı oluşturulan bir konu ilk eşitlemede sunucu kimliğini aldığında kutusu korunur.
 
 Güncel sunucu konu listesinde Twemoji simgelerinin Unicode karşılığını gönderir. Web’deki simgeyi değiştirdiğinizde **Konular → Listeleri yenile** ile güncelleyin. Kutuda elle girdiğiniz emoji önceliklidir. Özel dosyalarda, diğer simge paketlerinde veya eski sunucuda baş harf kullanılabilir. Görünüm cihazın emoji desteğine bağlıdır.
+
+### Favori düzenini taşıma
+
+1. Düzen değişikliklerini kaydedin. **Bugün → ★ → ⚙ → Dışa aktar** ile telefona JSON dosyası kaydedin. Dosyada sütun sayısı, yazı boyutu, sıralama, zemin, kutu boyutları, renkler, simge ayarları, kısa adlar, konu adları ve kategori yolları bulunur. Dosya **şifresizdir**. Sunucu anahtarı, konu numaraları, notlar ve günlük kayıtlar dosyaya girmez.
+2. İsterseniz **Not → Dosya gönder** ile dosyayı sunucuya gönderin. Diğer telefonda **Not → Paylaşımları göster veya yenile → Farklı kaydet** ile indirin. Sadece cihazda saklanan dosya da kullanılabilir.
+3. Hedef profilde konuları yenileyin. **Bugün → ★ → ⚙ → Geri yükle** ile dosyayı seçin. İsim tekse kategori değişmiş olsa bile eşleşir ve değişen yol önizlemede gösterilir. Birden fazla aday varsa grup ve kategori yolu da aynı olmalıdır. Belirsiz veya bulunamayan konular ve tekrarlar atlanır. Konu oluşturulmaz.
+4. Önizlemeyi kontrol edin. Diğer kutuları koruma seçeneği başlangıçta açıktır. Kapatırsanız yalnızca içe aktarılan kutular kalır. Hiç eşleşme yoksa mevcut düzen korunur.
+
+### ♫ Ses araçları
+
+**Bugün → ♫** düğmesi yıldızın solundadır. Araçlar çevrimdışı çalışır. Her birinin sesini ayrı ayarlayabilir, dördünü birlikte kullanabilirsiniz. Ayarlar cihazda saklanır. Bu sayfa boşta geçen süre sayacını, alarm ayarlarını ve kayıtlarınızı değiştirmez.
+
+- **Pomodoro** başlangıçta 25 dakika çalışma, 5 dakika kısa mola ve 4 tur sonunda 20 dakika uzun mola kullanır. **Ayarlar** ile süreleri, tur sayısını, otomatik geçişi ve evre sonu sesini seçin. Tik aralığını saniye cinsinden ayarlayın. **Rastgele tik ve sessizlik** açıkken sesli ve sessiz bölümlerin uzunluğu kendi üst sınırlarına göre ayrı ayrı seçilir. Örneğin 5 ve 4 ayarıyla 1–5 tik duyulur, ardından 1–4 tik atlanır.
+- **Binaural ses** sol kanalda temel frekansı, sağda temel frekans ve farkın toplamını üretir. Varsayılan değerler 528 ve 533 Hz. Stereo kulaklık ve düşük sesle başlayın.
+- **Gürültü üreteci** beyaz, pembe ve kahverengi seçenekleri sunar.
+- **Metronom** için 30–300 BPM girin, artı ve eksi düğmelerini kullanın veya **Tempo tut** düğmesine adımlarınızla birlikte dokunun. Vurgu 0 iken vuruşlar eşittir. Örneğin 4 seçerseniz dört vuruşun ilki vurgulanır.
+
+Ses açıkken veya sayaç çalışırken ayrı bir Android ön plan hizmeti kullanılır. Ekranı kapatabilirsiniz. Bildirim izni verirseniz bildirime dokunarak araçlara dönebilir veya **Tümünü durdur** ile durdurabilirsiniz. Kulaklık ayrıldığında ya da kalıcı ses odağı kaybında oynatma durur. Süreç sonlandırılırsa çalışma otomatik başlamaz. Bildirim ve pil ayarları telefon modeline göre değişebilir.
+
+Saat sesleri [morethanpomodoro](https://github.com/turkerozturk/morethanpomodoro/tree/49af4d291968f1b1a7a71f41124e60164cd754fd) içindeki 15 WAV kaydı ve varsayılan tik sesidir. Kaynaklar, özgün adlar ve lisans bilgileri [credits.txt](app/src/main/assets/ticks/credits.txt) dosyasında ve **Saat kayıtları ve lisanslar** düğmesindedir.
 
 ### Ekran görüntüsü ve kalıcı filtreler
 

@@ -345,6 +345,64 @@ public class OfflineUiTest {
                 "emoji", obj("1", "🚶"), "foods", obj("3", obj("kcal", 60))));
     }
 
+    @Test @Config(sdk = {26, 27, 35})
+    public void localDocumentRoundTripAfterAnotherCatalogReusesTheId() throws Exception {
+        setupFavorites();
+        var vault = DeviceVault.open(org.robolectric.RuntimeEnvironment.getApplication());
+        var journal = new Journal(vault, "home");
+        Favorites first = Favorites.load(journal);
+        first.add("1");
+        first.font = 24;
+        first.save(journal);
+        var controller = Robolectric.buildActivity(MainActivity.class).setup();
+        MainActivity a = controller.get();
+        var file = android.net.Uri.parse("content://documents/dtt.json");
+        var resolver = org.robolectric.Shadows.shadowOf(a.getContentResolver());
+        var out = new java.io.ByteArrayOutputStream();
+        resolver.registerOutputStream(file, out);
+        click(a.root, "★");
+        click(a.root, "⚙");
+        click(body(), a.getString(R.string.layout_export));
+        var save = org.robolectric.Shadows.shadowOf(a).getNextStartedActivityForResult();
+        assertEquals(android.content.Intent.ACTION_CREATE_DOCUMENT, save.intent.getAction());
+        a.onActivityResult(save.requestCode, android.app.Activity.RESULT_OK, new android.content.Intent().setData(file));
+        Sync.worker.submit(() -> {}).get(10, java.util.concurrent.TimeUnit.SECONDS);
+        org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle();
+        assertTrue(out.toString("UTF-8").contains("Yürüyüş"));
+        controller.pause().stop().destroy();
+
+        // An offline relaunch with a fresh catalog and completely different topic numbers.
+        JSONArray topics = new JSONArray();
+        for (int i = 1; i <= 1800; i++) topics.put(obj("id", i, "name", i == 51 ? "Yürüyüş" : "Konu " + i));
+        new CatalogCache(vault, "home").replace(obj("topics", topics));
+        Favorites.storage(vault, "home").replace(obj());
+        var reopened = Robolectric.buildActivity(MainActivity.class).setup();
+        MainActivity b = reopened.get();
+        assertEquals(1800, b.catalog.topics.size());
+        assertEquals("Yürüyüş", b.editor.name("51"));
+        org.robolectric.Shadows.shadowOf(b.getContentResolver())
+                .registerInputStream(file, new java.io.ByteArrayInputStream(out.toByteArray()));
+        click(b.root, "★");
+        click(b.root, "⚙");
+        click(body(), b.getString(R.string.layout_restore));
+        var open = org.robolectric.Shadows.shadowOf(b).getNextStartedActivityForResult();
+        assertEquals(android.content.Intent.ACTION_OPEN_DOCUMENT, open.intent.getAction());
+        b.onActivityResult(open.requestCode, android.app.Activity.RESULT_OK, new android.content.Intent().setData(file));
+        Sync.worker.submit(() -> {}).get(10, java.util.concurrent.TimeUnit.SECONDS);
+        org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper())
+                .idleFor(100, java.util.concurrent.TimeUnit.MILLISECONDS);
+        assertNotNull(org.robolectric.shadows.ShadowToast.getTextOfLatestToast(),
+                find(body(), b.getString(R.string.layout_keep)));
+        assertFalse(Favorites.load(journal).contains("51"));
+        ok();
+        Favorites restored = Favorites.load(journal);
+        assertEquals(24, restored.font);
+        assertTrue(restored.contains("51"));
+        assertFalse(restored.contains("1"));
+        assertTrue(journal.pending().isEmpty());
+        reopened.pause().stop().destroy();
+    }
+
     @Test public void favoritesPickerNotesStatusAndIdleStayOnFavorites() throws Exception {
         setupFavorites();
         var controller = Robolectric.buildActivity(MainActivity.class).setup();

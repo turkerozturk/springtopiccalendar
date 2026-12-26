@@ -145,7 +145,10 @@ public class JournalTest {
     @Test public void missingCatalogPartAllowsRefreshAndOtherProfilesAreUntouched() {
         var cache = new CatalogCache(vault, "home");
         var other = new CatalogCache(vault, "work");
-        var catalog = obj("topics", new JSONArray().put(obj("id", 3, "name", "ş".repeat(35000))));
+        // Keep several parts even when the repeated text compresses well.
+        String randomText = new Random(7).ints(1500).mapToObj(String::valueOf)
+                .collect(java.util.stream.Collectors.joining());
+        var catalog = obj("topics", new JSONArray().put(obj("id", 3, "name", "ş".repeat(35000) + randomText)));
         other.replace(catalog);
         cache.replace(catalog);
         assertEquals(catalog.toString(), cache.read().toString());

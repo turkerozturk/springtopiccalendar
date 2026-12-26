@@ -1,0 +1,25 @@
+<resources>
+    <string-array name="noise_names">
+        <item>White</item>
+        <item>Pink</item>
+        <item>Brown</item>
+    </string-array>
+    <string-array name="clock_names">
+        <item>Default</item>
+        <item>FinnsSound · Rhythm 3</item>
+        <item>KevinGambleAudio · Stopwatch</item>
+        <item>JohanHauskater · Clock</item>
+        <item>Blazewasbored · Analog</item>
+        <item>StewartMurdock · Egg timer</item>
+        <item>Het_HCKM_DS_Huis · Amsterdam 1710</item>
+        <item>Mikes-MultiMedia · Binaural</item>
+        <item>SadiqueCat · Wall clock</item>
+        <item>AndromedaMuse · Toaster</item>
+        <item>Spinopel · Quartz</item>
+        <item>Lukacafuka · Mechanical</item>
+        <item>Nox_Sound · Stereo</item>
+        <item>ModusMogulus · 10 sec</item>
+        <item>Nicole Marie T · Slow Office</item>
+        <item>Maha-Magdy · Tick Tock</item>
+    </string-array>
+</resources>

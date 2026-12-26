@@ -86,11 +86,15 @@ final class Favorites {
         }
     }
 
-    void save(Journal j) {
+    void save(Journal j) { storage(j.vault, j.profile).replace(data()); }
+
+    static Favorites restored(JSONObject data) { return new Favorites(data, obj()); }
+
+    JSONObject data() {
         JSONArray rows = new JSONArray();
         for (Tile tile : tiles.values()) rows.put(tile.json());
-        storage(j.vault, j.profile).replace(obj("columns", columns, "font", font, "background", background,
-                "icons", icons, "order", order, "tiles", rows));
+        return obj("columns", columns, "font", font, "background", background,
+                "icons", icons, "order", order, "tiles", rows);
     }
 
     boolean contains(String id) { return tiles.containsKey(id); }

@@ -55,7 +55,11 @@ final class FavoriteSettings {
         CheckBox icons = a.check(panel, a.getString(R.string.fav_icons), board.icons);
         EditText color = palette(panel, R.string.fav_background, board.background);
         a.info(panel, a.getString(R.string.fav_local));
-        a.dialog(a.getString(R.string.fav_settings), panel, a.getString(R.string.save), dialog -> {
+        Button export = a.soft(a.getString(R.string.layout_export), () -> {});
+        Button restore = a.soft(a.getString(R.string.layout_restore), () -> {});
+        a.pair(panel, export, restore);
+        a.info(panel, a.getString(R.string.layout_hint));
+        var form = a.dialog(a.getString(R.string.fav_settings), panel, a.getString(R.string.save), dialog -> {
             board.background = readColor(color);
             board.columns = 1 + columns.getSelectedItemPosition();
             board.font = 14 + font.getSelectedItemPosition();
@@ -64,6 +68,8 @@ final class FavoriteSettings {
             save.accept(board);
             dialog.dismiss();
         });
+        export.setOnClickListener(v -> { form.dismiss(); a.layouts.choose(true); });
+        restore.setOnClickListener(v -> { form.dismiss(); a.layouts.choose(false); });
     }
 
     void edit(Favorites.Tile tile) {

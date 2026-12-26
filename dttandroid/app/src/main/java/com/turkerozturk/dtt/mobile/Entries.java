@@ -170,7 +170,7 @@ final class Entries {
     void topics() {
         LinearLayout details = a.card(a.content);
         Catalog c = a.catalog;
-        if (c.unavailable) a.info(details, a.getString(R.string.catalog_retry)).setTextColor(RED);
+        if (c.unavailable) a.info(details, a.getString(R.string.catalog_retry) + " · " + c.diagnostic).setTextColor(RED);
         a.title(details, a.getString(R.string.topics_count, c.topics.size()));
         a.info(details, a.getString(R.string.catalog_summary, c.categories.size(), c.groups.size(), a.stamp(c.updated)));
         a.pair(details, a.primary(a.getString(R.string.refresh_catalog), () -> a.sync(true, true)), a.soft(a.getString(R.string.categories), () -> {
