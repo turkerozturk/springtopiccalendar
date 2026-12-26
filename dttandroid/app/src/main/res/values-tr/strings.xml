@@ -390,4 +390,45 @@
     <string name="idle_continue">Son kayıt bitişinden devam et</string>
     <string name="idle_ends">Son süre kaydının bitişi\nBu telefon · %1$s\nSunucu · %2$s</string>
     <string name="idle_resume_confirm">Telefon sayacı %1$s anından başlasın mı? Boşta geçen süre %2$s olacak. Önce diğer cihazları eşitle.</string>
+
+    <!-- Favorites -->
+    <string name="favorites">Favoriler</string>
+    <string name="fav_choose">Favorileri seç</string>
+    <string name="fav_add">Ekle</string>
+    <string name="fav_empty">Sık kullandığın konuları ＋ ile seç</string>
+    <string name="fav_hint">Kayıt için dokun · Kutuyu düzenlemek için basılı tut</string>
+    <string name="fav_unavailable">Favoriler okunamadı. Sayfayı tekrar açmayı dene.</string>
+    <string name="fav_missing">Konu listede yok. Konuları yenile veya kutuyu kaldır.</string>
+    <string name="fav_swap">İki kutunun yerini değiştir</string>
+    <string name="fav_end_swap">Sıralamayı bitir</string>
+    <string name="fav_pair">Sırayla iki kutuya dokun · Bitirmek için ✓</string>
+    <string name="fav_second">İkinci kutuya dokun. Vazgeçmek için ilkine tekrar dokun.</string>
+    <string name="fav_entry">Düzenle / not</string>
+    <string name="fav_reopen">Tekrar aç</string>
+    <string name="fav_edit">Kutuyu düzenle</string>
+    <string name="fav_settings">Favori görünümü</string>
+    <string name="fav_columns">Sütun sayısı</string>
+    <string name="fav_font">Yazı boyutu</string>
+    <string name="fav_order">Sıralama</string>
+    <string name="fav_added">Ekleme sırası</string>
+    <string name="fav_alpha">Konu adı (A–Z)</string>
+    <string name="fav_manual">Elle sıralama</string>
+    <string name="fav_order_help">⇅ ile iki kutunun yerini değiştir. Küçük kutular önceki boşlukları doldurabilir. Dar ekranlarda daha az sütun görünebilir.</string>
+    <string name="fav_icons">Adı sığan konularda simge göster</string>
+    <string name="fav_local">Bu cihazda seçili sunucu profili için saklanır.</string>
+    <string name="fav_background">Sayfa arka planı · #RRGGBB</string>
+    <string name="fav_label">Kutudaki kısa ad (isteğe bağlı)</string>
+    <string name="fav_row">Tam satır</string>
+    <string name="fav_height_all">Tam boy</string>
+    <string name="fav_width">Genişlik</string>
+    <string name="fav_height">Yükseklik</string>
+    <string name="fav_size_help">Görünen alanı kaplamak için Tam satır ve Tam boy seçeneklerini birlikte seç.</string>
+    <string name="fav_icon">Bu kutuda simge göster</string>
+    <string name="fav_symbol">Emoji (isteğe bağlı)</string>
+    <string name="fav_automatic">Konu emojisi veya baş harfi</string>
+    <string name="fav_icons_off">Favori görünümünde simgeler kapalı.</string>
+    <string name="fav_color">Kutu rengi · #RRGGBB</string>
+    <string name="fav_color_invalid">Bir renk seç veya #1864AF gibi bir renk kodu yaz.</string>
+    <string name="fav_remove">Favorilerden kaldır</string>
+    <string name="fav_question">“%1$s” favorilerden kaldırılsın mı? Konu ve kayıtları korunacak.</string>
 </resources>

@@ -313,4 +313,196 @@ public class OfflineUiTest {
         assertEquals(1, a.journal.pending().size());
         controller.pause().stop().destroy();
     }
+
+    private static View body() { return dialog().getWindow().getDecorView(); }
+
+    private static FavoriteGrid.Tile tile(MainActivity a, String label) {
+        View v = find(a.root, label);
+        assertNotNull("Missing tile for " + label, v);
+        return (FavoriteGrid.Tile) v.getParent().getParent();
+    }
+
+    private static <T extends View> T child(View v, Class<T> type, int index) {
+        java.util.ArrayList<T> matches = new java.util.ArrayList<>();
+        collect(v, type, matches);
+        return matches.get(index);
+    }
+
+    private static <T extends View> void collect(View v, Class<T> type, java.util.List<T> matches) {
+        if (type.isInstance(v)) matches.add(type.cast(v));
+        if (v instanceof ViewGroup group) for (int i = 0; i < group.getChildCount(); i++)
+            collect(group.getChildAt(i), type, matches);
+    }
+
+    private static void setupFavorites() throws Exception {
+        DeviceVault vault = TestVault.fresh();
+        android.os.SystemClock.setCurrentTimeMillis(1797926400000L);
+        vault.put("active", obj("profile", "home"));
+        vault.put("server/home", obj("name", "Home", "zone", "Europe/Istanbul"));
+        vault.put("clock/home", obj("since", System.currentTimeMillis() - 120000));
+        vault.put("catalog/home", obj("topics", new JSONArray().put(obj("id", 1, "name", "Yürüyüş"))
+                .put(obj("id", 2, "name", "İş")).put(obj("id", 3, "name", "Apple")),
+                "emoji", obj("1", "🚶"), "foods", obj("3", obj("kcal", 60))));
+    }
+
+    @Test public void favoritesPickerNotesStatusAndIdleStayOnFavorites() throws Exception {
+        setupFavorites();
+        var controller = Robolectric.buildActivity(MainActivity.class).setup();
+        MainActivity a = controller.get();
+        a.journal.filters(true, false, "", false);
+        click(a.root, "★");
+        tile(a, a.getString(R.string.fav_add)).performClick();
+        assertTrue(protectedWindow(dialog().getWindow()));
+        EditText filter = checkFilter();
+        ((View) find(body(), "Yürüyüş").getParent().getParent()).performClick();
+        filter.setText("apple");
+        ((View) find(body(), "Apple").getParent().getParent()).performClick();
+        ok();
+        assertFalse(a.journal.filters().optBoolean("food"));
+        assertTrue(a.journal.pending().isEmpty());
+        tile(a, "Yürüyüş").performClick();
+        click(body(), a.getString(R.string.finish));
+        var j = a.journal;
+        String date = j.today();
+        assertEquals(1, Journal.view(j.day(date).optJSONObject("1")).optInt("status"));
+        tile(a, "Yürüyüş").performClick();
+        click(body(), a.getString(R.string.fav_entry));
+        editor(body()).setText("park");
+        ok();
+        tile(a, "Yürüyüş").performClick();
+        assertNotNull(find(body(), "park"));
+        child(body(), Button.class, 0).performClick();
+        ok();
+        settle();
+        var latest = Journal.view(j.day(date).optJSONObject("1"));
+        assertEquals("park", latest.optString("note"));
+        assertEquals(1, latest.optInt("status"));
+        assertTrue(latest.optLong("seconds") >= 120);
+        tile(a, "Yürüyüş").performClick();
+        var slot = j.day(date).optJSONObject("1");
+        j.edit(date, "1", Journal.version(slot), obj("kind", "SET", "note", "changed elsewhere"));
+        click(body(), a.getString(R.string.fav_reopen));
+        assertEquals(1, Journal.view(j.day(date).optJSONObject("1")).optInt("status"));
+        controller.pause().resume();
+        tile(a, "Apple").performClick();
+        click(body(), a.getString(R.string.fav_entry));
+        editor(body()).setText("b50");
+        ok();
+        assertEquals("b50", Journal.view(j.day(date).optJSONObject("3")).optString("note"));
+        tile(a, "Apple").performLongClick();
+        click(body(), a.getString(R.string.fav_remove));
+        ok();
+        settle();
+        assertNull(find(a.root, "Apple"));
+        assertNotNull(Journal.view(j.day(date).optJSONObject("3")));
+        controller.pause().stop().destroy();
+    }
+
+    @Test public void tileSettingsResizeAndReorderSurviveRestartWithoutEditingTopics() throws Exception {
+        setupFavorites();
+        Journal journal = new Journal(DeviceVault.open(org.robolectric.RuntimeEnvironment.getApplication()), "home");
+        Favorites favorites = Favorites.load(journal);
+        favorites.add("1");
+        favorites.add("2");
+        favorites.save(journal);
+        var controller = Robolectric.buildActivity(MainActivity.class).setup();
+        MainActivity a = controller.get();
+        click(a.root, "★");
+        click(a.root, "⚙");
+        child(body(), android.widget.Spinner.class, 0).setSelection(4);
+        child(body(), android.widget.Spinner.class, 1).setSelection(8);
+        click(body(), a.getString(R.string.fav_icons));
+        editor(body()).setText("#eeeeee");
+        ok();
+        tile(a, "Yürüyüş").performLongClick();
+        editor(body()).setText("Park");
+        child(body(), android.widget.Spinner.class, 0).setSelection(0);
+        child(body(), android.widget.Spinner.class, 1).setSelection(0);
+        EditText hex = child(body(), EditText.class, 2);
+        hex.setText("oops");
+        ok();
+        assertTrue(dialog().isShowing());
+        hex.setText("#135791");
+        ok();
+        var grid = child(a.root, FavoriteGrid.class, 0);
+        View scroll = (View) grid.getParent();
+        for (int width : new int[]{320, 720}) {
+            scroll.measure(View.MeasureSpec.makeMeasureSpec(a.dp(width), View.MeasureSpec.EXACTLY),
+                    View.MeasureSpec.makeMeasureSpec(a.dp(500), View.MeasureSpec.EXACTLY));
+            scroll.layout(0, 0, a.dp(width), a.dp(500));
+            var t = tile(a, "Park");
+            assertEquals(a.dp(width) - 2 * a.dp(8), t.getWidth());
+            assertEquals(a.dp(500) - 2 * a.dp(8), t.getHeight());
+            assertTrue(t.getBottom() < tile(a, "İş").getTop());
+        }
+        click(a.root, "⇅");
+        tile(a, "Park").performClick();
+        tile(a, "İş").performClick();
+        a.onBackPressed();
+        assertNotNull(find(a.root, "Park"));
+        controller.pause().stop().destroy();
+        controller = Robolectric.buildActivity(MainActivity.class).setup();
+        a = controller.get();
+        click(a.root, "★");
+        assertEquals("Yürüyüş", a.editor.name("1"));
+        assertTrue(a.journal.pending().isEmpty());
+        favorites = Favorites.load(a.journal);
+        assertFalse(favorites.icons);
+        assertEquals(0xffeeeeee, favorites.background);
+        assertEquals(5, favorites.columns);
+        assertEquals(22, favorites.font);
+        assertEquals(Favorites.MANUAL, favorites.order);
+        assertEquals(0xff135791, favorites.sorted(a.catalog, java.util.Locale.ENGLISH).get(1).color);
+        assertEquals(tile(a, "İş"), child(a.root, FavoriteGrid.class, 0).getChildAt(0));
+        controller.pause().stop().destroy();
+    }
+
+    @Test public void largeFavoriteListRendersInBatchesAndSurvivesMissingCatalog() throws Exception {
+        setupFavorites();
+        var controller = Robolectric.buildActivity(MainActivity.class).setup();
+        MainActivity a = controller.get();
+        Favorites favorites = Favorites.load(a.journal);
+        for (int i = 1; i <= 75; i++) favorites.add(String.valueOf(i));
+        favorites.save(a.journal);
+        click(a.root, "★");
+        var grid = child(a.root, FavoriteGrid.class, 0);
+        assertEquals(61, grid.getChildCount());
+        tile(a, a.getString(R.string.more)).performClick();
+        assertEquals(76, grid.getChildCount());
+        tile(a, a.editor.name("75")).performClick();
+        assertNotNull(find(body(), a.getString(R.string.fav_missing)));
+        dialog().dismiss();
+        assertTrue(a.journal.pending().isEmpty());
+        assertTrue(Favorites.load(a.journal).contains("75"));
+        controller.pause().stop().destroy();
+    }
+
+    @Test @Config(sdk = 35) @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
+    public void longNamesKeepTheirFontAndFullTextInTheActionDialog() throws Exception {
+        setupFavorites();
+        var controller = Robolectric.buildActivity(MainActivity.class).setup();
+        MainActivity a = controller.get();
+        String longName = "A very long topic name with several words and a detailed description";
+        a.catalog = new Catalog(obj("topics", new JSONArray().put(obj("id", 1, "name", longName))
+                .put(obj("id", 2, "name", "Tea")), "emoji", obj("1", "🚶", "2", "☕")));
+        Favorites favorites = Favorites.load(a.journal);
+        favorites.add("1");
+        favorites.add("2");
+        favorites.save(a.journal);
+        click(a.root, "★");
+        var grid = child(a.root, FavoriteGrid.class, 0);
+        View scroll = (View) grid.getParent();
+        scroll.measure(View.MeasureSpec.makeMeasureSpec(a.dp(360), View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(a.dp(600), View.MeasureSpec.EXACTLY));
+        scroll.layout(0, 0, a.dp(360), a.dp(600));
+        var title = (TextView) find(a.root, longName);
+        assertTrue(title.getLineCount() > 1);
+        assertEquals(((TextView) find(a.root, "Tea")).getTextSize(), title.getTextSize(), 0.1);
+        assertEquals(View.GONE, find(a.root, "🚶").getVisibility());
+        assertEquals(View.VISIBLE, find(a.root, "☕").getVisibility());
+        tile(a, longName).performClick();
+        assertNotNull(find(body(), longName));
+        dialog().dismiss();
+        controller.pause().stop().destroy();
+    }
 }

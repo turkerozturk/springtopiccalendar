@@ -24,12 +24,13 @@ final class Catalog {
     final Map<String,String> groups = new LinkedHashMap<>(), categories = new LinkedHashMap<>();
     final Map<String, Topic> topics = new LinkedHashMap<>();
     final Map<String, JSONObject> foods = new LinkedHashMap<>();
-    final JSONObject mealLabels;
+    final JSONObject mealLabels, emoji;
     final boolean foodCatalog;
     final long updated;
     final boolean unavailable;
 
     Catalog(JSONObject data) {
+        emoji = data.optJSONObject("emoji");
         updated = data.optLong("at");
         unavailable = data.optBoolean("unavailable");
         each(data.optJSONArray("groups"), g -> groups.put(g.optString("id"), g.optString("name")));

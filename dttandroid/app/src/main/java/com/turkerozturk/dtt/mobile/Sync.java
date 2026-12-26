@@ -64,7 +64,8 @@ final class Sync {
         }
         JSONObject cached = journal.catalog();
         if (refreshCatalog || !resolved.isEmpty() || !cached.has("topics")
-                || (info.optBoolean("foodCatalog") && !cached.has("foods"))) {
+                || (info.optBoolean("foodCatalog") && !cached.has("foods"))
+                || (info.optBoolean("topicEmoji") && !cached.has("emoji"))) {
             JSONObject catalog = api.catalog();
             if (info.optBoolean("foodCatalog") && catalog.optJSONObject("foods") == null)
                 throw new MobileApi.Failure(0, Issue.CATALOG_INCOMPLETE);

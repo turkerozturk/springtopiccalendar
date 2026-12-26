@@ -21,12 +21,13 @@ import java.util.Locale;
 import static com.turkerozturk.dtt.mobile.Json.*;
 
 public final class MainActivity extends Screen {
-    static final int TODAY = 0, TOPICS = 1, NOTE = 2, WEB = 3, SETTINGS = 4, QUEUE = 5, FOOD = 6;
+    static final int TODAY = 0, TOPICS = 1, NOTE = 2, WEB = 3, SETTINGS = 4, QUEUE = 5, FOOD = 6, FAVORITES = 7;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private static final int[] TABS = {R.string.tab_today, R.string.tab_topics, R.string.tab_note,
             R.string.tab_web, R.string.tab_settings};
     private static final int[] NAV = {TODAY, FOOD, TOPICS, NOTE, WEB, SETTINGS};
     private FoodPage food;
+    private FavoritesPage favorites;
     private int tab;
     private boolean resumed, syncing;
     EditText scratch;
@@ -100,7 +101,7 @@ public final class MainActivity extends Screen {
     }
 
     boolean receiving(ClockPanel panel) {
-        return resumed && clockPanel == panel && tab == TODAY && paired() && !isFinishing() && !isDestroyed();
+        return resumed && clockPanel == panel && (tab == TODAY || tab == FAVORITES) && paired() && !isFinishing() && !isDestroyed();
     }
 
     void clockChanged(long start) {
@@ -149,6 +150,7 @@ public final class MainActivity extends Screen {
             if (paired()) IdleAlarm.reschedule(this);
             if (tab == TODAY || tab == SETTINGS || tab == QUEUE) show(tab);
             else if (tab == FOOD && paired()) refreshFood();
+            else if (tab == FAVORITES) refreshFavorites();
             handler.post(tick);
             if (paired() && journal.config().optBoolean("auto")) sync(false, false);
         } catch (RuntimeException problem) {
@@ -180,10 +182,13 @@ public final class MainActivity extends Screen {
     private final Runnable tick = new Runnable() {
         @Override public void run() {
             if (!resumed) return;
-            if (paired() && tab == TODAY) {
+            if (paired() && (tab == TODAY || tab == FAVORITES)) {
                 if (!shownDay.equals(LocalDate.now(activeZone).toString()) || generation != Sync.generation) {
-                    if (generation != Sync.generation) catalog = new Catalog(journal.catalog());
-                    show(TODAY);
+                    if (tab == FAVORITES) refreshFavorites();
+                    else {
+                        if (generation != Sync.generation) catalog = new Catalog(journal.catalog());
+                        show(TODAY);
+                    }
                 }
                 if (counter != null) updateCounter(System.currentTimeMillis());
                 if (clockPanel != null) clockPanel.tick(since);
@@ -219,7 +224,21 @@ public final class MainActivity extends Screen {
         food.refresh();
     }
 
+    private void refreshFavorites() {
+        if (!paired()) { show(SETTINGS); return; }
+        if (favorites == null || favorites.journal != journal) { show(FAVORITES); return; }
+        if (generation != Sync.generation) catalog = new Catalog(journal.catalog());
+        generation = Sync.generation;
+        activeZone = journal.zone();
+        shownDay = journal.today();
+        long now = System.currentTimeMillis();
+        since = Journal.idleStart(journal.clock(), now, activeZone);
+        updateCounter(now);
+        favorites.refresh(shownDay);
+    }
+
     private int label(int page) {
+        if (page == FAVORITES) return R.string.favorites;
         return page == QUEUE ? R.string.queue : page == FOOD ? R.string.food_tab : TABS[page];
     }
 
@@ -233,6 +252,7 @@ public final class MainActivity extends Screen {
         if (food != null) { food.close(); food = null; }
         saveScratch();
         steps.detach();
+        favorites = null;
         scratch = null;
         counter = null;
         summary = null;
@@ -243,13 +263,21 @@ public final class MainActivity extends Screen {
         LinearLayout bar = row();
         bar.setPadding(dp(15), dp(6), dp(10), dp(6));
         LinearLayout labels = column();
-        labels.addView(text("DTT   /   " + getString(label(page)), 19, PAPER, true));
+        String prefix = page == FAVORITES ? "" : "DTT / ";
+        labels.addView(text(prefix + getString(label(page)), 19, PAPER, true));
         String name = paired() ? journal.config().optString("name") : getString(R.string.no_server);
         summary = text(name, 13, LIGHT, false);
         summary.setSingleLine();
         labels.addView(summary);
         grow(bar, labels);
-        if (page == TODAY && clockPanel != null) {
+        if (page == TODAY && paired()) {
+            Button star = button("★", DEEP, AMBER, () -> show(FAVORITES));
+            star.setTextSize(25);
+            star.setContentDescription(getString(R.string.favorites));
+            star.setTooltipText(getString(R.string.favorites));
+            bar.addView(star, dp(48), dp(48));
+        }
+        if ((page == TODAY || page == FAVORITES) && clockPanel != null) {
             Button handoff = button("⇄", DEEP, PAPER, clockPanel::open);
             handoff.setTextSize(21);
             handoff.setContentDescription(getString(R.string.idle_transfer));
@@ -258,13 +286,18 @@ public final class MainActivity extends Screen {
         }
         if (paired()) bar.addView(button(getString(syncing ? R.string.syncing : R.string.sync), DEEP, PAPER, () -> sync(false, true)));
         root.addView(bar);
-        content = inset(14);
+        content = column();
         int width = getResources().getConfiguration().screenWidthDp;
-        int side = Math.max(14, (width - 680) / 2);
-        content.setPadding(dp(side), dp(14), dp(side), dp(18));
-        ScrollView scroll = scroll(content);
-        scroll.setBackgroundColor(CANVAS);
-        grow(root, scroll);
+        if (page == FAVORITES && paired()) {
+            content.setBackgroundColor(PAPER);
+            grow(root, content);
+        } else {
+            int side = Math.max(14, (width - 680) / 2);
+            content.setPadding(dp(side), dp(14), dp(side), dp(18));
+            ScrollView scroll = scroll(content);
+            scroll.setBackgroundColor(CANVAS);
+            grow(root, scroll);
+        }
         LinearLayout nav = row();
         nav.setPadding(dp(4), dp(5), dp(4), dp(5));
         for (int target : NAV) {
@@ -278,6 +311,13 @@ public final class MainActivity extends Screen {
         if (page == NOTE) notes();
         else if (page == SETTINGS || !paired()) settings.render();
         else if (page == QUEUE) editor.pending();
+        else if (page == FAVORITES) {
+            compact = true;
+            counter = button("", AMBER, INK, editor::split);
+            counter.setTooltipText(getString(R.string.add_time));
+            favorites = new FavoritesPage(this, counter);
+            refreshFavorites();
+        }
         else if (page == FOOD) {
             generation = Sync.generation;
             activeZone = journal.zone();
@@ -454,7 +494,9 @@ public final class MainActivity extends Screen {
     void changed() {
         boolean auto = journal.config().optBoolean("auto");
         if (auto) SyncJob.schedule(this);
-        if (tab == FOOD) refreshFood(); else show(TODAY);
+        if (tab == FOOD) refreshFood();
+        else if (tab == FAVORITES) refreshFavorites();
+        else show(TODAY);
         if (auto) sync(false, false);
     }
 
@@ -493,12 +535,14 @@ public final class MainActivity extends Screen {
                 else {
                     if (summary != null) summary.setText(target.config().optString("name"));
                     if (tab == FOOD) refreshFood();
+                    else if (tab == FAVORITES) refreshFavorites();
                 }
             });
         });
     }
 
     @Override public void onBackPressed() {
+        if (favorites != null && favorites.cancelSwap()) return;
         if (tab != TODAY && paired()) show(TODAY);
         else finish();
     }

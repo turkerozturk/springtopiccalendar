@@ -20,8 +20,8 @@ android {
         manifestPlaceholders = [appLabel: trial ? 'DTT Trial' : 'DTT Mobile']
         minSdk 26
         targetSdk 35
-        versionCode 5
-        versionName = trial ? '0.5.0-trial' : '0.5.0'
+        versionCode 6
+        versionName = trial ? '0.6.0-trial' : '0.6.0'
     }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17

@@ -284,6 +284,14 @@ class MobileSyncTest {
                 null, expression, null, null, null);
     }
 
+    @Test void offlineTilesReceiveUnicodeOnlyForSupportedTopicIcons() {
+        assertTrue(service.topicEmoji().isEmpty());
+        db.update("UPDATE topics SET icon_key='twemoji:1f34e' WHERE id=1");
+        db.update("INSERT INTO topics(id,name,category_id,weight,icon_key) VALUES(2,'Tea',1,1,'twemoji:2615'),"
+                + "(3,'Trip',1,1,'custom:trip.svg'),(4,'Other',1,1,'twemoji:110000')");
+        assertEquals(java.util.Map.of("1", "🍎", "2", "☕"), service.topicEmoji());
+    }
+
     @Test void mobileFoodCatalogUsesBothWebFormatsAndOnlyTheFirstLineMarker() {
         db.update("UPDATE topics SET description=? WHERE id=1", "#food\r\nkcal 450\r\nfat=2,5\r\nprotein: 15\r\n\r\nprivate note");
         db.update("INSERT INTO topics(id,name,category_id,weight,description) VALUES(2,'B',1,1,?)",

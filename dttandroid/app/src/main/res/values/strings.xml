@@ -390,4 +390,45 @@
     <string name="idle_continue">Continue from last recorded end</string>
     <string name="idle_ends">Last time interval ended\nThis phone · %1$s\nServer · %2$s</string>
     <string name="idle_resume_confirm">Start the phone clock at %1$s (%2$s idle)? Sync any other device first.</string>
+
+    <!-- Favorites -->
+    <string name="favorites">Favorites</string>
+    <string name="fav_choose">Select favorites</string>
+    <string name="fav_add">Add</string>
+    <string name="fav_empty">Choose the topics you use most with ＋</string>
+    <string name="fav_hint">Tap for an entry · Hold to edit a tile</string>
+    <string name="fav_unavailable">Could not read favorites. Try opening this page again.</string>
+    <string name="fav_missing">Topic missing from the list. Refresh topics or remove this tile.</string>
+    <string name="fav_swap">Swap tiles</string>
+    <string name="fav_end_swap">Finish arranging</string>
+    <string name="fav_pair">Tap two tiles to swap them · ✓ to finish</string>
+    <string name="fav_second">Tap the other tile or tap the first again to cancel</string>
+    <string name="fav_entry">Edit / note</string>
+    <string name="fav_reopen">Reopen</string>
+    <string name="fav_edit">Edit tile</string>
+    <string name="fav_settings">Favorite layout</string>
+    <string name="fav_columns">Columns</string>
+    <string name="fav_font">Text size</string>
+    <string name="fav_order">Sort by</string>
+    <string name="fav_added">Order added</string>
+    <string name="fav_alpha">Topic name (A–Z)</string>
+    <string name="fav_manual">Manual order</string>
+    <string name="fav_order_help">Use ⇅ to swap two tiles. Smaller tiles can fill earlier gaps. On narrow screens fewer columns may fit.</string>
+    <string name="fav_icons">Show icons when the name fits</string>
+    <string name="fav_local">Saved on this device for the selected server profile.</string>
+    <string name="fav_background">Page background · #RRGGBB</string>
+    <string name="fav_label">Short name on this tile (optional)</string>
+    <string name="fav_row">Full row</string>
+    <string name="fav_height_all">Full height</string>
+    <string name="fav_width">Width</string>
+    <string name="fav_height">Height</string>
+    <string name="fav_size_help">Use full row and full height together to fill the visible grid.</string>
+    <string name="fav_icon">Show an icon on this tile</string>
+    <string name="fav_symbol">Emoji (optional)</string>
+    <string name="fav_automatic">Topic emoji or initial</string>
+    <string name="fav_icons_off">Icons are off in Favorite layout.</string>
+    <string name="fav_color">Tile color · #RRGGBB</string>
+    <string name="fav_color_invalid">Select a color or enter a code like #1864AF.</string>
+    <string name="fav_remove">Remove from favorites</string>
+    <string name="fav_question">Remove “%1$s” from favorites? The topic and its entries will stay.</string>
 </resources>

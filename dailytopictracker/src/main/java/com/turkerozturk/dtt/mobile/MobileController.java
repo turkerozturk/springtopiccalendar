@@ -44,7 +44,7 @@ public class MobileController {
     private final ObjectMapper json;
     private final SettingHelper settings;
 
-    public record Info(int version, String database, String zone, LocalDate today, int maxFileMiB, IdleClock.Snapshot idle, boolean foodCatalog) {}
+    public record Info(int version, String database, String zone, LocalDate today, int maxFileMiB, IdleClock.Snapshot idle, boolean foodCatalog, boolean topicEmoji) {}
 
     // Spring's normal /error dispatch is behind the browser login page.
     @ExceptionHandler(ResponseStatusException.class)
@@ -54,12 +54,12 @@ public class MobileController {
 
     @GetMapping("/info")
     public Info info() {
-        return new Info(1, sync.identity(), zone.getZoneId().getId(), LocalDate.now(zone.getZoneId()), limit(), idle.snapshot(), true);
+        return new Info(1, sync.identity(), zone.getZoneId().getId(), LocalDate.now(zone.getZoneId()), limit(), idle.snapshot(), true, true);
     }
 
     public record Catalog(List<TopicCatalogController.Group> groups, List<TopicCatalogController.Category> categories,
                           List<TopicCatalogController.Topic> topics, Map<String, MobileFood> foods,
-                          Map<Character, String> mealLabels) {}
+                          Map<Character, String> mealLabels, Map<String, String> emoji) {}
 
     @GetMapping("/catalog")
     @Transactional(readOnly = true)
@@ -67,7 +67,7 @@ public class MobileController {
         sync.checkIdentity(database);
         var all = catalog.catalog();
         return new Catalog(all.groups(), all.categories(), all.topics(), sync.foods(),
-                FoodService.parseMealLabels(settings.get("customMealLabels", "")));
+                FoodService.parseMealLabels(settings.get("customMealLabels", "")), sync.topicEmoji());
     }
 
     @GetMapping("/day")

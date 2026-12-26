@@ -6,7 +6,7 @@ Daha sonra internet ve bilgisayar kapalıyken de çalışabilirsiniz. **Not** se
 
 ### Dil ve güncelleme
 
-DTT Mobile 0.5.0 ilk açılışta İngilizce kullanır. **Settings → App language → Türkçe** ile dili değiştirebilirsiniz.
+DTT Mobile 0.6.0 ilk açılışta İngilizce kullanır. **Settings → App language → Türkçe** ile dili değiştirebilirsiniz.
 İngilizceye dönmek için **Ayarlar → Uygulama dili → English** seçin. İki dil de çevrimdışı kullanılabilir.
 Seçim bu cihazdaki tüm profillerde, uyarılarda ve bildirimlerde geçerlidir. Konu adları ve notlar korunur.
 **Web** sekmesindeki sayfalar sunucunun dilini, sistem izin ekranları telefonun dilini kullanır.
@@ -21,7 +21,7 @@ paylaşmadan ekrandaki tanı kodunu iletebilirsiniz.
 ## 1. Sunucuyu hazırlayın
 
 Uygulamada mobil API'si bulunan sunucu sürümünü kullanın. Mevcut DTT'yi kapatın. Önce SQLite dosyanızı ve eklerinizin bulunduğu klasörleri yedekleyin.
-İlk mobil sürümün Flyway V63 tabloları kullanılmaya devam ediyor. 0.5.0 için yeni bir veritabanı geçişi gerekmez. Önce sunucu JAR’ını, ardından telefonlardaki uygulamaları güncelleyin. Eski sunucuya bağlanmak yeni API’leri veya süre çakışması denetimini etkinleştirmez.
+İlk mobil sürümün Flyway V63 tabloları kullanılmaya devam ediyor. 0.6.0 için yeni bir veritabanı geçişi gerekmez. Önce sunucu JAR’ını, ardından telefonlardaki uygulamaları güncelleyin. Eski sunucuya bağlanmak yeni API’leri veya süre çakışması denetimini etkinleştirmez.
 
 Depo kökünde PowerShell açın ve sunucuyu derleyin.
 
@@ -232,11 +232,27 @@ Bu komut da aynı çıktı yolunu kullanır. Kalıcı kullanım için `-Ptrial` 
 - Tam ad yoksa aradığınız adı yazıp **＋ Yeni konu** ile onaylayın. Süre bölüyorsanız yeni konu seçime katılır. İlk kaydı eşitlenene kadar konu telefonda tutulur. Ağ bağlantısı geldiğinde sunucuda aynı isimde tek bir konu varsa kullanılır. Yoksa **Uncategorized** altında oluşturulur. Gerekirse kategori ve grup da oluşturulur. Sunucuda farklı kategorilerde birden fazla tam eşleşme varsa uygulama otomatik seçim yapmaz. **Bekleyenler → Mevcut bir konu seç** ile doğru konuyu seçerek bu taslağın tüm günlerini ve eklerini bağlayabilirsiniz.
 - Yeni konunun geçmiş tarihli bekleyen kayıtları ve ekleri de eşitlenir. Diğer telefonlarda listeyi yenilemek için **Konular → Listeleri yenile** kullanın.
 
+### ★ Favoriler
+
+**Bugün → ★** ile favorilerinizi açın. **＋** veya **Ekle** ile birden fazla konuyu arayıp seçin ve kaydedin.
+Arama sözcüğünü değiştirdiğinizde önceki seçimler korunur. Bu liste gıdalar dahil tüm konulara erişir.
+Bir konunun işaretini kaldırdığınızda konu ve kayıtları korunur. Tüm konuları gösteren **Kutular** görünümü de yerinde durur.
+
+- **Dokunarak** tam adı, kategori yolunu, bugünkü durumu, süreyi ve notun başlangıcını görebilirsiniz. **Süre ekle** onayından sonra boşta geçen sürenin tamamı bu konuya gider. Üstteki sayaç süreyi birden fazla konuya bölmek içindir. **Bitir** ve **Tekrar aç** yalnızca durumu değiştirir. **Düzenle / not** normal kayıt formunu açar. ✓ tamamlanan kaydı, • açık kaydı, ! uyarıyı veya çakışmayı gösterir.
+- **Basılı tutarak** kutunun kısa adını, rengini, simgesini ve boyutunu seçin. Kısa ad asıl konu adını değiştirmez. Renk için paletten seçim yapabilir veya #RRGGBB kodu yazabilirsiniz. Yazı rengi zemine göre otomatik seçilir.
+- **⚙** ile sütun sayısını (1–8), yazı boyutunu (14–32 sp), arka planı, simgeleri ve sıralamayı ayarlayın. İlk açılışta beyaz zemin, üç sütun, 18 sp ve 1×1 kutular kullanılır. Dar ekranda dokunma alanını korumak için sütun sayısı azalabilir. Adlar satıra sarılır. Gerekirse önce simge gizlenir, hâlâ sığmayan adın sonu üç noktayla kısaltılır.
+- **2×2** kutu iki satır ve iki sütun kaplar. **Tam satır** mevcut sütun sayısını izler. **Tam boy** kutulara ayrılan görünür yüksekliği kullanır. İkisini birlikte seçtiğinizde diğer kutulara kaydırarak ulaşabilirsiniz. Yerleşim sırayla ilk uygun boşluğu seçer. Daha küçük kutular daha önceki satırlarda kalan boşluklara yerleşebilir.
+- **⇅** ile yerini değiştireceğiniz iki kutuya sırayla dokunun. İşlemi tekrarlayabilir ve **✓** ile bitirebilirsiniz. Bu işlem elle sıralamaya geçer. Ayarlardan ekleme sırasına veya konu adına göre sıralamaya dönüp elle oluşturduğunuz sırayı daha sonra tekrar seçebilirsiniz.
+
+Favoriler ve düzen ayarları telefondaki şifreli veritabanında her sunucu profili için ayrı tutulur. Sunucuya normal konu kayıtları gönderilir. Profil silinince o cihazdaki düzen de silinir. Çevrimdışı oluşturulan bir konu ilk eşitlemede sunucu kimliğini aldığında kutusu korunur.
+
+Güncel sunucu konu listesinde Twemoji simgelerinin Unicode karşılığını gönderir. Web’deki simgeyi değiştirdiğinizde **Konular → Listeleri yenile** ile güncelleyin. Kutuda elle girdiğiniz emoji önceliklidir. Özel dosyalarda, diğer simge paketlerinde veya eski sunucuda baş harf kullanılabilir. Görünüm cihazın emoji desteğine bağlıdır.
+
 ### Ekran görüntüsü ve kalıcı filtreler
 
 **Ayarlar → Güvenlik → Ekran görüntüsüne izin ver** seçeneği ilk kurulumda kapalıdır. Açınca bu cihazdaki bütün profillerde, web görünümünde ve DTT pencerelerinde ekran görüntüsü alabilirsiniz. Sunucu bilgilerini, notlarınızı ve özel verilerinizi paylaşmadan önce görüntüyü inceleyin. Deneme sonrasında korumayı tekrar açmak için izni kapatın.
 
-**＋ Kayıt** veya **＋ Süre ekle → Filtreler** altında ilk kullanımda yalnızca konu adlarında arama seçilidir. Başlangıç, kategori ve **#food konularını göster** tercihleriyle birlikte seçiminiz sunucu profilinde saklanır. Gıdaları gizlemek konu seçicileri ve kutuları etkiler. Bugün kaydedilmiş satırları ve Gıda sekmesini kullanmaya devam edebilirsiniz.
+**＋ Kayıt** veya **＋ Süre ekle → Filtreler** altında ilk kullanımda yalnızca konu adlarında arama seçilidir. Başlangıç, kategori ve **#food konularını göster** tercihleriyle birlikte seçiminiz sunucu profilinde saklanır. Gıdaları gizlemek genel kayıt seçicilerini ve tüm konuların kutu görünümünü etkiler. Bugün kaydedilmiş satırları ve Gıda sekmesini kullanmaya devam edebilirsiniz.
 
 ### Gıda · çevrimdışı plan ve tüketim
 

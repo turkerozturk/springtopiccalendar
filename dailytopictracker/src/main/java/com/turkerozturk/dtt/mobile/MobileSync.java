@@ -56,6 +56,19 @@ public class MobileSync {
         return foods;
     }
 
+    // The bundled Twemoji keys are single Unicode code points. Send text only, no asset paths or SVGs.
+    @Transactional(readOnly = true)
+    public Map<String, String> topicEmoji() {
+        var emoji = new LinkedHashMap<String, String>();
+        db.query("SELECT id,icon_key FROM topics WHERE icon_key LIKE 'twemoji:%'", row -> {
+            String key = row.getString(2);
+            if (key.matches("twemoji:(1f[0-9a-f]{3}|2[367][0-9a-f]{2})")) {
+                emoji.put(row.getString(1), Character.toString(Integer.parseInt(key.substring(8), 16)));
+            }
+        });
+        return emoji;
+    }
+
     public String identity() {
         return db.queryForObject("SELECT database_id FROM mobile_identity WHERE id=1", String.class);
     }

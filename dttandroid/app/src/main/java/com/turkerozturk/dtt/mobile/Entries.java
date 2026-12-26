@@ -48,7 +48,7 @@ final class Entries {
         return topic == null ? a.getString(R.string.topic_fallback, id) : topic.title;
     }
 
-    private String state(int status) {
+    String state(int status) {
         return status >= 0 && status < states.length ? states[status] : a.getString(R.string.state_other, status);
     }
 
@@ -81,7 +81,7 @@ final class Entries {
         card.addView(actions);
     }
 
-    private void oneTopic(String id, String name) {
+    void oneTopic(String id, String name) {
         Journal j = a.journal;
         long end = System.currentTimeMillis();
         long start = Journal.idleStart(j.clock(), end, j.zone());
@@ -202,20 +202,31 @@ final class Entries {
         LinearLayout panel = a.inset(16);
         EditText filter = search(panel);
         AlertDialog dialog = a.dialog(a.getString(R.string.choose_existing), panel, null, null);
-        list(panel, filter, dialog, null, choose);
+        list(panel, filter, dialog, null, choose, false);
+    }
+
+    void chooseFavorites(LinkedHashSet<String> selected, Runnable save) {
+        LinearLayout panel = a.inset(16);
+        EditText filter = search(panel);
+        AlertDialog dialog = a.dialog(a.getString(R.string.fav_choose), panel, a.getString(R.string.save), d -> {
+            save.run();
+            d.dismiss();
+        });
+        list(panel, filter, dialog, selected, null, true);
     }
 
     private void list(LinearLayout parent, EditText filter, AlertDialog dialog, LinkedHashSet<String> selected) {
-        list(parent, filter, dialog, selected, null);
+        list(parent, filter, dialog, selected, null, false);
     }
 
     private void list(LinearLayout parent, EditText filter, AlertDialog dialog, LinkedHashSet<String> selected,
-                      java.util.function.Consumer<String> choose) {
+                      java.util.function.Consumer<String> choose, boolean favorites) {
+        boolean entryPicker = !favorites && choose == null;
         Button options = a.soft(a.getString(R.string.filter_options), () -> {});
         Button create = a.soft(a.getString(R.string.create_topic), () -> {});
         LinearLayout tools = a.row();
         a.grow(tools, options);
-        if (choose == null) {
+        if (entryPicker) {
             a.gap(tools, 6);
             a.grow(tools, create);
         }
@@ -226,7 +237,7 @@ final class Entries {
         List<Catalog.Topic> matching = new ArrayList<>();
         class Page {
             int shown;
-            final JSONObject prefs = choose == null ? a.journal.filters() : obj();
+            final JSONObject prefs = entryPicker ? a.journal.filters() : obj();
             boolean titles = prefs.optBoolean("titles", true), prefix = prefs.optBoolean("prefix");
             boolean food = prefs.optBoolean("food", true);
             String category = prefs.optString("category");
@@ -240,7 +251,7 @@ final class Entries {
                 LinearLayout body = a.inset(16);
                 CheckBox only = a.check(body, a.getString(R.string.title_only), titles);
                 CheckBox start = a.check(body, a.getString(R.string.starts_with), prefix);
-                CheckBox include = choose == null ? a.check(body, a.getString(R.string.include_food), food) : null;
+                CheckBox include = entryPicker ? a.check(body, a.getString(R.string.include_food), food) : null;
                 List<String> choices = new ArrayList<>(a.catalog.categories.values());
                 if (a.catalog.topics.keySet().stream().anyMatch(id -> id.startsWith("-"))) choices.add("Uncategorized");
                 choices.add(0, a.getString(R.string.category_all));
