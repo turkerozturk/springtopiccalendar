@@ -101,7 +101,7 @@
 
     <form id="playback-volume" class="rounded border p-3 my-3 dtt-edit-panel"
           method="post" th:action="@{/settings/voice/volume}">
-        <h2 class="h5 mb-3">Countdown playback volume</h2>
+        <h2 class="h5 mb-3">Countdown and idle playback volume</h2>
         <p th:if="${volumeError != null}" class="alert alert-danger" role="alert" th:text="${volumeError}"></p>
         <p th:if="${volumeStatus != null}" class="alert alert-success" role="status" th:text="${volumeStatus}"></p>
         <div class="row g-3 align-items-end">
@@ -120,6 +120,7 @@
     </form>
 
     <form id="idle-reminder" class="vstack gap-2 rounded border p-3 my-3 dtt-edit-panel"
+          th:data-publish="${idleStatus != null or voiceStatus != null or volumeStatus != null}"
           method="post" th:action="@{/settings/voice/idle}">
         <h2 class="h5 mb-1" th:text="#{idle.reminder.title}">Idle reminder</h2>
         <p class="alert alert-success py-2 mb-1" th:if="${idleStatus}" th:text="${idleStatus}" role="status"></p>
@@ -137,9 +138,15 @@
         </label>
         <div>
             <label for="idle-text" class="form-label" th:text="#{idle.reminder.text}">Idle reminder text</label>
-            <textarea id="idle-text" class="form-control" rows="2" name="text" required
+            <textarea id="idle-text" class="form-control" rows="2" name="text" th:required="${@idleSettings.speech()}"
                       th:with="maxIdleText=${T(com.turkerozturk.dtt.helper.IdleSettings).MAX_TEXT}" th:maxlength="${maxIdleText}" th:text="${@idleSettings.text()}"></textarea>
         </div>
+        <label class="d-flex align-items-center gap-2">
+            <span th:text="|#{idle.sounds.alarmVolume} (%)|"></span>
+            <input class="form-control w-auto" type="number" name="alarmVolume" min="0" max="100" required
+                   th:value="${@idleSettings.sounds().alarmVolume}">
+        </label>
+        <div th:replace="~{fragments/idle-clock :: tests}"></div>
         <button type="submit" class="btn btn-primary align-self-start" th:text="#{idle.reminder.save}">Save idle reminder</button>
     </form>
 

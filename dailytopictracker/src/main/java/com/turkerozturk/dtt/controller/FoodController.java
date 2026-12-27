@@ -23,34 +23,31 @@ package com.turkerozturk.dtt.controller;
 
 import com.turkerozturk.dtt.component.AppTimeZoneProvider;
 import com.turkerozturk.dtt.dto.*;
-import com.turkerozturk.dtt.entity.Entry;
 import com.turkerozturk.dtt.entity.Topic;
 import com.turkerozturk.dtt.service.FoodService;
-import com.turkerozturk.dtt.service.SleepService;
 import com.turkerozturk.dtt.service.TopicService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestMethod;
 import org.springframework.web.bind.annotation.RequestParam;
 
-import java.text.Collator;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 
 @Controller
 @RequiredArgsConstructor
 public class FoodController {
 
     private final TopicService topicService;
-    private final SleepService sleepService;
     private final FoodService foodService;
     private final AppTimeZoneProvider timeZoneProvider;
 
@@ -73,50 +70,47 @@ public class FoodController {
                     .toEpochMilli();
         }
 
-        FoodSummaryDto summary = foodService.getDailyFoodSummary(dateMillisYmd);
+        return report(dateMillisYmd, foodService.getDailyFoodSummary(dateMillisYmd), false, model);
+    }
 
+    @GetMapping("/food-plan")
+    public String plan(@RequestParam(required = false) Long dateMillisYmd,
+                       @RequestParam(required = false) LocalDate day, Model model) {
+        ZoneId zone = timeZoneProvider.getZoneId();
+        if (day == null) day = dateMillisYmd == null ? LocalDate.now(zone)
+                : Instant.ofEpochMilli(dateMillisYmd).atZone(zone).toLocalDate();
+        long date = day.atStartOfDay(zone).toInstant().toEpochMilli();
+        var choices = foodService.planChoices();
+        model.addAttribute("choices", choices);
+        return report(date, foodService.plan(date, List.of()), true, model);
+    }
+
+    @PostMapping("/food-plan")
+    public String preview(@RequestParam LocalDate day, @RequestBody List<FoodService.PlanRow> rows, Model model) {
+        long date = day.atStartOfDay(timeZoneProvider.getZoneId()).toInstant().toEpochMilli();
+        report(date, foodService.plan(date, rows), true, model);
+        return "food :: report";
+    }
+
+    private String report(long date, FoodSummaryDto summary, boolean planning, Model model) {
+        ZoneId zone = timeZoneProvider.getZoneId();
+        LocalDate day = Instant.ofEpochMilli(date).atZone(zone).toLocalDate();
+        model.addAttribute("planning", planning);
+        model.addAttribute("planDay", day.toString());
         model.addAttribute("summary", summary);
-        model.addAttribute("dateMillisYmd", dateMillisYmd);
-        model.addAttribute("zoneId", zoneId);
-
-        long prevDayDateMillis = dateMillisYmd - 86400000;
-        model.addAttribute("prevDayDateMillis", prevDayDateMillis);
-        long nextDayDateMillis = dateMillisYmd + 86400000;
-        model.addAttribute("nextDayDateMillis", nextDayDateMillis);
-
-        Locale locale = Locale.forLanguageTag(appLocale);
-        // 2) Collator: case-insensitive ve aksansız karşılaştırma
-        Collator collator = Collator.getInstance(locale);
-        collator.setStrength(Collator.PRIMARY);
+        model.addAttribute("dateMillisYmd", date);
+        model.addAttribute("zoneId", zone);
+        model.addAttribute("prevDayDateMillis", day.minusDays(1).atStartOfDay(zone).toInstant().toEpochMilli());
+        model.addAttribute("nextDayDateMillis", day.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli());
         model.addAttribute("appLocale", appLocale);
-
-        SleepDurationDto sleepDurationDto = sleepService.calculate(dateMillisYmd);
-        model.addAttribute("sleepDurationDto", sleepDurationDto);
-
-        // Amac food sayfasindan yeni br topic olusturmak icin link vermek.
-        // En azindan diger food larla ayni kategoride olabilmesi icin yani gida ile alakali topic olmasi icin
-        // varsa listedeki ilk topic in kategorisinde olusturmak.
-        Long categoryIdForANewFoodTopic = null;
-        if(!summary.getItems().isEmpty()) {
-            categoryIdForANewFoodTopic = summary.getItems().get(0).getCategoryId();
+        model.addAttribute("sleepDurationDto", summary.getFsd().getSleepDurationDto());
+        model.addAttribute("categoryIdForANewFoodTopic", summary.getItems().isEmpty() ? null
+                : summary.getItems().get(0).getCategoryId());
+        var activityTopicDtos = new ArrayList<TopicDto2>();
+        for (Topic t : topicService.getActivityTopics()) {
+            activityTopicDtos.add(new TopicDto2(t.getId(), t.getName(), t.getCategory().getId()));
         }
-        model.addAttribute("categoryIdForANewFoodTopic", categoryIdForANewFoodTopic);
-
-        List<Topic> activityTopics = topicService.getActivityTopics();
-        // BASLA bu kisim spor aktiviteleri ile harcanan enerjiyi hesaplar.
-
-
-        ArrayList<TopicDto2> activityTopicDtos = new ArrayList<>();
-        for(Topic t :activityTopics) {
-
-            TopicDto2 topicDto2 = new TopicDto2(t.getId(), t.getName(), t.getCategory().getId());
-            activityTopicDtos.add(topicDto2);
-        }
-
         model.addAttribute("activityTopicDtos", activityTopicDtos);
-
-
-
         return "food";
     }
 

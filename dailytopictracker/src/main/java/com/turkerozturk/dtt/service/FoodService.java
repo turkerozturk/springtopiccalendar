@@ -37,6 +37,9 @@ import com.turkerozturk.dtt.repository.TopicRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
+import org.springframework.http.HttpStatus;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.text.Collator;
 import java.util.*;
@@ -81,23 +84,60 @@ public class FoodService {
     @Value("${human.age}")
     private int ageProp;;
 
-    public FoodSummaryDto getDailyFoodSummary(Long dateMillis) {
-        Locale locale = Locale.forLanguageTag(appLocale);
-        Collator collator = Collator.getInstance(locale);
-        collator.setStrength(Collator.PRIMARY); // case-insensitive
+    private record Serving(Topic topic, Long entryId, int status, String portion) {}
+    public record Choice(long id, String name, String category) {}
+    public record PlanRow(long topicId, String portion, int status) {}
 
+    public FoodSummaryDto getDailyFoodSummary(Long dateMillis) {
+        var ids = topicRepository.findFoodTopics().stream().map(Topic::getId).toList();
+        var servings = entryRepository.findEntriesByADayForSelectedTopics(dateMillis, ids).stream()
+                .map(e -> new Serving(e.getTopic(), e.getId(), e.getStatus(),
+                        e.getNote() == null ? null : e.getNote().getContent())).toList();
+        return summarize(dateMillis, servings);
+    }
+
+    @Transactional(readOnly = true)
+    public List<Choice> planChoices() {
+        var order = Collator.getInstance(Locale.forLanguageTag(appLocale));
+        return topicRepository.findFoodTopics().stream().filter(t -> FoodParser.marked(t.getDescription()))
+                .map(t -> new Choice(t.getId(), t.getName(), t.getCategory().getName()))
+                .sorted(Comparator.comparing(Choice::name, order).thenComparingLong(Choice::id)).toList();
+    }
+
+    // Only the quantities come from the browser. The database supplies current nutritional values.
+    @Transactional(readOnly = true)
+    public FoodSummaryDto plan(Long dateMillis, List<PlanRow> rows) {
+        if (rows == null || rows.size() > 500) throw invalidPlan();
+        var portions = new LinkedHashMap<Long, PlanRow>();
+        for (PlanRow row : rows) {
+            if (row == null || row.topicId() <= 0 || row.status() < 0 || row.status() > 2 ||
+                    row.portion() == null || row.portion().length() > 2048 || portions.containsKey(row.topicId()))
+                throw invalidPlan();
+            String portion = row.portion().replaceAll("\\s+", "");
+            if (!FoodParser.validPortion(portion, true)) throw invalidPlan();
+            double grams = extractMealGrams(portion).values().stream().mapToDouble(Double::doubleValue).sum();
+            if (!Double.isFinite(grams) || grams > 1_000_000) throw invalidPlan();
+            portions.put(row.topicId(), new PlanRow(row.topicId(), portion, row.status()));
+        }
+        var servings = new ArrayList<Serving>();
+        for (Topic food : topicRepository.findAllById(portions.keySet())) {
+            if (!FoodParser.marked(food.getDescription())) throw invalidPlan();
+            PlanRow row = portions.get(food.getId());
+            servings.add(new Serving(food, null, row.status(), row.portion()));
+        }
+        if (servings.size() != portions.size()) throw invalidPlan();
+        return summarize(dateMillis, servings);
+    }
+
+    private static ResponseStatusException invalidPlan() {
+        return new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid food plan");
+    }
+
+    private FoodSummaryDto summarize(Long dateMillis, List<Serving> servings) {
+        Collator collator = Collator.getInstance(Locale.forLanguageTag(appLocale));
+        collator.setStrength(Collator.PRIMARY);
         NutritionResultDto humanBody = nutritionService.calculate(dateMillis);
         SleepDurationDto sleepDurationDto = sleepService.calculate(dateMillis);
-
-
-        List<Topic> foodTopics = topicRepository.findFoodTopics();
-
-        List<Long> topicIds = foodTopics.stream()
-                .map(Topic::getId)
-                .toList();
-
-        List<Entry> entries = entryRepository
-                .findEntriesByADayForSelectedTopics(dateMillis, topicIds);
 
         List<FoodEntryDto> result = new ArrayList<>();
 
@@ -166,13 +206,9 @@ public class FoodService {
 
         Map<Character, MealGroupDto> mealMap = new LinkedHashMap<>();
 
-        for (Entry entry : entries) {
-
-            String noteContent = entry.getNote() != null
-                    ? entry.getNote().getContent()
-                    : null;
-            Topic topic = entry.getTopic();
-
+        for (Serving serving : servings) {
+            String noteContent = serving.portion();
+            Topic topic = serving.topic();
             String topicDescription = topic.getDescription();
 
             Double kcalPer100g = FoodParser.extractKcalPer100g(
@@ -225,7 +261,7 @@ public class FoodService {
 
                 // item ekle
                 MealItemDto itemDto = new MealItemDto();
-                itemDto.setFoodName(entry.getTopic().getName());
+                itemDto.setFoodName(topic.getName());
                 itemDto.setGram(gramValue);
 
                 mealGroup.getItems().add(itemDto);
@@ -298,9 +334,9 @@ public class FoodService {
             Double gramFatSaturated = FoodParser.calculateKcal(gram, FoodParser.extractFatSaturated(topicDescription));
             Double gramSugar = FoodParser.calculateKcal(gram, FoodParser.extractSugar(topicDescription));
 
-                    FoodEntryDto dto = new FoodEntryDto();
-            dto.setEntryId(entry.getId());
-            dto.setEntryStatus(entry.getStatus());
+            FoodEntryDto dto = new FoodEntryDto();
+            dto.setEntryId(serving.entryId());
+            dto.setEntryStatus(serving.status());
             dto.setDateMillis(dateMillis);
             dto.setTopicId(topic.getId());
             dto.setTopicName(topic.getName());
@@ -352,7 +388,7 @@ public class FoodService {
             totalGramFatSaturated += dto.getFatSaturated();
             totalGramSugar += dto.getSugar();
 
-            if(entry.getStatus() == 0) {
+            if(serving.status() == 0) {
                 totalKcalByStatus0 += kcal;
                 totalGramByStatus0 += gram;
                 totalGramFatByStatus0 += dto.getFat();
@@ -365,7 +401,7 @@ public class FoodService {
 
             }
 
-            if(entry.getStatus() == 1) {
+            if(serving.status() == 1) {
                 totalKcalByStatus1 += kcal;
                 totalGramByStatus1 += gram;
                 totalGramFatByStatus1 += dto.getFat();
@@ -378,7 +414,7 @@ public class FoodService {
 
             }
 
-            if(entry.getStatus() == 2) {
+            if(serving.status() == 2) {
                 totalKcalByStatus2 += kcal;
                 totalGramByStatus2 += gram;
                 totalGramFatByStatus2 += dto.getFat();
@@ -397,9 +433,9 @@ public class FoodService {
             totalGramProteinKcal += dto.getProtein() * 4;
             totalGramKcalFatCarbProtein = totalGramFatKcal + totalGramCarbohydrateKcal + totalGramProteinKcal;
 
-            totalPercentFat = (totalGramFatKcal / totalGramKcalFatCarbProtein) * 100;
-            totalPercentCarbohydrate = (totalGramCarbohydrateKcal / totalGramKcalFatCarbProtein) * 100;
-            totalPercentProtein = (totalGramProteinKcal / totalGramKcalFatCarbProtein) * 100;
+            totalPercentFat = totalGramKcalFatCarbProtein == 0 ? 0 : (totalGramFatKcal / totalGramKcalFatCarbProtein) * 100;
+            totalPercentCarbohydrate = totalGramKcalFatCarbProtein == 0 ? 0 : (totalGramCarbohydrateKcal / totalGramKcalFatCarbProtein) * 100;
+            totalPercentProtein = totalGramKcalFatCarbProtein == 0 ? 0 : (totalGramProteinKcal / totalGramKcalFatCarbProtein) * 100;
             totalKcalDiff = totalKcal - humanBody.getTdee();
             totalGramDiff = totalKcalDiff / 7700;
 
@@ -490,7 +526,7 @@ public class FoodService {
 
         dailyFoodSummaryDto.setFiberRequirementGram( FIBER_REQ_PER_KCAL * totalKcal);
 
-        double totalPercentFatSaturated = (totalGramFatSaturated / totalGramKcalFatCarbProtein) * 100;
+        double totalPercentFatSaturated = totalGramKcalFatCarbProtein == 0 ? 0 : (totalGramFatSaturated / totalGramKcalFatCarbProtein) * 100;
 
         dailyFoodSummaryDto.setFatSaturatedRequirementGram(totalPercentFatSaturated);
         dailyFoodSummaryDto.setFatSaturatedRequirementMinPercent(totalPercentFatSaturated + totalPercentFatSaturated - SATURATED_FAT_REQUIREMENT_PERCENT);

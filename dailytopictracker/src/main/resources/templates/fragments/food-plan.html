@@ -1,0 +1,61 @@
+<section xmlns:th="http://www.thymeleaf.org" th:fragment="planner" id="food-plan"
+         class="border rounded-3 bg-body p-3 mb-3 mx-auto" style="max-width: 65rem"
+         th:data-url="@{/food-plan(day=${planDay})}" th:data-day="${planDay}"
+         th:with="scope=${@countdownSettings.browserScope()}" th:data-scope="${scope}"
+         th:data-bad="#{plan.invalid}" th:data-error="#{plan.error}" th:data-restore="#{plan.restore}" th:data-missing="#{plan.missing}"
+         th:data-private="#{plan.private}" th:data-confirm="#{plan.confirm}" th:data-other="#{plan.other}"
+         th:data-add="#{plan.add}" th:data-edit="#{plan.edit}" th:data-remove="#{plan.remove}"
+         th:data-replace="#{plan.replace}" th:data-nothing="#{plan.nothing}" th:data-busy="#{plan.busy}">
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+        <div class="btn-group" role="group" th:aria-label="#{plan.day}">
+            <a class="btn btn-outline-secondary" th:href="@{/food-plan(dateMillisYmd=${prevDayDateMillis})}"
+               th:aria-label="#{plan.prev}">←</a>
+            <input id="plan-day" type="date" class="form-control w-auto" th:value="${planDay}" th:aria-label="#{plan.day}">
+            <a class="btn btn-outline-secondary" th:href="@{/food-plan(dateMillisYmd=${nextDayDateMillis})}"
+               th:aria-label="#{plan.next}">→</a>
+        </div>
+        <a th:href="@{/food-plan}" th:text="#{plan.today}"></a>
+        <span class="badge text-bg-primary fs-6" th:text="#{plan.draft}"></span>
+    </div>
+    <p class="small text-body-secondary my-2" th:text="#{plan.help}"></p>
+    <form id="plan-form" hx-disable>
+        <fieldset class="row gx-3 gy-2">
+            <div class="col-md-5">
+                <label class="form-label" for="plan-search" th:text="#{plan.food}"></label>
+                <input type="search" class="form-control mb-1" id="plan-search" autocomplete="off"
+                       autofocus th:placeholder="#{plan.search}">
+                <select id="plan-food" size="4" class="form-select" required th:aria-label="#{plan.food}">
+                    <option th:each="food : ${choices}" th:value="${food.id}" th:data-name="${food.name}"
+                            th:text="|${food.name} · ${food.category} (#${food.id})|"></option>
+                </select>
+            </div>
+            <div class="col-md-7">
+                <div class="row g-2">
+                    <div class="col-sm-7">
+                        <label class="form-label" for="plan-portion" th:text="#{plan.portion}"></label>
+                        <input class="form-control" id="plan-portion" autocomplete="off" maxlength="2048"
+                               placeholder="150 / a40+b50 / c2x30" aria-describedby="plan-example" required>
+                    </div>
+                    <div class="col-sm-5">
+                        <label class="form-label" for="plan-status" th:text="#{plan.status}"></label>
+                        <select class="form-select" id="plan-status">
+                            <option value="0" th:text="#{plan.pending}"></option>
+                            <option value="2" th:text="#{plan.partial}"></option>
+                            <option value="1" th:text="#{plan.done}"></option>
+                        </select>
+                    </div>
+                </div>
+                <p id="plan-example" class="form-text my-2" th:text="#{plan.example}"></p>
+                <div class="d-flex flex-wrap gap-2">
+                    <button class="btn btn-primary" data-submit type="submit" th:text="#{plan.add}"></button>
+                    <button type="button" data-cancel class="btn btn-outline-secondary" hidden th:text="#{plan.cancel}"></button>
+                    <button type="button" data-clear class="btn btn-outline-danger ms-auto" hidden th:text="#{plan.clear}"></button>
+                </div>
+            </div>
+        </fieldset>
+    </form>
+    <div class="mt-2 small text-danger" role="alert" data-warning></div>
+    <div class="small my-1" role="status" data-status></div>
+    <div class="d-flex flex-wrap gap-2" data-items></div>
+    <noscript th:text="#{plan.script}"></noscript>
+</section>

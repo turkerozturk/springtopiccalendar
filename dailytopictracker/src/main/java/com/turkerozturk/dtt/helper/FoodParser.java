@@ -23,8 +23,28 @@ package com.turkerozturk.dtt.helper;
 
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Locale;
+import java.util.regex.Pattern;
 
 public class FoodParser {
+
+    public static boolean marked(String description) {
+        return description != null && description.lines().findFirst().orElse("").stripTrailing().equalsIgnoreCase("#food");
+    }
+
+    // Validate each term separately. FoodParser's legacy malformed-term fallback is not a serving.
+    private static final String NUMBER = "(?:[0-9]+(?:[.,][0-9]*)?|[.,][0-9]+)";
+    private static final Pattern TERM = Pattern.compile("[a-z]?(" + NUMBER + ")(?:x(" + NUMBER + "))?");
+    public static boolean validPortion(String expression, boolean positive) {
+        for (String term : expression.split("\\+", -1)) {
+            var m = TERM.matcher(term);
+            if (!m.matches()) return false;
+            double grams = Double.parseDouble(m.group(1).replace(',', '.'));
+            if (m.group(2) != null) grams *= Double.parseDouble(m.group(2).replace(',', '.'));
+            if (!Double.isFinite(grams) || (positive && grams <= 0)) return false;
+        }
+        return true;
+    }
 
     private static final Map<String, Integer> LEGACY_INDEX_MAP = Map.of(
             "kcal", 1,
@@ -229,7 +249,7 @@ public class FoodParser {
 
             String key = parts[0]
                     .trim()
-                    .toLowerCase();
+                    .toLowerCase(Locale.ROOT);
 
             String value = parts[1]
                     .trim();
@@ -237,6 +257,8 @@ public class FoodParser {
             map.put(key, value);
         }
 
+        // The web label importer and the meal recipe button both emit a hyphen.
+        if (map.containsKey("fat-saturated")) map.putIfAbsent("fat_saturated", map.get("fat-saturated"));
         return map;
     }
 

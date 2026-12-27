@@ -1,5 +1,6 @@
 package com.turkerozturk.dtt.voice;
 
+import com.fasterxml.jackson.annotation.JsonUnwrapped;
 import com.turkerozturk.dtt.repository.TopicRepository;
 import com.turkerozturk.dtt.helper.IdleSettings;
 import com.turkerozturk.dtt.controller.web.PageReturnPath;
@@ -115,9 +116,10 @@ public class VoiceController {
     @PostMapping("/settings/voice/idle")
     public String saveIdle(@RequestParam int minutes, @RequestParam(defaultValue = "false") boolean alarm,
                            @RequestParam(defaultValue = "false") boolean speech, @RequestParam String text,
+                           @RequestParam(required = false) Integer alarmVolume,
                            Locale locale, RedirectAttributes redirect) {
         try {
-            idle.save(minutes, alarm, speech, text);
+            idle.save(minutes, alarm, speech, text, alarmVolume);
             speechCache.refresh();
             redirect.addFlashAttribute("idleStatus", idle.message("idle.reminder.saved", locale));
         } catch (ResponseStatusException invalid) {
@@ -126,20 +128,41 @@ public class VoiceController {
         return "redirect:/settings/voice#idle-reminder";
     }
 
+    // Preserve the original flat JSON fields used by already-open tabs.
+    public record IdleOptions(@JsonUnwrapped IdleSettings.Sounds sounds, int minutes, String text, String speechState) {}
+
     @GetMapping("/voice/idle-sounds")
-    @ResponseBody
-    public IdleSettings.Sounds idleSounds() {
-        return idle.sounds();
+    public ResponseEntity<IdleOptions> idleSounds(Locale locale) {
+        var data = new IdleOptions(idle.sounds(), idle.minutes(), idle.text(locale), speechCache.idleStatus(locale));
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(data);
     }
 
     @PostMapping("/voice/idle-sounds")
-    @ResponseBody
-    public IdleSettings.Sounds saveIdleSounds(@RequestParam boolean alarm, @RequestParam boolean speech,
-                                              @RequestParam int alarmVolume, @RequestParam int speechVolume,
-                                              @RequestParam int musicVolume) {
+    public ResponseEntity<IdleOptions> saveIdleSounds(@RequestParam boolean alarm, @RequestParam boolean speech,
+                                                      @RequestParam int alarmVolume, @RequestParam int speechVolume,
+                                                      @RequestParam int musicVolume, Locale locale) {
         var saved = idle.saveSounds(alarm, speech, alarmVolume, speechVolume, musicVolume);
         if (speech && saved.speechAvailable()) speechCache.refresh();
-        return saved;
+        return idleSounds(locale);
+    }
+
+    @PostMapping("/voice/idle-preview")
+    public ResponseEntity<byte[]> previewIdle(@RequestParam(required = false) String text, Locale locale) {
+        String phrase = text == null ? idle.text(locale) : text.strip();
+        if (phrase.isEmpty() || phrase.length() > IdleSettings.MAX_TEXT)
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
+        String state = speechCache.idleStatus(locale);
+        if (!state.equals("off") && !state.equals("missing")) {
+            try {
+                byte[] wav = speechCache.previewIdle(phrase);
+                if (wav.length > 44) return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                        .contentType(MediaType.parseMediaType("audio/wav")).body(wav);
+            } catch (Exception | LinkageError error) {
+                LOG.warn("Could not preview idle speech ({})", error.getClass().getSimpleName());
+            }
+            state = "failed";
+        }
+        return ResponseEntity.noContent().cacheControl(CacheControl.noStore()).header("X-Idle-Voice", state).build();
     }
 
     // Only opaque track keys cross the wire. Re-check the configured music directory when streaming.
@@ -173,7 +196,8 @@ public class VoiceController {
         } catch (IOException | IllegalArgumentException unavailable) {
             // Piper is optional.
         }
-        return ResponseEntity.noContent().cacheControl(CacheControl.noStore()).build();
+        return ResponseEntity.noContent().cacheControl(CacheControl.noStore())
+                .header("X-Idle-Voice", speechCache.idleStatus(locale)).build();
     }
 
     @PostMapping("/settings/voice/volume")

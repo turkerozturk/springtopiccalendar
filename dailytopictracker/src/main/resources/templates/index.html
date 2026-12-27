@@ -68,6 +68,7 @@
                 <a th:href="@{/reports/time/coverage}">Fill time gaps</a>
                 <a th:href="@{/reports/time/patterns}">Topic patterns</a>
                 <a th:href="@{/food}">Daily Calorie Tracker</a>
+                <a th:href="@{/food-plan}" th:text="#{plan.title}"></a>
             </div>
         </nav>
         <nav th:replace="~{fragments/home-navigation :: shortcuts}"></nav>

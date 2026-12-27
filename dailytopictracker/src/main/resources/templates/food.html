@@ -6,7 +6,7 @@
     Please refer to the project's README.md file for additional details.
     https://github.com/turkerozturk/springtopiccalendar
     */-->
-    <title>Daily Topic Tracker</title>
+    <title th:text="${planning} ? #{plan.title} : 'Daily Topic Tracker'">Daily Topic Tracker</title>
     <meta charset="UTF-8">
 
 
@@ -166,10 +166,12 @@
 <th:block th:replace="~{fragments/application-tools :: tools}"></th:block>
 
 <h2><!-- Sol tarafta logo veya Home -->
-    <a class="navbar-brand" href="/" target="_blank">🏠 Home</a> | Daily Calorie Tracker
+    <a class="navbar-brand" href="/" target="_blank">🏠 Home</a> | <span th:text="${planning} ? #{plan.title} : 'Daily Calorie Tracker'"></span>
 </h2>
 
 <p>
+    <a th:unless="${planning}" th:href="@{/food-plan(dateMillisYmd=${dateMillisYmd})}" th:text="#{plan.title}"></a>
+    <a th:if="${planning}" th:href="@{/food(dateMillisYmd=${dateMillisYmd})}" th:text="#{plan.actual}"></a>&nbsp;|&nbsp;
     <a href="/food-parser" target="_blank">Food Parser</a>&nbsp;|&nbsp;
     <a href="/food-date-range" >
         Date Range Calorie Summary</a>
@@ -181,6 +183,10 @@
 
 </p>
 
+<th:block th:if="${planning}">
+    <section th:replace="~{fragments/food-plan :: planner}"></section>
+</th:block>
+<th:block th:unless="${planning}">
 <div class="container mb-3" style="position: relative; max-width: 400px;">
     <label>Gıda Ekle</label>
     <input type="text" id="foodSearchInput" class="form-control form-control-sm" placeholder="Gıda adı yaz..." autofocus>
@@ -226,9 +232,9 @@
     </div>
 
 </form>
+</th:block>
 
-
-
+<div id="food-report" th:fragment="report">
 <!--/* https://datatables.net/extensions/responsive/examples/styling/compact.html */-->
 <table id="caloriesTable" class="compact">
     <caption>
@@ -253,7 +259,7 @@
 
 
     <tr>
-        <th data-dt-order="disable">Tarih:<br/><span id="caloriesTableDateCell"></span></th>
+        <th data-dt-order="disable">Tarih:<br/><span id="caloriesTableDateCell" th:text="${planDay}"></span></th>
 
 
 
@@ -537,7 +543,7 @@
                                         returnPage=calorietracker,
                                         dateMillisYmd=${dateMillisYmd}
                                         )}"
-               target="_self" rel="noopener noreferrer"
+               th:target="${planning} ? '_blank' : '_self'" rel="noopener noreferrer"
                title="Edit Topic">
                 ✎
             </a>
@@ -547,7 +553,10 @@
         <td>
 
 
-            <a      th:text="${#numbers.formatDecimal(item.gram,1,2)}"
+            <button th:if="${planning}" type="button" class="btn btn-link p-0"
+                    th:data-plan-edit="${item.topicId}" th:title="#{plan.edit}"
+                    th:text="${#numbers.formatDecimal(item.gram,1,2)}"></button>
+            <a th:unless="${planning}" th:text="${#numbers.formatDecimal(item.gram,1,2)}"
                     th:href="@{/entries/edit/{id}(id=${item.entryId},
                                             categoryId=${item.categoryId},
                                             topicId=${item.topicId},
@@ -935,6 +944,8 @@
 </div>
 
 
+</div><!-- food-report -->
+
 <!--/*  Meal tablolarindaki dugmelere tiklandiginda bu modal icerisinde o ogunun besin degerleri
 manuel olarak new topic olusturmaya uygun formatta goruntulenir.
 */-->
@@ -973,13 +984,14 @@ manuel olarak new topic olusturmaya uygun formatta goruntulenir.
 <script type="text/javascript" th:src="@{/webjars/datatables/2.3.0/js/dataTables.js}"></script>
 
 <!-- https://datatables.net/plug-ins/sorting/turkish-string -->
-<script src="https://cdn.datatables.net/plug-ins/2.3.2/sorting/turkish-string.js"></script>
+<script th:unless="${planning}" src="https://cdn.datatables.net/plug-ins/2.3.2/sorting/turkish-string.js"></script>
 
 
 <!-- <script type="text/javascript" th:src="@{/webjars/datatables/2.3.0/js/dataTables.bootstrap5.min.js}"></script> -->
 
 <script>
-    $(document).ready(function () {
+    function initFoodTable() {
+        if (typeof DataTable === 'undefined') return;
         let table = new DataTable('#caloriesTable', {
 
             pageLength: 50,
@@ -994,7 +1006,8 @@ manuel olarak new topic olusturmaya uygun formatta goruntulenir.
         // TODO asagidaki ayarlar ise yaramadi. Ogrenip tekrar dene.
         // table.order('Kalori', 'desc');
         // table.order(3 , 'desc');
-    });
+    }
+    $(initFoodTable);
 
 </script>
 
@@ -1058,6 +1071,7 @@ manuel olarak new topic olusturmaya uygun formatta goruntulenir.
     $(function () {
 
 
+        if (document.getElementById("food-plan")) return;
         let initialDateStr;
 
         if (DATE_MILLIS) {
@@ -1265,7 +1279,7 @@ new source repository URL is https://git.sheetjs.com/sheetjs/sheetjs*/-->
 <!--/* <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script> */-->
 
 <script>
-    document.getElementById("btnExcel").addEventListener("click", function () {
+    $(document).on("click", "#btnExcel", function () {
         // pivot-table elementini seç
         var table = document.getElementById("caloriesTable");
 
@@ -1280,7 +1294,7 @@ new source repository URL is https://git.sheetjs.com/sheetjs/sheetjs*/-->
 
 <script>
     // COPY THE FOOD LIST TO THE CLIPBOARD
-    document.getElementById("btnCopy").addEventListener("click", function () {
+    $(document).on("click", "#btnCopy", function () {
 
         let initialDateStr;
 
@@ -1292,7 +1306,7 @@ new source repository URL is https://git.sheetjs.com/sheetjs/sheetjs*/-->
 
 
         let result = [];
-        result.push("Date: " + initialDateStr)
+        result.push("Date: " + (document.getElementById("food-plan")?.dataset.day || initialDateStr))
         result.push("Planned food weight");
 
 
@@ -1336,12 +1350,13 @@ new source repository URL is https://git.sheetjs.com/sheetjs/sheetjs*/-->
 <script>
     $(document).ready(function () {
 
-    let table = new DataTable('#caloriesTable');
+    if (typeof DataTable === 'undefined') return;
 
     // Custom filter
     $.fn.dataTable.ext.search.push(function (settings, data, dataIndex) {
 
-            let row = table.row(dataIndex).node();
+            if (settings.nTable.id !== 'caloriesTable') return true;
+            let row = settings.aoData[dataIndex].nTr;
 
             let selectedStatuses = $('.status-filter:checked')
                 .map(function () { return $(this).val(); })
@@ -1361,8 +1376,8 @@ new source repository URL is https://git.sheetjs.com/sheetjs/sheetjs*/-->
         });
 
         // checkbox değişince tabloyu yeniden filtrele
-        $('.status-filter').on('change', function () {
-            table.draw();
+        $(document).on('change', '.status-filter', function () {
+            $('#caloriesTable').DataTable().draw();
         });
 
     });
@@ -1371,11 +1386,8 @@ new source repository URL is https://git.sheetjs.com/sheetjs/sheetjs*/-->
 
 
 <script>
-    document.querySelectorAll(".food-topic-btn").forEach(btn => {
-
-    btn.addEventListener("click", async function () {
-
-        const meal = btn.closest(".meal-row");
+    $(document).on("click", ".food-topic-btn", async function () {
+        const meal = this.closest(".meal-row");
 
         let text =
 `#food
@@ -1428,11 +1440,7 @@ Bu gıda ürünü, aşağıdaki gıdalardan oluşmaktadır.
         ).show();
 
     });
-
-});
-
-
 </script>
-
+<script defer th:if="${planning}" th:src="@{/js/food-plan.js}"></script>
 </body>
 </html>

@@ -1,7 +1,7 @@
 (() => {
     const panel = document.getElementById("dtt-idle");
     if (!panel || window.dttIdle) return;
-    window.dttIdle = { capture, refresh, configure, saved };
+    window.dttIdle = { capture, refresh, configure, saved, preview, update };
 
     const output = panel.querySelector("[data-idle-time]");
     const add = panel.querySelector("[data-idle-add]");
@@ -11,7 +11,10 @@
     const mute = panel.querySelector("[data-idle-mute]");
     const sound = panel.querySelector("[data-idle-sound]");
     const finder = document.getElementById("tracker-quick-add");
-    const threshold = Number(panel.dataset.minutes) * 60;
+    let threshold = Number(panel.dataset.minutes) * 60;
+    const problem = panel.querySelector("[data-idle-problem]");
+    const messages = document.getElementById("idle-sounds")?.dataset;
+    let phrase;
     let urls = [];
     let levels;
     let feedbackTimer;
@@ -29,16 +32,19 @@
     const buffers = new Map();
 
     function configure(data) {
+        if (data.minutes > 0) threshold = data.minutes * 60;
         const next = [data.alarm && data.alarmVolume > 0 && panel.dataset.alarm,
             data.speech && data.speechAvailable && data.speechVolume > 0 && panel.dataset.speech].filter(Boolean);
         const volumes = { [panel.dataset.alarm]: data.alarmVolume, [panel.dataset.speech]: data.speechVolume };
-        if (String(urls) !== String(next) || JSON.stringify(levels) !== JSON.stringify(volumes)) {
+        if (phrase !== data.text || String(urls) !== String(next) || JSON.stringify(levels) !== JSON.stringify(volumes)) {
             reminder?.abort.abort();
+            problem.hidden = true;
+            phrase = data.text;
             urls = next;
             levels = volumes;
             buffers.clear();
-            update();
         }
+        update();
     }
 
     function saved(result) {
@@ -93,7 +99,7 @@
     }
 
     async function unlockSound() {
-        if (!AudioEngine) return;
+        if (!AudioEngine || audio?.state === "running") return;
         try {
             audio ??= new AudioEngine();
             await audio.resume();
@@ -103,38 +109,70 @@
         update();
     }
 
-    async function play(url, signal) {
-        let clip = buffers.get(url);
+    async function play(url, signal, level, body) {
+        const melody = url === panel.dataset.alarm;
+        let clip = melody && buffers.get(url);
         if (!clip) {
-            const response = await fetch(url, { signal });
-            if (!response.ok || response.status === 204) return;
-            clip = {
-                buffer: await audio.decodeAudioData(await response.arrayBuffer())
-            };
-            buffers.set(url, clip);
+            const response = body
+                ? await window.dttSession.write(url, { method: "POST", signal, body })
+                : await fetch(url, { signal, cache: "no-store", redirect: "error" });
+            if (response.status === 204) throw new Error(response.headers.get("X-Idle-Voice") || "preparing");
+            if (!response.ok) throw new Error(melody ? "alarmError" : "failed");
+            clip = await audio.decodeAudioData(await response.arrayBuffer());
+            // A new message or voice can have the same URL. Never reuse the previous speech buffer.
+            if (melody && !signal.aborted) buffers.set(url, clip);
         }
         if (signal.aborted) return;
         const source = audio.createBufferSource();
-        source.buffer = clip.buffer;
+        source.buffer = clip;
         const gain = audio.createGain();
-        gain.gain.value = levels[url] / 100;
+        gain.gain.value = level / 100;
         source.connect(gain).connect(audio.destination);
-        const stop = () => source.stop();
-        await new Promise(resolve => {
-            source.onended = resolve;
-            signal.addEventListener("abort", stop, { once: true });
-            source.start();
-        });
-        signal.removeEventListener("abort", stop);
-        source.disconnect();
-        gain.disconnect();
+        let stop;
+        try {
+            await new Promise(resolve => {
+                stop = () => { source.stop(); resolve(); };
+                source.onended = resolve;
+                signal.addEventListener("abort", stop, { once: true });
+                source.start();
+            });
+        } finally {
+            signal.removeEventListener("abort", stop);
+            source.onended = null;
+            source.disconnect();
+            gain.disconnect();
+        }
+    }
+
+    async function preview(kind, level, text, signal) {
+        // Some browsers leave resume() pending when autoplay is blocked.
+        let timeout;
+        try {
+            await Promise.race([unlockSound(), new Promise(resolve => { timeout = setTimeout(resolve, 3000); })]);
+        } finally { clearTimeout(timeout); }
+        if (signal.aborted) return;
+        if (audio?.state !== "running") throw new Error("playback");
+        if (kind === "alarm") return play(panel.dataset.alarm, signal, level);
+        const body = new URLSearchParams();
+        if (text != null) body.set("text", text);
+        return play(panel.dataset.preview, signal, level, body);
     }
 
     async function repeat(signal) {
         while (!signal.aborted) {
+            // Check the server before repeating, even if another window cannot send storage events.
+            if (await window.dttIdleSounds?.syncIfStale() === false) return;
+            let error = "";
             for (const url of urls) {
                 if (signal.aborted) break;
-                try { await play(url, signal); } catch { /* A missing cue can be retried on the next cycle. */ }
+                try { await play(url, signal, levels[url]); }
+                catch (failure) {
+                    error = messages?.[failure.message] || (url === panel.dataset.alarm ? messages.alarmError : messages.playback);
+                }
+            }
+            if (!signal.aborted) {
+                problem.textContent = error;
+                problem.hidden = !error;
             }
             if (signal.aborted) break;
             await new Promise(resolve => {
@@ -165,10 +203,15 @@
         }
         const overdue = fresh && seconds >= threshold;
         panel.toggleAttribute("data-overdue", overdue);
-        const due = overdue && urls.length > 0 && !isMuted() && !music;
-        mute.hidden = !due;
+        const muted = overdue && isMuted();
+        const due = overdue && urls.length > 0 && !muted && !music;
+        mute.hidden = !overdue || (!urls.length && !muted);
+        const label = muted ? mute.dataset.unmute : mute.dataset.mute;
+        if (label && mute.textContent !== label) mute.textContent = label;
+        if (!due) problem.hidden = true;
+        window.dttIdleSounds?.status(muted, Boolean(music || window.dttCountdown?.hasAudio()));
         sound.hidden = !due || !AudioEngine || audio?.state === "running";
-        const mayPlay = due && !window.dttCountdown?.hasAudio() && audio?.state === "running" && !finder?.open &&
+        const mayPlay = due && !window.dttIdleSounds?.testing && !window.dttCountdown?.hasAudio() && audio?.state === "running" && !finder?.open &&
             !document.getElementById("idle-sounds")?.open && !document.getElementById("idle-handoff")?.open &&
             (!navigator.locks ? document.hasFocus() : true);
         if (!mayPlay || (reminder && reminder.since !== state.since)) reminder?.abort.abort();
@@ -211,21 +254,35 @@
         update();
     });
     mute.addEventListener("click", () => {
-        locallyMuted = state.since;
-        try { localStorage.setItem(mutedKey, String(locallyMuted)); } catch {}
+        if (state?.since == null) return;
+        const resume = isMuted();
+        locallyMuted = resume ? null : state.since;
+        try {
+            if (resume) localStorage.removeItem(mutedKey);
+            else localStorage.setItem(mutedKey, String(locallyMuted));
+        } catch {}
+        if (resume) void unlockSound();
         update();
     });
     sound.addEventListener("click", unlockSound);
     configure({ alarm: panel.dataset.alarmOn === "true", speech: panel.dataset.speechOn === "true",
         speechAvailable: true, alarmVolume: Number(panel.dataset.alarmVolume), speechVolume: Number(panel.dataset.speechVolume) });
-    if (urls.length) document.addEventListener("pointerdown", unlockSound, { capture: true, once: true });
+    function gesture() {
+        if (!urls.length || audio?.state === "running") return;
+        void unlockSound();
+    }
+    document.addEventListener("pointerdown", gesture, true);
+    document.addEventListener("keydown", gesture, true);
     panel.querySelector("[data-open-sounds]").addEventListener("click", unlockSound);
     document.addEventListener("dtt-music-changed", update);
     finder?.addEventListener("close", () => { void refresh(); });
     window.addEventListener("focus", refresh);
     window.addEventListener("blur", update);
     window.addEventListener("storage", event => {
-        if (event.key === mutedKey) update();
+        if (event.key === mutedKey) {
+            locallyMuted = null;
+            update();
+        }
     });
     window.addEventListener("pagehide", () => reminder?.abort.abort());
     window.addEventListener("pageshow", () => { void refresh(); });

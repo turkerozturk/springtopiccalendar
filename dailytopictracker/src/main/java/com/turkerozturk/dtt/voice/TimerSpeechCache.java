@@ -40,6 +40,7 @@ public class TimerSpeechCache {
     private final TimerMessages messages;
     private final IdleSettings idle;
     private final Path directory;
+    private volatile Set<Path> idleFailures = Set.of();
     private final AtomicBoolean refreshQueued = new AtomicBoolean();
     private final ScheduledExecutorService worker = Executors.newSingleThreadScheduledExecutor(task -> {
         var thread = new Thread(task, "countdown-speech-cache");
@@ -72,6 +73,26 @@ public class TimerSpeechCache {
 
     public Optional<Path> readyIdle(Locale locale) throws IOException {
         return settings.speechEnabled() && idle.speech() ? ready(idleMessage(locale)) : Optional.empty();
+    }
+
+    // Only a state code goes to the browser. Paths and native errors stay on the server.
+    public String idleStatus(Locale locale) {
+        if (!settings.speechEnabled()) return "off";
+        try {
+            var voice = model();
+            if (!idle.speech()) return "available";
+            Path clip = cacheFile(voice, idleMessage(locale));
+            if (Files.isRegularFile(clip)) return "ready";
+            return idleFailures.contains(clip) ? "failed" : "preparing";
+        } catch (IOException | IllegalArgumentException unavailable) {
+            return "missing";
+        }
+    }
+
+    // A preview can use an unsaved phrase, but must never change the scheduled clip or preferences.
+    public byte[] previewIdle(String text) throws Exception {
+        if (!settings.speechEnabled()) throw new IllegalStateException();
+        return piper.synthesize(model(), text);
     }
 
     private TimerMessages.Message idleMessage(Locale locale) {
@@ -133,6 +154,7 @@ public class TimerSpeechCache {
             clean((file, id) -> !ids.contains(id));
             if (!enabled) return;
             var keep = new HashSet<Path>();
+            var failed = new HashSet<Path>();
             if (!spoken.isEmpty()) {
                 PiperVoiceModel model;
                 try {
@@ -149,11 +171,13 @@ public class TimerSpeechCache {
                     try {
                         write(file, piper.synthesize(model, message.content()));
                     } catch (Exception | LinkageError failure) {
+                        if (message.id() == -4) failed.add(file);
                         LOG.warn("Could not prepare countdown message {}", message.id(), failure);
                         // A failing message should not prevent the rest of the catalog from being prepared.
                     }
                 }
             }
+            idleFailures = Set.copyOf(failed);
             clean((file, id) -> !keep.contains(file));
         } catch (Exception | LinkageError failure) {
             LOG.warn("Could not prepare countdown speech cache", failure);

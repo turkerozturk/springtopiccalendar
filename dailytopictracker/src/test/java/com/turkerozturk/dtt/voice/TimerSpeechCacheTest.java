@@ -5,6 +5,8 @@ import com.turkerozturk.dtt.helper.IdleSettings;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Locale;
+import java.nio.charset.StandardCharsets;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
@@ -92,6 +94,61 @@ class TimerSpeechCacheTest {
         } finally {
             cache.stop();
             restarted.stop();
+        }
+    }
+
+    @Test
+    void idleDiagnosticsDistinguishMissingDisabledAndReadyAndTestsDoNotReplaceSavedSpeech() throws Exception {
+        Path model = directory.resolve("idle.onnx");
+        var enabled = new AtomicBoolean(false);
+        var scheduled = new AtomicBoolean(false);
+        var text = new AtomicReference<>("Mola zamanı");
+        var voice = new VoiceSettings(null, null) {
+            @Override public boolean speechEnabled() { return enabled.get(); }
+            @Override public String piperModel() { return model.toString(); }
+        };
+        var piper = new PiperTtsService() {
+            @Override byte[] synthesize(PiperVoiceModel voice, String value) {
+                return value.getBytes(StandardCharsets.UTF_8);
+            }
+        };
+        var idle = new IdleSettings(null, null, null, voice) {
+            @Override public boolean speech() { return scheduled.get(); }
+            @Override public String message(String key, Locale locale) { return key; }
+            @Override public String text(Locale locale) { return text.get(); }
+        };
+        var messages = new TimerMessages(null, voice) {
+            @Override public List<Message> spokenCatalog() { return List.of(); }
+        };
+        var scope = new CountdownSettings(null, null) {
+            @Override public String browserScope() { return "local"; }
+        };
+        var cache = new TimerSpeechCache(voice, piper, messages, scope, idle, directory.toString());
+        Locale tr = Locale.forLanguageTag("tr");
+        try {
+            assertEquals("off", cache.idleStatus(tr));
+            assertThrows(IllegalStateException.class, () -> cache.previewIdle("Test"));
+            enabled.set(true);
+            Files.writeString(model, "voice");
+            assertEquals("missing", cache.idleStatus(tr));
+            Files.writeString(directory.resolve("idle.onnx.json"), "config");
+            assertEquals("available", cache.idleStatus(tr));
+            assertTrue(cache.readyIdle(tr).isEmpty());
+            scheduled.set(true);
+            assertEquals("preparing", cache.idleStatus(tr));
+            cache.prepare();
+            assertEquals("ready", cache.idleStatus(tr));
+            assertEquals("Test", new String(cache.previewIdle("Test"), StandardCharsets.UTF_8));
+            assertEquals("Mola zamanı", Files.readString(cache.readyIdle(tr).orElseThrow()));
+            text.set("Yeni metin");
+            assertTrue(cache.readyIdle(tr).isEmpty());
+            assertEquals("preparing", cache.idleStatus(tr));
+            cache.prepare();
+            assertEquals("Yeni metin", Files.readString(cache.readyIdle(tr).orElseThrow()));
+            scheduled.set(false);
+            assertTrue(cache.readyIdle(tr).isEmpty());
+        } finally {
+            cache.stop();
         }
     }
 }

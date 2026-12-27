@@ -73,11 +73,13 @@ public class IdleSettings {
     }
 
     @Transactional
-    public void save(int minutes, boolean alarm, boolean speech, String text) {
+    public void save(int minutes, boolean alarm, boolean speech, String text, Integer alarmVolume) {
         String message = text.strip();
-        if (minutes < 1 || minutes > MAX_MINUTES || message.isBlank() || message.length() > MAX_TEXT) {
+        if (minutes < 1 || minutes > MAX_MINUTES || (speech && message.isBlank()) || message.length() > MAX_TEXT
+                || (alarmVolume != null && (alarmVolume < 0 || alarmVolume > 100))) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, message("idle.reminder.invalid", LocaleContextHolder.getLocale()));
         }
+        if (alarmVolume != null) writer.setValue(VOLUME, alarmVolume.toString());
         writer.setValue(MINUTES, Integer.toString(minutes));
         writer.setValue(ALARM, Boolean.toString(alarm));
         writer.setValue(SPEECH, Boolean.toString(speech));
