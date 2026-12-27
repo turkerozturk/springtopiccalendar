@@ -50,7 +50,7 @@ record EntrySplitPlan(long moved, List<Interval> retained, List<List<Interval>> 
             long from = run.start();
             if (offset > 0) {
                 long keep = Math.min(offset, run.end() - from);
-                retained.add(new Interval(from, from + keep));
+                retained.add(new Interval(from, from + keep, run.parallel()));
                 from += keep;
                 offset -= keep;
                 remainingMs -= keep;
@@ -64,11 +64,11 @@ record EntrySplitPlan(long moved, List<Interval> retained, List<List<Interval>> 
                     needed = seconds >= remainingMs / 1000 ? remainingMs : seconds * 1000;
                 }
                 if (needed == 0) {
-                    retained.add(new Interval(from, run.end()));
+                    retained.add(new Interval(from, run.end(), run.parallel()));
                     break;
                 }
                 long move = Math.min(needed, run.end() - from);
-                shares.get(part - 1).add(new Interval(from, from + move));
+                shares.get(part - 1).add(new Interval(from, from + move, run.parallel()));
                 remainingMs -= move;
                 needed -= move;
                 from += move;

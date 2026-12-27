@@ -27,7 +27,7 @@ public class IdleClock {
     public Snapshot snapshot() {
         var state = state();
         long recorded = jdbc.queryForObject("""
-                SELECT coalesce(max(ended_at), 0) FROM entry_time_intervals WHERE started_at < ?
+                SELECT coalesce(max(ended_at), 0) FROM entry_time_intervals WHERE parallel=0 AND started_at < ?
                 """, Long.class, state.serverNow());
         return new Snapshot(state.since(), state.serverNow(), recorded, days.current().zone().getId());
     }
@@ -54,7 +54,7 @@ public class IdleClock {
                 WHERE id = 1 AND idle_since = ? AND idle_since <= ?
                   AND NOT EXISTS (SELECT 1 FROM entry_stopwatches WHERE keep_idle = 0)
                   AND NOT EXISTS (SELECT 1 FROM countdown_reservation WHERE keep_idle = 0 AND expires_at > ?)
-                  AND NOT EXISTS (SELECT 1 FROM entry_time_intervals WHERE started_at < ? AND ended_at > ?)
+                  AND NOT EXISTS (SELECT 1 FROM entry_time_intervals WHERE parallel=0 AND started_at < ? AND ended_at > ?)
                 """, incoming, expected, now, now, now, incoming) != 1) {
             if (incoming < snapshot().recordedUntil()) throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY);
             throw new ResponseStatusException(HttpStatus.CONFLICT);
@@ -136,7 +136,7 @@ public class IdleClock {
         long now = System.currentTimeMillis();
         if (end > now + 10_000) throw new ResponseStatusException(HttpStatus.CONFLICT);
         if (checkOverlap && Boolean.TRUE.equals(jdbc.queryForObject("""
-                SELECT EXISTS(SELECT 1 FROM entry_time_intervals WHERE started_at < ? AND ended_at > ?)
+                SELECT EXISTS(SELECT 1 FROM entry_time_intervals WHERE parallel=0 AND started_at < ? AND ended_at > ?)
                 """, Boolean.class, end, start))) return false;
         if (Boolean.TRUE.equals(jdbc.queryForObject("""
                 SELECT EXISTS(SELECT 1 FROM entry_stopwatches WHERE keep_idle=0 AND credited_at < ?)

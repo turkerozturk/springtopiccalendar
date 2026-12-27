@@ -28,6 +28,8 @@ final class SyncStatus {
             if (problem != null) {
                 text += "\n" + problem.optString("date") + " · #" + problem.optString("topic") + " · " + describe(c, problem);
             }
+            if (result.optInt("pendingWatches") > 0)
+                text += "\n" + c.getString(R.string.watch_pending, result.optInt("pendingWatches"));
             if (result.optInt("skippedHealth") > 0) text += "\n" + c.getString(R.string.health_skipped);
             return text;
         }

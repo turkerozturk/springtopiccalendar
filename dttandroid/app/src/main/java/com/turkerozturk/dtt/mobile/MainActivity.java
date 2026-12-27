@@ -35,6 +35,7 @@ public final class MainActivity extends Screen {
     FavoriteFiles layouts;
     private Button counter;
     private ClockPanel clockPanel;
+    TimerPanel watches;
     private TextView summary;
     private long since, generation;
     private String shownDay;
@@ -100,7 +101,10 @@ public final class MainActivity extends Screen {
         catalog = nextCatalog;
         journal = next;
         clockPanel = paired() ? new ClockPanel(this, new PhoneClock(journal)) : null;
+        watches = paired() ? new TimerPanel(this, journal) : null;
     }
+
+    boolean sharedIdle() { return clockPanel != null && clockPanel.shared(); }
 
     boolean onClockPage() { return tab == TODAY || tab == FAVORITES; }
 
@@ -165,6 +169,7 @@ public final class MainActivity extends Screen {
             resumed = true;
             if (!journal.profile.equals(Journal.active(vault))) bind();
             if (paired()) IdleAlarm.reschedule(this);
+            if (watches != null) watches.resume();
             if (tab == TODAY || tab == SETTINGS || tab == QUEUE) show(tab);
             else if (tab == FOOD && paired()) refreshFood();
             else if (tab == FAVORITES) refreshFavorites();
@@ -211,6 +216,7 @@ public final class MainActivity extends Screen {
                 if (counter != null) updateCounter(System.currentTimeMillis());
             }
             if (clockPanel != null) clockPanel.tick(since);
+            if (watches != null) watches.tick();
             if (tab == FOOD && paired() && (generation != Sync.generation || !shownDay.equals(LocalDate.now(activeZone).toString())))
                 refreshFood();
             handler.postDelayed(this, 1000);
@@ -316,6 +322,7 @@ public final class MainActivity extends Screen {
         }
         if (paired()) bar.addView(button(getString(syncing ? R.string.syncing : R.string.sync), DEEP, PAPER, () -> sync(false, true)));
         root.addView(bar);
+        if (watches != null) watches.bind(onClockPage() || page == QUEUE);
         content = column();
         int width = getResources().getConfiguration().screenWidthDp;
         if (page == FAVORITES && paired()) {
@@ -550,7 +557,7 @@ public final class MainActivity extends Screen {
         Sync.worker.execute(() -> {
             JSONObject message;
             try {
-                message = Sync.run(target, full, () -> false);
+                message = Sync.run(target, full, manual, () -> false);
                 if (skipped > 0) {
                     set(message, "skippedHealth", skipped);
                     vault.put("sync/" + target.profile, message);

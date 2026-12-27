@@ -33,10 +33,12 @@ public final class SyncJob extends JobService {
                     if (stop.get()) return;
                     String id = key.substring(7);
                     Journal journal = new Journal(store, id);
-                    if (!journal.config().optBoolean("auto") || journal.pending().isEmpty()) continue;
+                    TimerBook watches = new TimerBook(journal);
+                    if (!journal.config().optBoolean("auto")
+                            || (journal.pending().isEmpty() && (!watches.automatic() || watches.waiting() == 0))) continue;
                     try {
                         long previous = journal.clock().optLong("since");
-                        Sync.run(journal, false, stop::get);
+                        Sync.run(journal, false, false, stop::get);
                         if (id.equals(Journal.active(store)) && previous != journal.clock().optLong("since"))
                             IdleAlarm.reschedule(this);
                         for (Journal.Pending item : journal.pending()) {

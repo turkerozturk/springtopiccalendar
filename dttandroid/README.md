@@ -26,7 +26,7 @@ Yeniledikten sonra uygulamayı kapatıp çevrimdışı açarak konu adlarını k
 ## 1. Sunucuyu hazırlayın
 
 Uygulamada mobil API'si bulunan sunucu sürümünü kullanın. Mevcut DTT'yi kapatın. Önce SQLite dosyanızı ve eklerinizin bulunduğu klasörleri yedekleyin.
-İlk mobil sürümün Flyway V63 tabloları kullanılmaya devam ediyor. 0.7.0 için yeni bir veritabanı geçişi gerekmez. 0.6.0 ile kullandığınız sunucuyu bu güncelleme için yeniden derlemeniz gerekmez. Eski sunucuya bağlanmak yeni API’leri veya süre çakışması denetimini etkinleştirmez.
+Ortak kronometreler için hem sunucuyu hem de telefonları güncelleyin. DTT başlatıcısı açılışta Flyway V64 geçişini uygular. Bu geçiş çalışan kronometrelere ve kayıtlı zaman aralıklarına birer işaret ekler. Eski kayıtlar ile standart ve yalnızca gösterim amaçlı kronometreler önceki davranışlarını korur. Eski sunucu kronometreleri eşitleyemez. Güncellemeden önce yerel kronometre kayıtlarını silmeyin.
 
 Depo kökünde PowerShell açın ve sunucuyu derleyin.
 
@@ -299,6 +299,22 @@ elma 120,5 g
 - Satırdaki **＋** yalnızca o satırı, **＋ Tümünü bugüne ekle** bütün planı kayda geçirir. Kaydedilen satırlar plandan çıkar. Diğer satırlar kalır. Yeni gıda kayıtları tamamlandı durumunda açılır. Var olan kayıtların durumu korunur. Bekleyen kayıtlar bağlantı sağlandığında normal eşitlemeyle gönderilir.
 - Örnekteki yoğurt için günün tek kaydında `a40+b50` bulunur. Bu ifade iki öğünde 90 g eder. Bir kez daha 15 g girerseniz ilk satır `a40+b50+15` olur. Sonraki satırlardaki notlar korunur. İki cihazın ayrı ayrı yaptığı eklemeler toplanır. Aynı fiziksel tüketimi iki kez kaydetmeyin.
 - Normal gıda kaydında **Öncekine eklenecek gram** alanını kullanın. Bir yanlışı düzeltmek için **Notun tamamını gör veya düzelt** ile ilk satırı düzenleyin. El ile düzenleme çakışmalarında **Bekleyenler** ekranını kontrol edin. Planlama ve gramaj kaydetme idle süresini etkilemez.
+
+### ⏱ Aynı anda birden fazla konuyu takip etme
+
+**Bugün** veya **Favoriler** ekranındaki **⏱ Kronometreler → ＋ Kronometre başlat** ile konu arayın. Favori kutusunun menüsünden veya Bugün listesindeki kayıt satırından da kronometre açabilirsiniz. Önceden bir entry oluşturmanız gerekmez. Telefonda yeni oluşturduğunuz konuyu önce sunucuyla eşitleyin.
+
+- **Paralel** ile her konu kendi süresini kaydeder. Örneğin yürüyüş, çamaşır makinesi ve sesli kitap için üç kronometre başlatın. Aynı sırada **＋ Süre ekle** ile başka bir konuya süre yazabilirsiniz. Birini durdurmak diğerlerini ve Idle başlangıcını değiştirmez. Aynı konu için birden çok kronometre açılmaz.
+- **Yalnızca göster** geçen süreyi gösterir. Kayıt süresini ve Idle’ı değiştirmez.
+- **Süreyi kaydet, Idle duraklasın** standart web kronometresini kullanır. Bu modu telefondan başlatmak için ortak Idle açık olmalıdır. Sunucu açıkken başlatıp durdurun. Sunucu bu kronometrelere çalışırken de süre yazar.
+
+Çubukta çalışan kronometrelerin sayısı, ilk başlayan konunun adı ve süresi görünür. Çubuğa dokunarak tümünü ayrı ayrı durdurabilirsiniz. **↥** yanındaki sayı eşitlenmeyi bekleyen işlem sayısıdır. **!** bağlantı bilgisini kontrol etmeniz gerektiğini gösterir.
+
+**Cihaz değiştirme.** Telefonlarda aynı sunucu profilini seçin. **Kronometreleri otomatik eşitle** ilk olarak ortak Idle veya genel otomatik eşitleme açıksa açıktır. Bu seçimi profil bazında değiştirebilirsiniz. Açıkken başlangıç ve durdurma hemen gönderilir. Mobil uygulama ön planda yaklaşık 12 saniyede, görünür web sekmesi yaklaşık 10 saniyede bir listeyi kontrol eder. Telefonda **Kronometreleri eşitle** yalnızca kronometre işlemlerini gönderir ve güncel süreler için bugünün kayıtlarını alır. Normal **Eşitle** diğer değişiklikleri de gönderir. Otomatik kronometre eşitlemesini kapatırsanız bekleyen işlemleri bu düğmelerle gönderebilirsiniz.
+
+**Çevrimdışı.** Paralel kronometre başlangıç ve bitiş saatlerini telefonda saklar. Ekran, uygulama veya telefon kapalıyken geçen süre de hesaba girer. Günler aşılırsa sunucu süreyi zamanlayıcı gün sınırına göre dağıtır. Paralel süre, durdurma sunucuya ulaştığında yazılır. Cihaz değiştirirken bekleyen işlemin kalmadığını kontrol edin. Kapalı bir cihaz diğer cihazın henüz gönderilmemiş işlemlerini göremez. İki cihaz aynı çalışmayı durdurursa ilk kabul edilen durdurma geçerli kalır. Aynı konunun kesişen çevrimdışı kayıtlarında kronometre ekranını kontrol edin. Yalnızca sunucunun reddettiği değişiklikler onayla silinebilir.
+
+**Web.** Entry ekranında **Paralel kronometre** kutusunu işaretleyip kronometreyi başlatın. Tercih o konu için tarayıcıda saklanır. Webin geri sayım ve ses ayarları ayrı çalışır. Zaman kapsama raporu kesişen süreleri bir kez sayar. Konu sürelerinin toplamı bu nedenle kapsanan süreden büyük olabilir.
 
 ### ⇄ Boşta geçen süreyi otomatik eşitle
 

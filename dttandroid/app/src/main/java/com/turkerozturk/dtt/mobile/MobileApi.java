@@ -75,7 +75,7 @@ final class MobileApi {
     private String request(String path, JSONObject change, byte[] file, boolean sharedIdle) throws IOException {
         HttpURLConnection c = connect(path);
         try {
-            if (path.startsWith("idle/")) {
+            if (path.startsWith("idle/") || path.equals("timers")) {
                 c.setConnectTimeout(3000);
                 c.setReadTimeout(4000);
             }
@@ -136,6 +136,10 @@ final class MobileApi {
 
     JSONObject publish(long since, long now, String zone, long expected) throws IOException {
         return parse(request("idle/publish", Json.obj("since", since, "now", now, "zone", zone, "webSince", expected), null));
+    }
+
+    JSONObject timers(JSONObject command) throws IOException {
+        return parse(request("timers", command, null));
     }
 
     JSONObject catalog() throws IOException {

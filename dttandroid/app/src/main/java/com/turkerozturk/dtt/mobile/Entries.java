@@ -78,6 +78,13 @@ final class Entries {
         a.grow(actions, a.primary(a.getString(R.string.add_duration), () -> oneTopic(id, name)));
         a.gap(actions, 5);
         a.grow(actions, a.soft(a.getString(R.string.add_file), () -> attach(date, id)));
+        if (a.watches != null && !id.startsWith("-")) {
+            Button watch = a.soft("⏱", () -> a.watches.choose(id));
+            watch.setTextSize(19);
+            watch.setContentDescription(a.getString(R.string.watch_topic, name));
+            watch.setTooltipText(watch.getContentDescription());
+            actions.addView(watch, a.dp(48), -2);
+        }
         card.addView(actions);
     }
 
@@ -479,7 +486,9 @@ final class Entries {
         a.info(header, SyncStatus.describe(a, a.vault.get("sync/" + a.journal.profile)));
         header.addView(a.primary(a.getString(R.string.sync_now), () -> a.sync(false, true)));
         List<Journal.Pending> items = a.journal.pending();
-        if (items.isEmpty()) a.info(a.content, a.getString(R.string.empty_queue));
+        int watches = new TimerBook(a.journal).waiting();
+        if (watches > 0) header.addView(a.soft(a.getString(R.string.watch_pending, watches), a.watches::open));
+        else if (items.isEmpty()) a.info(a.content, a.getString(R.string.empty_queue));
         for (Journal.Pending item : items) {
             LinearLayout card = a.card(a.content);
             a.title(card, name(item.topic));

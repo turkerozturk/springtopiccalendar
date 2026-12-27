@@ -224,8 +224,14 @@ final class FavoritesPage {
         a.pair(body, status, edit);
         a.gap(body, 8);
         Button tileSettings = a.soft(a.getString(R.string.fav_edit), () -> {});
-        body.addView(tileSettings, -1, -2);
+        Button watch = a.soft("⏱ " + a.getString(R.string.watch_title), () -> {});
+        if (!id.startsWith("-")) a.pair(body, watch, tileSettings);
+        else body.addView(tileSettings, -1, -2);
         AlertDialog dialog = a.dialog(a.getString(R.string.tab_today), body, null, null);
+        watch.setOnClickListener(v -> {
+            dialog.dismiss();
+            if (journal == a.journal) a.watches.choose(id);
+        });
         time.setOnClickListener(v -> {
             dialog.dismiss();
             if (journal == a.journal) a.editor.oneTopic(id, name);

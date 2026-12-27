@@ -41,11 +41,13 @@ final class PreferencesPage {
             String id = key.substring(7);
             JSONObject server = a.vault.get(key);
             boolean active = id.equals(a.journal.profile);
+            Journal profile = new Journal(a.vault, id);
+            int pending = profile.pending().size() + new TimerBook(profile).waiting();
             a.gap(servers, 12);
             servers.addView(a.text((active ? "✓  " : "") + server.optString("name"), 17, GREEN, true));
             a.info(servers, server.optString("url") + "\n" + server.optString("zone") + "  ·  "
                     + (server.optBoolean("auto") ? a.getString(R.string.auto_sync) : a.getString(R.string.manual_sync))
-                    + "  ·  " + a.getString(R.string.pending_count, new Journal(a.vault, id).pending().size()));
+                    + "  ·  " + a.getString(R.string.pending_count, pending));
             a.pair(servers, a.soft(active ? a.getString(R.string.test) : a.getString(R.string.select), () -> {
                 if (active) test(server, a::toast);
                 else {
@@ -147,17 +149,17 @@ final class PreferencesPage {
         });
         remove.setOnClickListener(v -> a.confirm(a.getString(R.string.delete_profile_question), () -> {
             Journal j = new Journal(a.vault, id);
-            if (!j.pending().isEmpty()) { a.toast(a.getString(R.string.sync_first)); return; }
+            if (!j.pending().isEmpty() || new TimerBook(j).waiting() > 0) { a.toast(a.getString(R.string.sync_first)); return; }
             remove.setEnabled(false);
             dialog.setCancelable(false);
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).setEnabled(false);
             dialog.getButton(AlertDialog.BUTTON_NEGATIVE).setEnabled(false);
             Sync.worker.execute(() -> {
                 a.vault.atomic(() -> {
-                    if (!j.pending().isEmpty()) return;
+                    if (!j.pending().isEmpty() || new TimerBook(j).waiting() > 0) return;
                     new CatalogCache(a.vault, id).clear();
                     Favorites.storage(a.vault, id).clear();
-                    for (String prefix : new String[]{"server/", "clock/", "sync/", "drafts/", "aliases/", "health/", "measurements/", "handoff/", "last-clock/", "picker/", "food-plan/"}) a.vault.put(prefix + id, null);
+                    for (String prefix : new String[]{"server/", "clock/", "sync/", "drafts/", "aliases/", "health/", "measurements/", "handoff/", "watches/", "last-clock/", "picker/", "food-plan/"}) a.vault.put(prefix + id, null);
                     for (String row : a.vault.keys("day/" + id + "/")) a.vault.put(row, null);
                     if (Journal.active(a.vault).equals(id)) {
                         var remaining = a.vault.keys("server/");
@@ -167,7 +169,7 @@ final class PreferencesPage {
                 a.runOnUiThread(() -> {
                     if (!a.isDestroyed()) {
                         dialog.dismiss();
-                        if (!j.pending().isEmpty()) a.toast(a.getString(R.string.sync_first));
+                        if (!j.pending().isEmpty() || new TimerBook(j).waiting() > 0) a.toast(a.getString(R.string.sync_first));
                         a.bind();
                         a.show(MainActivity.SETTINGS);
                     }

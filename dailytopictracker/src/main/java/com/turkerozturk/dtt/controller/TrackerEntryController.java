@@ -181,7 +181,7 @@ public class TrackerEntryController {
         long previousEnd = 0;
         long milliseconds = 0;
         for (var segment : intervals) {
-            if (segment == null || segment.start() < previousEnd || segment.end() <= segment.start() || segment.end() > latest
+            if (segment == null || segment.parallel() || segment.start() < previousEnd || segment.end() <= segment.start() || segment.end() > latest
                     || segment.end() - segment.start() >= (seconds + 1L) * 1000) {
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid countdown interval");
             }

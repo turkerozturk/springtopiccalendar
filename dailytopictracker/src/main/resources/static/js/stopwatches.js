@@ -9,6 +9,7 @@
     const channel = typeof BroadcastChannel === "function" ? new BroadcastChannel("dtt-entry-timers:" + endpoint) : null;
     const options = document.querySelector("[data-timer-options]");
     const passive = options?.querySelector("[data-timer-keep-idle]");
+    const parallel = options?.querySelector("[data-stopwatch-parallel]");
     const sound = options?.querySelector("[data-stopwatch-sound]");
     const preference = "dtt.timer-mode." + panel.dataset.scope + ".";
     const local = new Map();
@@ -33,6 +34,16 @@
         };
     }
     const keepIdle = setting(passive, "", "idle");
+    const recordAlongside = setting(parallel, "parallel.", "on");
+    // Display-only and parallel credit are mutually exclusive.
+    for (const [choice, other] of [[parallel, passive], [passive, parallel]]) {
+        choice?.addEventListener("change", () => {
+            if (choice.checked && other?.checked) {
+                other.checked = false;
+                other.dispatchEvent(new Event("change"));
+            }
+        });
+    }
     const withSound = setting(sound, "sound.", "on");
 
     let running = [];
@@ -55,7 +66,11 @@
                 sound.disabled = busy || Boolean(timer?.entryId);
             }
             passive.disabled = busy || Boolean(timer);
-            passive.checked = timer ? Boolean(timer.keepIdle) : keepIdle(selected?.topicId);
+            passive.checked = timer ? Boolean(timer.keepIdle && !timer.parallel) : keepIdle(selected?.topicId);
+            if (parallel) {
+                parallel.disabled = busy || Boolean(timer);
+                parallel.checked = timer ? Boolean(timer.parallel) : recordAlongside(selected?.topicId);
+            }
         }
         for (const [button, target] of [[cellButton, entry], [editorButton, editorButton?.dataset]]) {
             if (!button) continue;
@@ -94,7 +109,7 @@
             if (timer.keepIdle) {
                 const label = document.createElement("small");
                 label.className = "d-block text-body-secondary";
-                label.textContent = panel.dataset.passive;
+                label.textContent = timer.parallel ? panel.dataset.parallel : panel.dataset.passive;
                 name.append(label);
             }
             const time = document.createElement("span");
@@ -154,7 +169,8 @@
         busy = true;
         render();
         try {
-            if (!timer && window.dttCountdown && !await window.dttCountdown.beforeStopwatch()) {
+            const alongside = recordAlongside(topicId) && !keepIdle(topicId);
+            if (!timer && !alongside && window.dttCountdown && !await window.dttCountdown.beforeStopwatch()) {
                 feedback("Stop or pause the active countdown first.");
                 return;
             }
@@ -162,7 +178,7 @@
             const response = await window.dttSession.write(endpoint + "/stopwatch" + (timer ? "/" + timer.runId : ""), {
                 method: timer ? "DELETE" : "POST",
                 headers: { "Content-Type": "application/json" },
-                body: timer ? undefined : JSON.stringify({ entryId: Number(entryId), keepIdle: keepIdle(topicId), runId })
+                body: timer ? undefined : JSON.stringify({ entryId: Number(entryId), keepIdle: keepIdle(topicId), parallel: alongside, runId })
             });
             if (response.status === 409) {
                 feedback("A countdown or a stopwatch for this topic is already active, or the entry was removed.");
@@ -180,7 +196,7 @@
                 if (result.runId === runId && sound && withSound(result.topicId)) play(result);
             }
             feedback((timer ? "Stopwatch stopped." : "Stopwatch started.") +
-                ((timer ?? result).keepIdle ? " " + panel.dataset.passive : ""));
+                ((timer ?? result).parallel ? " " + panel.dataset.parallel : (timer ?? result).keepIdle ? " " + panel.dataset.passive : ""));
             channel?.postMessage("refresh");
             document.dispatchEvent(new Event("dtt-timer-changed"));
         } catch (error) {
@@ -224,8 +240,8 @@
     if (channel) channel.onmessage = refresh;
     window.addEventListener("focus", refresh);
     setInterval(clock, 1000);
-    // A stopwatch may have been stopped on another device.
-    setInterval(() => { if (window.dttCountdown?.audibleWatch && !busy) void refresh(); }, 10000);
+    // A phone can start or stop a run even when this list was empty.
+    setInterval(() => { if ((!document.hidden || window.dttCountdown?.audibleWatch) && !busy) void refresh(); }, 10000);
     window.addEventListener("storage", event => { if (event.key?.startsWith(preference)) controls(); });
     window.dttStopwatches = {
         keepIdle,

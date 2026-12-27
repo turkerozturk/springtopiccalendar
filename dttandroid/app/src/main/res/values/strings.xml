@@ -498,4 +498,24 @@
     <string name="sound_meter">Tap along to set BPM. Accent 0 is even, 4 emphasizes every fourth beat.</string>
     <string name="sound_independent">Mix any of these tools. Sound settings are saved on this device. These controls do not change entries or idle time.</string>
     <string name="sound_credits">Clock recordings and licenses</string>
+    <string name="watch_title">Stopwatches</string>
+    <string name="watch_add">＋ Start a timer</string>
+    <string name="watch_sync">Sync timers</string>
+    <string name="watch_topic">Stopwatch for %1$s</string>
+    <string name="watch_pending">Pending stopwatches · %1$d</string>
+    <string name="watch_local">On this phone · last known timers</string>
+    <string name="watch_connected">Timer list updated</string>
+    <string name="watch_auto">Sync timers automatically</string>
+    <string name="watch_help">With automatic sync, open timers on any connected device. Offline starts and stops are saved on this phone. Sync before switching devices.</string>
+    <string name="watch_empty">No running stopwatches.</string>
+    <string name="watch_parallel">Parallel · record time and keep Idle</string>
+    <string name="watch_parallel_help">Works offline. Run several topics together. Your time is added when stopped and synced, even across days.</string>
+    <string name="watch_display">Display only · no time credit</string>
+    <string name="watch_focus">Record time and pause Idle</string>
+    <string name="watch_focus_help">Pausing Idle requires a connection and shared idle time. Start and stop this mode online.</string>
+    <string name="watch_stop">Stop</string>
+    <string name="watch_conflict">Pending (HTTP %1$d). Check for another timer or overlapping time on this topic, the topic list and device time. Sync timers to retry.</string>
+    <string name="watch_discard">Discard this local timer change? The server will keep its own record.</string>
+    <string name="watch_upgrade">Update the DTT server for stopwatch sync. Pending timers stay on this phone.</string>
+    <string name="watch_finished">This timer was already closed on the server. No time was added twice.</string>
 </resources>

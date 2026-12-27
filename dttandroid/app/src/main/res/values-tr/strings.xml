@@ -498,4 +498,24 @@
     <string name="sound_meter">Tempoyu ayarlamak için ritimle dokun. Vurgu 0 iken tüm vuruşlar eşit, 4 iken her dört vuruşun ilki vurguludur.</string>
     <string name="sound_independent">Araçları birlikte çalıştırabilirsin. Ses ayarları bu cihazda saklanır. Kayıtlar ve boşta geçen süre etkilenmez.</string>
     <string name="sound_credits">Saat kayıtları ve lisanslar</string>
+    <string name="watch_title">Kronometreler</string>
+    <string name="watch_add">＋ Kronometre başlat</string>
+    <string name="watch_sync">Kronometreleri eşitle</string>
+    <string name="watch_topic">%1$s için kronometre</string>
+    <string name="watch_pending">Bekleyen kronometre · %1$d</string>
+    <string name="watch_local">Bu telefonda · son bilinen kronometreler</string>
+    <string name="watch_connected">Kronometre listesi güncellendi</string>
+    <string name="watch_auto">Kronometreleri otomatik eşitle</string>
+    <string name="watch_help">Otomatik eşitlemeyle bağlı cihazlarda ortak kronometreleri görebilirsin. Çevrimdışı başlatma ve durdurma işlemleri bu telefonda saklanır. Cihaz değiştirmeden önce eşitle.</string>
+    <string name="watch_empty">Çalışan kronometre yok.</string>
+    <string name="watch_parallel">Paralel · süreyi kaydet, Idle devam etsin</string>
+    <string name="watch_parallel_help">Çevrimdışı çalışır. Birden fazla konuyu aynı anda takip edebilirsin. Durdurup eşitlediğinde süre ilgili günlere eklenir.</string>
+    <string name="watch_display">Yalnızca göster · süre ekleme</string>
+    <string name="watch_focus">Süreyi kaydet, Idle duraklasın</string>
+    <string name="watch_focus_help">Idle’ı duraklatmak için bağlantı ve otomatik Idle eşitlemesi gerekir. Bu modu çevrimiçi başlatıp durdur.</string>
+    <string name="watch_stop">Durdur</string>
+    <string name="watch_conflict">İşlem bekliyor (HTTP %1$d). Aynı konudaki diğer kronometreyi, süre çakışmasını, konu listesini ve cihaz saatini kontrol et. Tekrar denemek için kronometreleri eşitle.</string>
+    <string name="watch_discard">Bu yerel kronometre değişikliği silinsin mi? Sunucu kendi kaydını korur.</string>
+    <string name="watch_upgrade">Kronometre eşitlemesi için DTT sunucusunu güncelle. Bekleyen kronometreler telefonda kalır.</string>
+    <string name="watch_finished">Kronometre sunucuda zaten kapatılmış. Süre ikinci kez eklenmedi.</string>
 </resources>

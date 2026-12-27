@@ -568,4 +568,42 @@ public class OfflineUiTest {
         dialog().dismiss();
         controller.pause().stop().destroy();
     }
+
+    @Test public void multipleOfflineWatchesInTheCompactBarSurviveRelaunch() throws Exception {
+        DeviceVault vault = TestVault.fresh();
+        vault.put("server/home", obj("name", "Home", "zone", "Europe/Istanbul"));
+        vault.put("active", obj("profile", "home"));
+        long idle = System.currentTimeMillis() - 50000;
+        vault.put("clock/home", obj("since", idle));
+        vault.put("catalog/home", obj("topics", new JSONArray()
+                .put(obj("name", "Walk", "id", "1")).put(obj("name", "Reader", "id", "2"))));
+        var activity = Robolectric.buildActivity(MainActivity.class).setup();
+        MainActivity a = activity.get();
+        click(a.root, "⏱  " + a.getString(R.string.watch_title) + "  ＋");
+        click(dialog().getWindow().getDecorView(), a.getString(R.string.watch_add));
+        View select = dialog().getWindow().getDecorView();
+        editor(select).setText("Walk");
+        click(select, "＋");
+        click(dialog().getWindow().getDecorView(), "▶ " + a.getString(R.string.watch_parallel));
+        a.watches.choose("2");
+        click(dialog().getWindow().getDecorView(), "▶ " + a.getString(R.string.watch_parallel));
+        assertEquals(2, new TimerBook(a.journal).waiting());
+        assertEquals(idle, a.journal.clock().optLong("since"));
+        activity.pause().stop().destroy();
+        var reopened = Robolectric.buildActivity(MainActivity.class).setup();
+        a = reopened.get();
+        a.show(MainActivity.FAVORITES);
+        a.watches.open();
+        View view = dialog().getWindow().getDecorView();
+        assertNotNull(find(view, "Walk"));
+        assertNotNull(find(view, "Reader"));
+        click(view, a.getString(R.string.watch_stop));
+        int count = 0;
+        var rows = new TimerBook(a.journal).runs();
+        for (String id : Journal.keys(rows)) if (rows.optJSONObject(id).has("stoppedAt")) count++;
+        assertEquals(1, count);
+        assertEquals(idle, a.journal.clock().optLong("since"));
+        dialog().dismiss();
+        reopened.pause().stop().destroy();
+    }
 }

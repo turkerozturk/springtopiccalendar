@@ -161,6 +161,7 @@ final class ClockPanel {
     void independent() {
         if (!clock.shared) return;
         clock.share(false);
+        if (a.watches != null) a.watches.resume();
         if (sharing != null) sharing.setChecked(false);
         showBadge();
     }
@@ -202,6 +203,7 @@ final class ClockPanel {
             receive.setEnabled(!checked);
             if (checked == clock.shared) return;
             clock.share(checked);
+            if (a.watches != null) a.watches.resume();
             retryUpload = 0;
             refresh();
             tick(clock.start(System.currentTimeMillis()));

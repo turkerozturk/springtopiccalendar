@@ -23,7 +23,9 @@ public class EntryTimeCredits {
     private final TimerDaySettings days;
     private final TopicService topics;
 
-    public record Interval(long start, long end) {}
+    public record Interval(long start, long end, boolean parallel) {
+        public Interval(long start, long end) { this(start, end, false); }
+    }
     public record Totals(Long durationSeconds, long durationCount) {}
     private static class DayCredit {
         long seconds;
@@ -106,6 +108,12 @@ public class EntryTimeCredits {
         return target;
     }
 
+    long timerEntry(long topic, long start, DayBoundary period) {
+        var day = dayEntry(topic, period.date(start), period.zone(), false);
+        if (day.created()) topics.updateTopicStatus(topic);
+        return day.id();
+    }
+
     record DayEntry(long id, boolean created) {}
 
     DayEntry dayEntry(long topicId, LocalDate date, ZoneId zone, boolean done) {
@@ -134,7 +142,7 @@ public class EntryTimeCredits {
                 long seconds = elapsed / 1000 - previous;
                 var credit = parts.computeIfAbsent(day, ignored -> new DayCredit());
                 credit.seconds += seconds;
-                credit.intervals.add(new Interval(from, until));
+                credit.intervals.add(new Interval(from, until, interval.parallel()));
                 from = until;
             }
         }
@@ -154,8 +162,8 @@ public class EntryTimeCredits {
 
     void storeIntervals(long id, List<Interval> intervals) {
         if (intervals.isEmpty()) return;
-        db.batchUpdate("INSERT INTO entry_time_intervals(entry_id,started_at,ended_at) VALUES (?,?,?)",
-                intervals.stream().map(part -> new Object[]{id, part.start(), part.end()}).toList());
+        db.batchUpdate("INSERT INTO entry_time_intervals(entry_id,started_at,ended_at,parallel) VALUES (?,?,?,?)",
+                intervals.stream().map(part -> new Object[]{id, part.start(), part.end(), part.parallel()}).toList());
     }
 
     private void add(long id, long seconds, String stopwatch) {

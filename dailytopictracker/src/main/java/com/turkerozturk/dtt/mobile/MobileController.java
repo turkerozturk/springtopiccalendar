@@ -5,6 +5,7 @@ import com.turkerozturk.dtt.attachments.AttachmentSettings;
 import com.turkerozturk.dtt.bridge.TopicCatalogController;
 import com.turkerozturk.dtt.component.AppTimeZoneProvider;
 import com.turkerozturk.dtt.service.IdleClock;
+import com.turkerozturk.dtt.service.SharedStopwatches;
 import com.turkerozturk.dtt.helper.SettingHelper;
 import com.turkerozturk.dtt.service.FoodService;
 import com.turkerozturk.dtt.mobile.MobileSync.Change;
@@ -31,6 +32,18 @@ public class MobileController {
     private final MobileSync sync;
     private final MobileTopics topics;
     private final IdleClock idle;
+    private final SharedStopwatches timers;
+
+    @GetMapping("/timers")
+    public SharedStopwatches.State running(@RequestHeader("X-DTT-Database") String database) {
+        return timers.list(database);
+    }
+
+    @PostMapping("/timers")
+    public SharedStopwatches.State change(@RequestHeader("X-DTT-Database") String database,
+                                         @RequestBody SharedStopwatches.Command command) {
+        return timers.change(database, command);
+    }
 
     @PostMapping("/topic")
     public MobileTopics.Result create(@RequestHeader("X-DTT-Database") String database,
@@ -44,7 +57,7 @@ public class MobileController {
     private final ObjectMapper json;
     private final SettingHelper settings;
 
-    public record Info(int version, String database, String zone, LocalDate today, int maxFileMiB, IdleClock.Snapshot idle, boolean foodCatalog, boolean topicEmoji, boolean sharedIdle) {}
+    public record Info(int version, String database, String zone, LocalDate today, int maxFileMiB, IdleClock.Snapshot idle, boolean foodCatalog, boolean topicEmoji, boolean sharedIdle, boolean stopwatches) {}
 
     // Spring's normal /error dispatch is behind the browser login page.
     @ExceptionHandler(ResponseStatusException.class)
@@ -54,7 +67,7 @@ public class MobileController {
 
     @GetMapping("/info")
     public Info info() {
-        return new Info(1, sync.identity(), zone.getZoneId().getId(), LocalDate.now(zone.getZoneId()), limit(), idle.snapshot(), true, true, true);
+        return new Info(1, sync.identity(), zone.getZoneId().getId(), LocalDate.now(zone.getZoneId()), limit(), idle.snapshot(), true, true, true, true);
     }
 
     public record Catalog(List<TopicCatalogController.Group> groups, List<TopicCatalogController.Category> categories,

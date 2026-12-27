@@ -30,7 +30,7 @@ final class Sync {
         });
     }
 
-    static JSONObject run(Journal journal, boolean refreshCatalog, BooleanSupplier stopped) throws IOException {
+    static JSONObject run(Journal journal, boolean refreshCatalog, boolean manual, BooleanSupplier stopped) throws IOException {
         JSONObject config = journal.config();
         MobileApi api = new MobileApi(config);
         PhoneClock phone = PhoneClock.sharing(journal) ? new PhoneClock(journal) : null;
@@ -87,11 +87,21 @@ final class Sync {
         }
         Upload upload = upload(journal, api, false, shared, stopped, problem);
         problem = upload.problem;
+        TimerBook watches = new TimerBook(journal);
+        boolean timers = info.optBoolean("stopwatches") && (manual || watches.automatic());
+        if (timers && !stopped.getAsBoolean()) {
+            try {
+                watches.exchange(api, null, manual, false);
+            } catch (IOException | IllegalArgumentException | IllegalStateException failure) {
+                if (problem == null) problem = SyncStatus.failure(failure);
+            }
+        }
         String date = journal.today();
         journal.acceptDay(date, api.day(date));
+        if (timers) watches.dayRead();
         if (shared && !stopped.getAsBoolean()) {
             try {
-                JSONObject latest = upload.sentTime ? api.test() : info;
+                JSONObject latest = upload.sentTime || timers ? api.test() : info;
                 JSONObject web = latest.optJSONObject("idle");
                 PhoneClock.cache(journal, web);
                 phone.follow(web, expected, System.currentTimeMillis());
@@ -99,6 +109,7 @@ final class Sync {
         }
         int remaining = journal.pending().size();
         JSONObject result = obj("at", System.currentTimeMillis(), "sentCount", upload.saved, "pendingCount", remaining);
+        if (watches.waiting() > 0) set(result, "pendingWatches", watches.waiting());
         if (problem != null) set(result, "problem", problem);
         vault.put("sync/" + journal.profile, result);
         generation++;

@@ -58,14 +58,14 @@ public class EntrySplitService {
 
     private Basis basis(long id, Header entry) {
         var runs = db.query("""
-                SELECT started_at, ended_at FROM entry_time_intervals WHERE entry_id=? ORDER BY started_at,ended_at,id
-                """, (rs, i) -> new Interval(rs.getLong(1), rs.getLong(2)), id);
+                SELECT started_at, ended_at, parallel FROM entry_time_intervals WHERE entry_id=? ORDER BY started_at,ended_at,id
+                """, (rs, i) -> new Interval(rs.getLong(1), rs.getLong(2), rs.getBoolean(3)), id);
         // Combine adjacent checkpoints. Keep breaks and independently credited overlapping spans intact.
         var compact = new ArrayList<Interval>();
         for (Interval run : runs) {
             int last = compact.size() - 1;
-            if (last >= 0 && compact.get(last).end() == run.start()) {
-                compact.set(last, new Interval(compact.get(last).start(), run.end()));
+            if (last >= 0 && compact.get(last).end() == run.start() && compact.get(last).parallel() == run.parallel()) {
+                compact.set(last, new Interval(compact.get(last).start(), run.end(), run.parallel()));
             } else compact.add(run);
         }
         return new Basis(entry.topicId(), entry.date(), entry.duration(), compact);
