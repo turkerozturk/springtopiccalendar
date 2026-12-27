@@ -13,6 +13,8 @@
     const splitButton = dialog.querySelector("[data-cell-split]");
     const idleButton = dialog.querySelector("[data-cell-add-idle]");
     const editor = document.getElementById("tracker-cell-note");
+    const contextRoot = form.querySelector("[data-context-picker]");
+    const context = contextRoot.contextPicker;
     const save = document.getElementById("tracker-cell-note-save");
     const newline = document.getElementById("tracker-cell-note-newline");
     const remove = document.getElementById("tracker-cell-delete");
@@ -104,7 +106,9 @@
         editor.disabled = !active.noteReady || locked;
         newline.disabled = editor.disabled;
         const noteChanged = active.entryId ? editor.value !== active.originalNote : Boolean(editor.value.trim());
-        save.disabled = editor.disabled || files.pending || (!noteChanged && active.selectedStatus === active.originalStatus);
+        contextRoot.disabled = editor.disabled;
+        save.disabled = editor.disabled || files.pending ||
+            (!noteChanged && active.selectedStatus === active.originalStatus && !context.snapshot());
         remove.hidden = !active.entryId;
         splitButton.hidden = !active.entryId || locked || !active.noteReady;
         splitButton.dataset.splitEntry = active.entryId || "";
@@ -132,8 +136,9 @@
         if (!drafts) return;
         const key = drafts.keyFor(opened.entryId, opened.topicId, opened.localDate);
         opened.draft = drafts.bind(key, dialog.querySelector("[data-entry-draft]"),
-            () => ({ note: editor.value, status: opened.selectedStatus }),
+            () => ({ note: editor.value, status: opened.selectedStatus, context: context.snapshot() }),
             values => {
+                if ("context" in values) context.restore(values.context);
                 if ("note" in values) fillEditor(values.note);
                 if ("status" in values) opened.selectedStatus = values.status;
             }, () => { if (active === opened) syncControls(); });
@@ -381,6 +386,7 @@
                 active.entryId = result.id;
                 active.originalStatus = active.selectedStatus = result.status;
                 active.originalNote = editor.value;
+                context.reset(result.contextLinks);
                 active.notifyOnClose = result;
                 bindCellDraft(active);
                 setupTimers(active, result);
@@ -419,6 +425,7 @@
             categoryId, localDate: dateLocal, noteReady: !entryId && !marker, originalNote: "",
             originalStatus: status, selectedStatus: status, pending: false, shown: false, closing: false, focusAtEnd: false };
         active = opened;
+        context.reset();
         dialog.dispatchEvent(new CustomEvent("tracker-topic-open", { detail: { topicId, title:
             trigger.querySelector("[data-topic-name]")?.textContent || row?.dataset.trackerTopic || "Topic" } }));
         dialog.querySelector("[data-entry-draft]").hidden = true;
@@ -453,6 +460,7 @@
                 opened.cell = [...row.querySelectorAll(".pivot-table-entry-cell[data-entry-id]")]
                     .find(cell => cell.dataset.entryId === String(entry.id));
             }
+            context.reset(entry.contextLinks);
             opened.noteReady = true;
             opened.originalStatus = opened.selectedStatus = entry.status ?? 0;
             fillEditor(entry.content);
@@ -490,6 +498,7 @@
         const opened = active;
         opened?.draft?.detach();
         active = null;
+        context.reset();
         hideDetails();
         files.reset();
         window.dttCountdown?.setEntry(null);
@@ -572,6 +581,12 @@
             editor.setSelectionRange(end, end);
         });
     });
+    contextRoot.addEventListener("change", () => {
+        if (!active) return;
+        active.draft?.capture();
+        syncControls();
+        modal.handleUpdate();
+    });
     editor.addEventListener("input", () => {
         updateEditor();
         active?.draft?.capture();
@@ -637,6 +652,7 @@
         const opened = active;
         const payload = { ...cellData(), ...rangeData(), upcomingFrom: container.dataset.trackerUpcomingFrom };
         if (editor.value !== active.originalNote) payload.content = editor.value;
+        if (context.snapshot()) payload.context = context.payload();
         if (attach || active.selectedStatus !== active.originalStatus) payload.status = active.selectedStatus ?? 0;
         mutate(async () => {
             const entry = await request(dialog.dataset.cellUrl, "POST", payload);
@@ -746,11 +762,12 @@
                 : entryUrl(dialog.dataset.entryNewUrl, { ...params, topicId, dateYmd: dateLocal });
         }
     });
+    contextRoot.addEventListener("context-layout", layout);
     function layout() {
         const wide = !details.hidden || !files.hidden;
         const box = dialog.querySelector(".modal-dialog");
         box.classList.toggle("modal-lg", wide);
-        box.classList.toggle("modal-sm", !wide);
+        box.classList.toggle("modal-sm", !wide && contextRoot.querySelector("#context-options").hidden);
         for (const [button, region] of [[attachmentLink, files], [preview, details]]) {
             button.setAttribute("aria-expanded", String(!region.hidden));
             button.classList.toggle("active", !region.hidden);

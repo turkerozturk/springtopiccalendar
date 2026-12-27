@@ -14,6 +14,7 @@
                   th:text="${@durationDisplay.format(detailEntry.durationSeconds)}" aria-label="Saved duration" th:data-split-duration="${detailEntry.id}"></span>
         </div>
     </header>
+    <div th:replace="~{fragments/entry-context :: summary}"></div>
     <nav class="d-flex flex-wrap gap-2 mb-3" aria-label="Entry navigation">
         <button th:replace="~{fragments/application-tools :: topicLinks}"></button>
         <a class="btn btn-sm btn-outline-primary"

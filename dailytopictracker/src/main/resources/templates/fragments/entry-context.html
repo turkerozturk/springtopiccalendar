@@ -1,0 +1,56 @@
+<fieldset xmlns:th="http://www.thymeleaf.org" th:fragment="picker" data-context-picker
+          class="text-start small mt-2 mb-2" th:attr="data-url=@{/entries/context-topics},data-topics=@{/topics},data-language=${#locale.language},
+          data-loading=#{context.loading},data-error=#{context.error},data-empty=#{context.empty},
+          data-none=#{context.none},data-remove=#{context.remove},data-map=#{place.maps},data-more=#{context.more}">
+    <legend class="visually-hidden" th:text="#{context.title}"></legend>
+    <div class="d-flex flex-wrap gap-1 align-items-center">
+        <button type="button" class="btn btn-sm btn-outline-secondary" data-kind="place"
+                aria-expanded="false" aria-controls="context-options">
+            <i aria-hidden="true" class="fa-solid fa-location-dot me-1"></i><span th:text="#{context.places}"></span>
+        </button>
+        <button type="button" class="btn btn-sm btn-outline-secondary" data-kind="contact"
+                aria-expanded="false" aria-controls="context-options">
+            <i aria-hidden="true" class="fa-solid fa-user me-1"></i><span th:text="#{context.contacts}"></span>
+        </button>
+    </div>
+    <div data-context-selected class="d-flex flex-wrap gap-1">
+        <a th:each="link : ${contextLinks}" data-saved th:data-id="${link.id}" th:data-kind="${link.kind}"
+           th:data-category="${link.category}" th:data-maps-url="${link.mapsUrl}"
+           th:href="@{/topics/{id}(id=${link.id})}" th:text="${link.name}"></a>
+        <span hidden th:each="link : ${contextPending}" data-pending th:data-id="${link.id}" th:data-kind="${link.kind}"
+              th:data-category="${link.category}" th:text="${link.name}"></span>
+        <span hidden th:each="id : ${contextRemoved}" th:data-removed="${id}"></span>
+    </div>
+    <div data-context-fields hidden></div>
+    <div id="context-options" class="rounded border p-2 mt-2 bg-body" hidden>
+        <div class="d-flex gap-2 align-items-center">
+            <input type="search" class="form-control form-control-sm" maxlength="256" autocomplete="off"
+                   th:placeholder="#{context.search}" th:aria-label="#{context.search}">
+            <button type="button" class="btn-close flex-shrink-0" th:aria-label="#{context.close}"></button>
+        </div>
+        <div role="status" class="small text-body-secondary my-1"></div>
+        <div data-context-results class="list-group overflow-auto" style="max-height:min(32vh,16rem)"></div>
+        <div class="d-flex flex-wrap align-items-center gap-2 mt-1">
+            <a class="link-primary text-decoration-underline" th:href="@{/topics/create(contextKind='place')}" data-create="place" target="_blank" rel="noopener"
+               th:text="#{context.newPlace}"></a>
+            <a class="link-primary text-decoration-underline" th:href="@{/topics/create(contextKind='contact')}" data-create="contact" target="_blank" rel="noopener"
+               th:text="#{context.newContact}"></a>
+            <button type="button" data-context-refresh class="btn btn-sm btn-link p-0 ms-auto" th:text="#{context.refresh}"></button>
+        </div>
+        <p class="form-text mb-0" th:text="#{context.hint}"></p>
+    </div>
+</fieldset>
+
+<section xmlns:th="http://www.thymeleaf.org" th:fragment="summary" th:if="${contextLinks != null and !contextLinks.isEmpty()}"
+         class="mb-3 text-start">
+    <h3 class="h6" th:text="#{context.title}"></h3>
+    <div class="d-flex flex-wrap gap-2">
+        <span th:each="link : ${contextLinks}" class="border rounded bg-body-tertiary px-2 py-1 text-break">
+            <small class="text-body-secondary" th:text="${link.kind == 'place'} ? #{context.place} : #{context.contact}"></small>
+            <a th:href="@{/topics/{id}(id=${link.id})}" th:text="${link.name}" th:title="|${link.category} · #${link.id}|"
+               target="_blank" rel="noopener"></a>
+            <a th:if="${link.mapsUrl != null}" class="small ms-1" th:href="${link.mapsUrl}"
+               target="_blank" rel="noopener noreferrer" th:text="#{place.maps}"></a>
+        </span>
+    </div>
+</section>

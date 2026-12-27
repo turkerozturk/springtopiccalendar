@@ -113,6 +113,11 @@ public class TopicMergeService {
                     "### Merged entry #" + oldId + "\n\n" + jsonBlock(archive)));
             entries.save(survivor);
             events.copyMemberships(oldId, survivorId);
+            jdbc.update("""
+                    INSERT INTO entry_context_topics (entry_id, topic_id, kind)
+                    SELECT ?, topic_id, kind FROM entry_context_topics WHERE entry_id = ?
+                    ON CONFLICT (entry_id, topic_id) DO NOTHING
+                    """, survivorId, oldId);
             events.moveFollowupReferences(oldId, survivorId);
             jdbc.update("UPDATE entry_time_intervals SET entry_id = ? WHERE entry_id = ?", survivorId, oldId);
             entries.deleteById(oldId);
@@ -123,6 +128,11 @@ public class TopicMergeService {
 
         if (selection.full()) {
             mergeTopicData(selection, plan.source(), plan.target());
+            jdbc.update("""
+                    INSERT INTO entry_context_topics (entry_id, topic_id, kind)
+                    SELECT entry_id, ?, kind FROM entry_context_topics WHERE topic_id = ?
+                    ON CONFLICT (entry_id, topic_id) DO NOTHING
+                    """, selection.targetId(), selection.sourceId());
             jdbc.update("UPDATE loop_habit_links SET topic_id = ? WHERE topic_id = ?",
                     selection.targetId(), selection.sourceId());
             jdbc.update("""

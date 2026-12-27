@@ -63,6 +63,7 @@ import org.springframework.web.util.UriComponentsBuilder;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import com.turkerozturk.dtt.service.EntryEventService;
+import com.turkerozturk.dtt.service.EntryContexts;
 import com.turkerozturk.dtt.followup.EntryFollowups;
 import com.turkerozturk.dtt.helper.EntryTimeMove;
 import com.turkerozturk.dtt.service.FilterService;
@@ -101,6 +102,7 @@ public class EntryController {
 
     private final MarkdownService markdownService;
     private final EntryEventService entryEvents;
+    private final EntryContexts contexts;
     private final EntryFollowups followups;
     private final EntryTimeMove timeMove;
     private final AttachmentStorage attachments;
@@ -111,7 +113,9 @@ public class EntryController {
 
 
     public EntryController(AppTimeZoneProvider timeZoneProvider, EntryRepository entryRepository, FilterService entryService, EntryService entryService1, TopicService topicService, CategoryRepository categoryRepository, CategoryGroupRepository categoryGroupRepository, CategoryService categoryService, MarkdownService markdownService,
-                           CategoryProfileService profileService, EntryEventService entryEvents, EntryFollowups followups, EntryTimeMove timeMove, AttachmentStorage attachments, EntryBrowseSearch browseSearch) {
+                           CategoryProfileService profileService, EntryEventService entryEvents, EntryFollowups followups, EntryTimeMove timeMove, AttachmentStorage attachments, EntryBrowseSearch browseSearch,
+                           EntryContexts contexts) {
+        this.contexts = contexts;
         this.timeZoneProvider = timeZoneProvider;
         this.entryRepository = entryRepository;
         this.filterService = entryService;
@@ -1377,6 +1381,12 @@ public class EntryController {
     }
 
 
+    @GetMapping("/context-topics")
+    @ResponseBody
+    public List<EntryContexts.Link> contextTopics() {
+        return contexts.choices();
+    }
+
     @GetMapping("/link-candidates")
     @ResponseBody
     public EntryEventService.CandidatePage linkCandidates(
@@ -1404,12 +1414,16 @@ public class EntryController {
                             @RequestParam(required = false) EntryTimeMove.Policy moveTimePolicy,
                             @RequestParam(required = false) List<Long> linkEntryIds,
                             @RequestParam(required = false) List<Long> unlinkEventIds,
+                            @RequestParam(required = false) List<Long> addPlaces,
+                            @RequestParam(required = false) List<Long> addContacts,
+                            @RequestParam(required = false) List<Long> removeContext,
                             @ModelAttribute("historyFilter") TopicHistoryFilter historyFilter,
                             @RequestParam(required = false) String browseReturn,
                             @ModelAttribute("entryListLocation") EntryListLocation entryListLocation,
                             Model model,
                             HttpServletRequest request) {
 
+        var contextChanges = new EntryContexts.Changes(addPlaces, addContacts, removeContext);
         if (formEntry.getDurationCount() < 0 || formEntry.getDurationSeconds() != null && formEntry.getDurationSeconds() < 0) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Duration cannot be negative");
         }
@@ -1472,7 +1486,7 @@ public class EntryController {
                 if (inlineTree) {
                     throw new ResponseStatusException(HttpStatus.CONFLICT, "An entry already exists for this date");
                 }
-                addEntryLinkDraft(model, formEntry, linkEntryIds, unlinkEventIds);
+                addEntryLinkDraft(model, formEntry, linkEntryIds, unlinkEventIds, contextChanges);
                 // Kayıt varsa formu tekrar göster ve hata mesajı ver
                 if (fromTopic) {
                     model.addAttribute("errorMessage", "An entry already exists for this date. Choose a different date.");
@@ -1533,7 +1547,7 @@ public class EntryController {
                 model.addAttribute("timeDraft", true);
                 model.addAttribute("savedDurationOriginal", durationOriginal);
                 model.addAttribute("savedDurationCountOriginal", durationCountOriginal);
-                addEntryLinkDraft(model, formEntry, linkEntryIds, unlinkEventIds);
+                addEntryLinkDraft(model, formEntry, linkEntryIds, unlinkEventIds, contextChanges);
                 model.addAttribute("errorMessage", moveProblem != null ? moveProblem
                         : "There is already an entry for this topic on this date! Select a different topic or date or edit the existing entry.");
                 model.addAttribute("entry", formEntry);
@@ -1593,8 +1607,9 @@ public class EntryController {
 
 
 
+        if (!contextChanges.empty() || linkEntryIds != null || unlinkEventIds != null) entryRepository.flush();
+        if (!contextChanges.empty()) contexts.apply(formEntry.getId(), contextChanges);
         if (linkEntryIds != null || unlinkEventIds != null) {
-            entryRepository.flush();
             LocalDate savedDate = Instant.ofEpochMilli(dateMillisYmd).atZone(timeZoneProvider.getZoneId()).toLocalDate();
             entryEvents.applyManualLinks(formEntry.getId(), savedDate,
                     linkEntryIds == null ? List.of() : linkEntryIds,
@@ -1651,7 +1666,11 @@ public class EntryController {
     }
 
 
-    private void addEntryLinkDraft(Model model, Entry entry, List<Long> linkEntryIds, List<Long> unlinkEventIds) {
+    private void addEntryLinkDraft(Model model, Entry entry, List<Long> linkEntryIds, List<Long> unlinkEventIds,
+                                   EntryContexts.Changes changes) {
+        model.addAttribute("contextLinks", contexts.forEntry(entry.getId()));
+        model.addAttribute("contextPending", contexts.additions(changes));
+        model.addAttribute("contextRemoved", changes.removeContext());
         if (linkEntryIds != null) model.addAttribute("pendingEntryLinks", entryEvents.choices(linkEntryIds));
         if (unlinkEventIds != null) model.addAttribute("pendingUnlinks", unlinkEventIds);
         if (entry.getId() != null) model.addAttribute("relatedEvents", entryEvents.relatedToEntry(entry.getId()));
@@ -1708,6 +1727,7 @@ public class EntryController {
                 : topicService.getAllTopics();
         model.addAttribute("entry", entry);
         model.addAttribute("relatedEvents", entryEvents.relatedToEntry(entry.getId()));
+        model.addAttribute("contextLinks", contexts.forEntry(entry.getId()));
         model.addAttribute("topics", topics);
         model.addAttribute("returnPage", returnPage);
 
@@ -1772,6 +1792,7 @@ public class EntryController {
                 : topicService.getAllTopics();
         model.addAttribute("entry", entry);
         model.addAttribute("relatedEvents", entryEvents.relatedToEntry(entry.getId()));
+        model.addAttribute("contextLinks", contexts.forEntry(entry.getId()));
         model.addAttribute("topics", topics);
         model.addAttribute("returnPage", returnPage);
         model.addAttribute("categoryId", categoryId);
@@ -1844,6 +1865,7 @@ public class EntryController {
         model.addAttribute("noteHtml", entry.getNote() == null ? "" : markdownService.render(entry.getNote().getContent()));
         model.addAttribute("relatedEvents", entryEvents.relatedToEntry(id));
         model.addAttribute("detailEntry", entry);
+        model.addAttribute("contextLinks", contexts.forEntry(id));
         model.addAttribute("entryAttachments", attachments.links(AttachmentOwner.ENTRY, id, Long.MAX_VALUE));
         model.addAttribute("entryTopicId", entry.getTopic().getId());
         return "entries/entry-related :: noteDetails";

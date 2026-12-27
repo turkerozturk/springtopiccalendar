@@ -31,6 +31,11 @@
                      historyPage=${entryHistory != null and entryHistory.number > 0 ? entryHistory.number + 1 : null}">
         <p class="text-body-secondary mb-1" th:text="${topic.categoryName}">Category</p>
         <h1 class="h2 mb-2" th:text="${topic.name}">Topic</h1>
+        <div class="d-flex flex-wrap align-items-center gap-2 mb-2" th:if="${contextKind != null}">
+            <span class="badge text-bg-secondary" th:text="|#${contextKind}|"></span>
+            <a class="btn btn-sm btn-outline-primary" th:if="${contextMapsUrl != null}"
+               th:href="${contextMapsUrl}" target="_blank" rel="noopener noreferrer" th:text="#{place.maps}"></a>
+        </div>
         <aside th:if="${move.moveRevision > 0}" class="border-start border-primary border-3 ps-3 mb-3">
             <div class="small text-body-secondary" th:text="${move.summary()}"></div>
             <div class="text-break" th:unless="${move.nextStep.isEmpty()}" th:text="|Next step · ${move.nextStep}|"></div>
@@ -55,6 +60,26 @@
             <a class="btn btn-outline-secondary" th:href="@{/topics/merge(sourceId=${topic.id})}">Merge topic</a>
         </div>
     </header>
+
+    <section class="mt-4 border rounded p-3" id="context-entries"
+             th:if="${contextKind != null or contextHistory.page > 0 or !contextHistory.items.isEmpty()}">
+        <h2 class="h5" th:text="#{context.history}"></h2>
+        <p class="mb-0 text-body-secondary" th:if="${contextHistory.items.isEmpty()}" th:text="#{context.noHistory}"></p>
+        <ul class="list-group list-group-flush">
+            <li class="list-group-item px-0 d-flex gap-2 align-items-baseline flex-wrap" th:each="ref : ${contextHistory.items}">
+                <time th:if="${ref.date != null}" th:datetime="${ref.date}" th:text="${@dateDisplay.format(ref.date)}"></time>
+                <a th:href="@{/entries/edit/{id}(id=${ref.entryId},topicId=${ref.topicId},returnPage='entries')}"
+                   th:text="${ref.name}"></a>
+                <small class="ms-auto text-body-secondary" th:text="|#${ref.kind}|"></small>
+            </li>
+        </ul>
+        <nav class="d-flex gap-2 mt-1" th:aria-label="#{context.history}">
+            <a th:if="${contextHistory.page > 0}" class="btn btn-sm btn-outline-secondary" th:text="#{context.previous}"
+               th:href="@{/topics/{id}(id=${topic.id},listCategoryId=${listCategoryId},listReturn=${listReturn},contextPage=${contextHistory.page - 1},fromDate=${historyFilter.fromDate},toDate=${historyFilter.toDate},historyPage=${historyFilter.historyPage})} + '#context-entries'"></a>
+            <a th:if="${contextHistory.more}" class="btn btn-sm btn-outline-secondary" th:text="#{context.next}"
+               th:href="@{/topics/{id}(id=${topic.id},listCategoryId=${listCategoryId},listReturn=${listReturn},contextPage=${contextHistory.page + 1},fromDate=${historyFilter.fromDate},toDate=${historyFilter.toDate},historyPage=${historyFilter.historyPage})} + '#context-entries'"></a>
+        </nav>
+    </section>
 
     <section class="mt-4" aria-labelledby="topic-entries"
              th:with="shownEntries=${entryHistory != null ? entryHistory.content : topic.recentEntries}">

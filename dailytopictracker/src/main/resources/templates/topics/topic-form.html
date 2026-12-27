@@ -22,6 +22,7 @@
         .topic-form-card .editor-preview pre { white-space: pre-wrap; }
         .topic-image-preview { width: 5rem; height: 5rem; object-fit: contain; }
     </style>
+    <link rel="stylesheet" th:href="@{/webjars/leaflet/1.9.4/dist/leaflet.css}">
     <link rel="stylesheet" th:href="@{/css/entity-icons.css}">
     <link rel="stylesheet" th:href="@{/css/edit-forms.css}">
     <link th:if="${topic.id != null}" rel="stylesheet" th:href="@{/css/topic-overview.css(v=3)}">
@@ -102,8 +103,13 @@
                         </ul>
                         <p class="form-text mb-0">Tag changes save separately from this form.</p>
                     </div>
-                    <div class="d-flex align-items-center justify-content-between gap-2 mb-2">
-                        <label for="description" class="form-label mb-0">Description (Markdown)</label>
+                    <div class="d-flex align-items-center flex-wrap gap-2 mb-2">
+                        <label for="description" class="form-label mb-0 me-auto">Description (Markdown)</label>
+                        <button type="button" class="btn btn-sm btn-outline-secondary" id="contact-mark" hidden
+                                th:title="#{context.markContact}">+ #contact</button>
+                        <button type="button" class="btn btn-sm btn-outline-primary" id="place-fields-open" hidden
+                                aria-haspopup="dialog" aria-controls="place-fields" th:data-edit="#{place.edit}"
+                                th:title="#{place.title}">+ #place</button>
                         <button id="food-fields-open" type="button" hidden class="btn btn-sm btn-outline-primary"
                                 aria-haspopup="dialog" aria-controls="food-fields" th:text="#{food.fields.open}"></button>
                     </div>
@@ -244,6 +250,38 @@
         </div>
     </form>
 </main>
+<dialog id="place-fields" class="bg-body text-body border rounded-3 p-3 shadow" aria-labelledby="place-title"
+        style="width:min(40rem,96vw);max-height:92vh" th:data-invalid="#{place.invalid}"
+        th:data-duplicate="#{place.duplicate}" th:data-changed="#{food.fields.changed}" th:data-unavailable="#{place.unavailable}">
+    <form hx-disable>
+        <h2 id="place-title" class="h5" th:text="#{place.title}"></h2>
+        <p class="small mb-2 text-body-secondary" th:text="#{place.help}"></p>
+        <div class="row g-2">
+            <label class="col-sm-6">
+                <span class="small" th:text="#{place.latitude}"></span>
+                <input type="text" class="form-control" autocomplete="off" name="latitude" placeholder="41.0082">
+            </label>
+            <label class="col-sm-6">
+                <span class="small" th:text="#{place.longitude}"></span>
+                <input type="text" class="form-control" autocomplete="off" name="longitude" placeholder="28.9784">
+            </label>
+        </div>
+        <div class="d-flex align-items-center flex-wrap gap-2 mt-2">
+            <button type="button" data-map-load class="btn btn-outline-primary btn-sm" th:text="#{place.load}"></button>
+            <button type="button" data-map-center class="btn btn-outline-secondary btn-sm" hidden th:text="#{place.center}"></button>
+            <button type="button" data-map-clear class="btn btn-outline-secondary btn-sm" th:text="#{place.clear}"></button>
+            <a data-maps hidden class="small" target="_blank" rel="noopener noreferrer" th:text="#{place.maps}"></a>
+        </div>
+        <p class="form-text" th:text="#{place.privacy}"></p>
+        <div data-place-map hidden class="rounded border" style="height:clamp(12rem,38vh,22rem)" th:aria-label="#{place.title}"></div>
+        <div class="small text-body-secondary mt-1" data-map-status role="status"></div>
+        <div class="small text-danger mt-1" role="alert"></div>
+        <div class="d-flex justify-content-end flex-wrap gap-2 mt-3">
+            <button type="button" data-cancel class="btn btn-outline-secondary" th:text="#{plan.cancel}"></button>
+            <button type="submit" class="btn btn-primary" th:text="#{food.fields.apply}"></button>
+        </div>
+    </form>
+</dialog>
 <dialog id="food-fields" class="bg-body text-body border rounded-3 p-3 shadow" aria-labelledby="food-fields-heading"
         style="width:min(39rem,96vw);max-height:90vh" th:data-invalid="#{food.fields.invalid}"
         th:data-changed="#{food.fields.changed}">
@@ -269,6 +307,8 @@
 <script th:src="@{/webjars/easymde/2.18.0/dist/easymde.min.js}"></script>
 <script th:src="@{/js/topic-form.js(v=4)}"></script>
 <script defer th:src="@{/js/food-fields.js}"></script>
+<script defer th:src="@{/webjars/leaflet/1.9.4/dist/leaflet.js}"></script>
+<script defer th:src="@{/js/place-fields.js(v=1)}"></script>
 <script defer th:src="@{/js/display-date.js}"></script>
 <th:block th:if="${topic.id != null}" th:insert="~{fragments/topic-action-dialog :: dialog}"></th:block>
 </body>

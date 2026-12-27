@@ -7,6 +7,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     const category = byId("categoryFilter");
     const topic = form.elements.namedItem("topic.id");
     const links = byId("entry-link-pending");
+    const context = form.querySelector("[data-context-picker]").contextPicker;
     const duration = byId("durationSeconds");
     const count = byId("durationCount");
     const unlink = [...form.querySelectorAll('[name="unlinkEventIds"]')];
@@ -18,6 +19,7 @@ document.addEventListener("DOMContentLoaded", async () => {
             note: editor.dttCodeMirror?.getValue() ?? editor.value,
             status: Number(form.elements.namedItem("status").value),
             date: date.value, duration: duration.value, count: count.value,
+            context: context.snapshot(),
             links: [...links.children].map(li => ({ entryId: li.dataset.entryId, label: li.querySelector("span").textContent })),
             unlink: unlink.filter(box => box.checked).map(box => box.value)
         };
@@ -43,6 +45,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         }
         if ("count" in data) count.value = data.count;
         if ("policy" in data) byId("move-time-policy").value = data.policy;
+        if ("context" in data) context.restore(data.context);
         if (data.links) links.dispatchEvent(new CustomEvent("restore-entry-links", { detail: data.links }));
         if (data.unlink) for (const box of unlink) box.checked = data.unlink.includes(box.value);
         if (data.target) {

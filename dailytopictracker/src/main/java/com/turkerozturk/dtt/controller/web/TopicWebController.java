@@ -44,6 +44,8 @@ import com.turkerozturk.dtt.service.AlarmSoundService;
 import com.turkerozturk.dtt.service.CategoryService;
 import com.turkerozturk.dtt.service.CategoryProfileService;
 import com.turkerozturk.dtt.service.TopicDetailsService;
+import com.turkerozturk.dtt.service.EntryContexts;
+import com.turkerozturk.dtt.helper.ContextTopic;
 import com.turkerozturk.dtt.game.MovePlan;
 import com.turkerozturk.dtt.game.TopicMoves;
 import com.turkerozturk.dtt.service.TopicListCriteria;
@@ -77,6 +79,7 @@ public class TopicWebController {
     private final AppTimeZoneProvider timeZoneProvider;
 
     private final TopicDetailsService topicDetailsService;
+    private final EntryContexts contexts;
     private final TopicMoves moves;
     private final MarkdownService markdownService;
     private final TopicListService topicListService;
@@ -91,7 +94,8 @@ public class TopicWebController {
                               MarkdownService markdownService, TopicListService topicListService,
                               CategoryProfileService profileService, TopicTagService topicTags, EntityIcons icons,
                               AlarmSoundService alarmSounds, EntryFollowups followups, AttachmentStorage attachments,
-                              TopicMoves moves) {
+                              TopicMoves moves, EntryContexts contexts) {
+        this.contexts = contexts;
         this.moves = moves;
         this.timeZoneProvider = timeZoneProvider;
         this.topicDetailsService = topicDetailsService;
@@ -122,11 +126,15 @@ public class TopicWebController {
 
     @GetMapping("/{id}")
     public String showTopic(@PathVariable long id, @RequestParam(required = false) Long listCategoryId,
+                            @RequestParam(defaultValue = "0") int contextPage,
                             @RequestParam(required = false) String listReturn,
                             @ModelAttribute("historyFilter") TopicHistoryFilter historyFilter, Model model) {
         var detail = topicDetailsService.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
         model.addAttribute("topic", detail);
+        model.addAttribute("contextKind", ContextTopic.kind(detail.description()));
+        model.addAttribute("contextMapsUrl", ContextTopic.mapsUrl(detail.description()));
+        model.addAttribute("contextHistory", contexts.history(id, contextPage));
         model.addAttribute("move", moves.get(id));
         model.addAttribute("descriptionHtml", markdownService.render(detail.description()));
         long returnCategory = listCategoryId != null ? listCategoryId : detail.categoryId();
@@ -185,6 +193,7 @@ public class TopicWebController {
     // Yeni topic oluşturma formu
     @GetMapping("/create")
     public String showCreateForm(HttpSession session,
+                                 @RequestParam(required = false) String contextKind,
                                  @RequestParam(required = false) String listReturn,
                                  @RequestParam(required = false) String categoryReturn,
                                  @RequestParam(name="categoryId", required=false) Long categoryId,
@@ -195,6 +204,9 @@ public class TopicWebController {
 
         // Yeni boş Topic nesnesi (formda doldurulacak)
         Topic topic = new Topic();
+        if ("place".equals(contextKind) || "contact".equals(contextKind)) {
+            topic.setDescription("#" + contextKind);
+        }
 
         // Eğer bir categoryId gelmişse, bu ID'ye karşılık gelen Category'yi bulup topic’e set ediyoruz
         if (categoryId != null) {

@@ -1,0 +1,53 @@
+const { test } = require("node:test");
+const assert = require("node:assert/strict");
+const { matches, changes, payload } = require("../../main/resources/static/js/entry-context.js");
+const { read, mark, point, apply, pasted } = require("../../main/resources/static/js/place-fields.js");
+
+test("filter separates roles and folds Turkish text without losing equal names", () => {
+    const rows = [
+        { id: 2, name: "Çağrı", category: "İş", kind: "contact" },
+        { id: 3, name: "Çağrı", category: "Okul", kind: "contact" },
+        { id: 4, name: "Çağrı", category: "İş", kind: "place" }
+    ];
+    assert.deepEqual(matches(rows, "contact", "CAGRI"), rows.slice(0, 2));
+    assert.deepEqual(matches(rows, "contact", "is çağ"), [rows[0]]);
+    assert.deepEqual(matches(rows, "place", ""), [rows[2]]);
+});
+
+test("post only the context delta, with labels but no coordinates in the draft", () => {
+    const existing = new Map([[2, { id: 2, kind: "place" }], [3, { id: 3, kind: "contact" }]]);
+    const selected = new Map(existing);
+    assert.equal(payload(changes(existing, selected)), null);
+    selected.delete(2);
+    selected.set(4, { id: 4, name: "B", category: "Home", kind: "place", mapsUrl: "sensitive" });
+    selected.set(5, { id: 5, name: "A", category: "Friends", kind: "contact" });
+    const delta = changes(existing, selected);
+    assert(!JSON.stringify(delta).includes("sensitive"));
+    assert.deepEqual(payload(delta), { addPlaces: [4], addContacts: [5], removeContext: [2] });
+    assert.deepEqual(payload(changes(existing, new Map())).removeContext, [2, 3]);
+});
+
+test("marker, CRLF, unknown fields and Markdown after a blank line survive a place edit", () => {
+    for (const text of ["#food", "#places", "#place Home", "notes\n#place"]) assert.equal(read(text), null);
+    const original = "#PLACE  \r\n  Latitude = 40,11  \r\nlongitude -73.55\r\nother: X\r\n\r\nlatitude: 2\r\n";
+    assert.equal(apply(original, "40,11", "-73.55"), original);
+    assert.equal(apply(original, "-35,1", "20"), original.replace("40,11", "-35.1").replace("-73.55", "20"));
+    assert.equal(apply(original, "", ""), "#PLACE  \r\nother: X\r\n\r\nlatitude: 2\r\n");
+    assert.equal(apply(mark("hello", "place"), "1", "2"), "#place\nlatitude: 1\nlongitude: 2\n\nhello");
+    assert.equal(mark("free text", "contact"), "#contact\n\nfree text");
+    assert.equal(apply("#place", "", ""), "#place");
+    assert.throws(() => apply("#place\nlatitude: 1\nlatitude: 2", "2", "8"), /duplicate/);
+});
+
+test("pasted pairs, signed decimal commas and bounds, no partial or malformed coordinates", () => {
+    assert.deepEqual(pasted("41.1234, 29.125"), ["41.1234", "29.125"]);
+    assert.deepEqual(pasted("-12,123; -50,52"), ["-12.123", "-50.52"]);
+    assert.equal(pasted("41,0082"), null);
+    assert.deepEqual(point("0", "-180"), ["0", "-180"]);
+    assert.deepEqual(point("-90", "+180"), ["-90", "+180"]);
+    for (const [lat, lng] of [["91", "0"], ["-90.0000000000001","12"], ["1","180.1"], ["0",""],
+        ["NaN", "0"], ["1e2","1"], ["1","javascript:alert(1)"]]) {
+        assert.equal(point(lat, lng), null);
+        assert.throws(() => apply("#place", lat, lng), /invalid/);
+    }
+});

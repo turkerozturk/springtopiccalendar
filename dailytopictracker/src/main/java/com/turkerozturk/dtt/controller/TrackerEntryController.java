@@ -16,6 +16,7 @@ import com.turkerozturk.dtt.helper.CountdownSettings;
 import com.turkerozturk.dtt.repository.EntryRepository;
 import com.turkerozturk.dtt.service.EntryService;
 import com.turkerozturk.dtt.service.EntryEventService;
+import com.turkerozturk.dtt.service.EntryContexts;
 import com.turkerozturk.dtt.service.TopicService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -47,6 +48,7 @@ public class TrackerEntryController {
     private final EntryRepository entryRepository;
     private final EntryFollowups followups;
     private final EntryEventService entryEvents;
+    private final EntryContexts contexts;
     private final EntryTimeCredits timeCredits;
     private final IdleClock idleClock;
     private final AttachmentStorage attachments;
@@ -87,15 +89,16 @@ public class TrackerEntryController {
 
     private CellEntry readCell(Entry entry) {
         return CellEntry.from(entry, null, null, attachments.count(AttachmentOwner.ENTRY, entry.getId()),
-                entryEvents.relatedToEntry(entry.getId()));
+                entryEvents.relatedToEntry(entry.getId()), contexts.forEntry(entry.getId()));
     }
 
     @PostMapping
     @Transactional
     public CellEntry save(@RequestBody CellUpdate request) {
         Integer status = request.status();
+        boolean withContext = request.context() != null && !request.context().empty();
         if (request.topicId() == null || request.localDate() == null
-                || (request.content() == null && status == null)) {
+                || (request.content() == null && status == null && !withContext)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Topic, date and a change are required");
         }
         if (status != null && (status < 0 || status > 2)) {
@@ -105,7 +108,10 @@ public class TrackerEntryController {
         boolean creating = request.entryId() == null;
         Entry entry;
         if (creating) {
-            if (status == null && request.content().isBlank()) {
+            if (withContext && !request.context().removeContext().isEmpty()) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "A new entry has no saved context to remove");
+            }
+            if (status == null && !withContext && request.content().isBlank()) {
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "A new entry needs a status or note");
             }
             Topic topic = topicService.getTopicById(request.topicId())
@@ -134,9 +140,10 @@ public class TrackerEntryController {
             entry.getNote().setContent(Objects.toString(request.content(), ""));
         }
         Entry saved = entryRepository.saveAndFlush(entry);
+        contexts.apply(saved.getId(), request.context());
         topicService.updateTopicStatus(request.topicId());
         return CellEntry.from(saved, stats(saved.getTopic(), request.rangeStart(), request.rangeEnd()),
-                hasUpcomingEntry(saved.getTopic(), request.upcomingFrom()));
+                hasUpcomingEntry(saved.getTopic(), request.upcomingFrom()), 0, List.of(), contexts.forEntry(saved.getId()));
     }
 
     @PostMapping("/{id}/idle")
@@ -308,25 +315,23 @@ public class TrackerEntryController {
     public record MovedCellEntry(DeletedCellEntry source, CellEntry target, boolean hasFollowups) {}
 
     public record CellUpdate(Long entryId, Long topicId, LocalDate localDate, String content, Integer status,
-                             LocalDate rangeStart, LocalDate rangeEnd, LocalDate upcomingFrom) {
+                             LocalDate rangeStart, LocalDate rangeEnd, LocalDate upcomingFrom,
+                             EntryContexts.Changes context) {
     }
 
     public record CellEntry(Long id, Integer status, String content, boolean hasNote, LocalDate predictionDate,
-                            TrackerRowStats stats, Integer countdownSeconds, String countdownAlarmSound, Boolean stillUpcoming, Long durationSeconds, long durationCount, long attachmentCount, List<EntryEventService.Event> relations) {
+                            TrackerRowStats stats, Integer countdownSeconds, String countdownAlarmSound, Boolean stillUpcoming, Long durationSeconds, long durationCount, long attachmentCount,
+                            List<EntryEventService.Event> relations, List<EntryContexts.Link> contextLinks) {
         private static CellEntry from(Entry entry, TrackerRowStats stats) {
-            return from(entry, stats, null);
-        }
-
-        private static CellEntry from(Entry entry, TrackerRowStats stats, Boolean stillUpcoming) {
-            return from(entry, stats, stillUpcoming, 0, List.of());
+            return from(entry, stats, null, 0, List.of(), List.of());
         }
 
         private static CellEntry from(Entry entry, TrackerRowStats stats, Boolean stillUpcoming, long attachmentCount,
-                                      List<EntryEventService.Event> relations) {
+                                      List<EntryEventService.Event> relations, List<EntryContexts.Link> contextLinks) {
             String content = entry.getNote() == null ? null : entry.getNote().getContent();
             return new CellEntry(entry.getId(), entry.getStatus(), content == null ? "" : content,
                     content != null && !content.isBlank(), entry.getTopic().getPredictionDate(),
-                    stats, entry.getTopic().getCountdownSeconds(), entry.getTopic().getCountdownAlarmSound(), stillUpcoming, entry.getDurationSeconds(), entry.getDurationCount(), attachmentCount, relations);
+                    stats, entry.getTopic().getCountdownSeconds(), entry.getTopic().getCountdownAlarmSound(), stillUpcoming, entry.getDurationSeconds(), entry.getDurationCount(), attachmentCount, relations, contextLinks);
         }
     }
 

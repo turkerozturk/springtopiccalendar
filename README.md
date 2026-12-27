@@ -51,6 +51,38 @@ If you want to generate test data, open the file named application.properties in
 
 Whether the database is empty or contains test data, it will be created in the same folder by default with the name mydatabase.db.
 
+### Add places and people to an entry
+
+Give each place or person a topic. In the topic editor, choose **+ #place** or
+**+ #contact**, or put that marker alone on the first line of the description.
+Coordinates are optional. A place description can look like this.
+
+```text
+#place
+latitude: 41.0082
+longitude: 28.9784
+
+Add notes here.
+```
+
+Choose **Edit coordinates** to enter a pair or pick a point. Apply the changes
+to the description and save the topic. The map loads only on request. Loading
+it shares the viewed area with OpenStreetMap. The Google Maps link opens the
+coordinates in a new tab. Manual entry works without an external map.
+
+In the full entry editor or a tracker cell, open **Places** or **People**.
+Filter by name or category and tick as many topics as you need. To create one,
+use the new topic link, save it in the other tab, then choose **Refresh list**.
+Use **×** to remove a selection. Save the entry to apply your changes. The
+picker uses the active profile, and the entry keeps its previous links when
+you change profiles.
+
+A linked topic needs no entry of its own. Open the person or place to see
+dated references. Entry Network continues to show links between dated entries.
+Changing a description preserves the role of each saved link. Deleting an entry
+or topic removes its links. Back up your SQLite database before upgrading.
+Flyway V65 adds a single table for these links.
+
 ## File: application.properties
 
 Change these settings if you want:

@@ -9,7 +9,7 @@
 </head>
 <body>
 <th:block th:replace="~{fragments/application-tools :: tools}"></th:block>
-<main class="container py-3" style="max-width: 58rem;">
+<main class="container pt-3" style="max-width: 58rem; padding-bottom: 6rem;">
     <a th:href="@{/topics}">← Topics</a>
     <h1 class="h3 mt-2">Merge Topics</h1>
     <p th:if="${mergeError != null}" class="alert alert-warning" role="status" th:text="${mergeError}"></p>
@@ -35,6 +35,7 @@
             <ul>
                 <li th:text="|${preview.moved} entries will move with their existing IDs.|"></li>
                 <li th:text="|${preview.collisions} source entries will be archived in a surviving entry on the same date.|"></li>
+                <li th:if="${selection.full() or preview.collisions > 0}" th:text="#{context.merge}"></li>
                 <li th:if="${selection.full()}">The source topic will be removed. Its description, tags and settings snapshot will be kept with the target topic.</li>
                 <li th:unless="${selection.full()}" th:text="|${preview.remaining} entries will stay in the source topic.|"></li>
             </ul>
