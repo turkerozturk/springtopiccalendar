@@ -45,7 +45,13 @@
         elapsed.textContent = duration(directory.clock.since);
         for (const phone of directory.phones) {
             const btn = phones.querySelector('[data-device="' + CSS.escape(phone.device) + '"]');
-            if (btn) btn.textContent = d.send + " · " + code(phone) + " · " + duration(phone.since);
+            if (!btn) continue;
+            const aligned = phone.shared && phone.since === directory.clock.since;
+            btn.disabled = aligned;
+            btn.classList.toggle("btn-outline-success", aligned);
+            btn.classList.toggle("btn-outline-primary", !aligned);
+            const action = aligned ? "✓ " + d.aligned : phone.shared ? d.following + " · " + d.send : d.send;
+            btn.textContent = action + " · " + code(phone) + " · " + duration(phone.since);
         }
     }
 
@@ -76,6 +82,7 @@
                 resume.hidden = clock.recordedUntil > clock.now;
                 return finish(d.overlap);
             }
+            output.textContent = data.phones.length ? "" : d.none;
             const ids = data.phones.map(phone => phone.device).join(",");
             if (ids !== Array.from(phones.children, b => b.dataset.device).join(",")) {
                 phones.replaceChildren();

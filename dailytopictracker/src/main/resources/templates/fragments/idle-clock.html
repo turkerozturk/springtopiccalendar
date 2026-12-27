@@ -4,7 +4,7 @@
            th:with="browserScope=${@countdownSettings.browserScope()}, idleMinutes=${@idleSettings.minutes()},
                     sounds=${@idleSettings.sounds()}"
            th:data-url="@{/entry-timers/idle}" th:data-scope="${browserScope}"
-           th:data-minutes="${idleMinutes}"
+           th:data-unreachable="#{idle.share.error}" th:data-minutes="${idleMinutes}"
            th:data-alarm="@{/alarm-sounds/clip/default.wav}" th:data-speech="@{/voice/idle-reminder}" th:data-preview="@{/voice/idle-preview}"
            th:data-alarm-on="${sounds.alarm}" th:data-speech-on="${sounds.speech and sounds.speechAvailable}"
            th:data-alarm-volume="${sounds.alarmVolume}" th:data-speech-volume="${sounds.speechVolume}">
@@ -25,6 +25,7 @@
             <a th:href="@{/idle-history}" class="btn btn-sm btn-outline-secondary" th:text="#{idle.panel.history}">History</a>
             <button type="button" class="btn btn-sm btn-outline-secondary" data-idle-sound hidden th:text="#{idle.panel.sound}">Enable sound</button>
         </div>
+        <div class="small mt-1 text-success" data-idle-shift role="status" hidden th:text="#{idle.share.updated}"></div>
         <div class="small mt-1 text-danger" data-idle-problem role="status" hidden></div>
         <div data-idle-saved hidden role="status" class="small mt-1 text-success"></div>
         <div data-music-error hidden role="status" class="small mt-1 text-danger" th:text="#{idle.music.empty}"></div>
@@ -34,7 +35,8 @@
             th:data-confirm="#{idle.share.confirm}" th:data-send="#{idle.share.send}"
             th:data-waiting="#{idle.share.waiting}" th:data-saved="#{idle.share.saved}"
             th:data-declined="#{idle.share.declined}" th:data-expired="#{idle.share.expired}"
-            th:data-resume="#{idle.share.resumeConfirm}" th:data-resumed="#{idle.share.resumed}"
+            th:data-aligned="#{idle.share.aligned}" th:data-following="#{idle.share.following}"
+            th:data-none="#{idle.share.none}" th:data-resume="#{idle.share.resumeConfirm}" th:data-resumed="#{idle.share.resumed}"
             th:data-error="#{idle.share.error}" th:data-overlap="#{idle.share.overlap}">
         <div class="d-flex gap-2 align-items-center mb-2">
             <h2 class="h5 me-auto mb-0" id="idle-handoff-title" th:text="#{idle.share.title}"></h2>
@@ -99,8 +101,8 @@
         </div>
     </dialog>
     <script defer th:src="@{/js/idle-sounds.js(v=2)}"></script>
-    <script defer th:src="@{/js/idle-clock.js(v=9)}"></script>
-    <script defer th:src="@{/js/idle-handoff.js(v=2)}"></script>
+    <script defer th:src="@{/js/idle-clock.js(v=10)}"></script>
+    <script defer th:src="@{/js/idle-handoff.js(v=3)}"></script>
 </th:block>
 
 <div xmlns:th="http://www.thymeleaf.org" th:fragment="tests" class="mb-2" data-idle-tests>

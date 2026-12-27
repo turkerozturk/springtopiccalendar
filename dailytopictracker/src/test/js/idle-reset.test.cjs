@@ -5,7 +5,7 @@ const path = require("node:path");
 const vm = require("node:vm");
 const root = path.join(__dirname, "../../main/resources");
 
-async function clock(accept, success) {
+async function clock(accept, success, mobileCredit = false) {
     const children = new Map();
     const panel = {
         dataset: { url: "/entry-timers/idle", scope: "active", minutes: 10 },
@@ -46,6 +46,14 @@ async function clock(accept, success) {
     });
     await new Promise(resolve => setImmediate(resolve));
     assert.equal(reset.disabled, false);
+    if (mobileCredit) {
+        let selected;
+        window.dttTopicFinder = { open(claim) { selected = claim; } };
+        since = 54000;
+        await panel.querySelector("[data-idle-add]").click();
+        assert.equal(panel.querySelector("[data-idle-shift]").hidden, false);
+        return selected;
+    }
     await reset.click();
     await new Promise(resolve => setImmediate(resolve));
     assert.deepEqual(confirmations, ["Reset 61?"]);
@@ -68,4 +76,10 @@ test("stale tab refreshes and never resets the new interval automatically", asyn
     assert.equal(stale.claim.since, 61000);
     assert.equal(stale.requests.length, 1);
     assert.deepEqual(stale.alerts, ["Changed"]);
+});
+
+test("an idle credit on a phone is reflected before opening the topic picker", async () => {
+    const selected = await clock(false, false, true);
+    assert.equal(selected.since, 54000);
+    assert.equal(selected.through - selected.since, 17000);
 });

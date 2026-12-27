@@ -13,13 +13,13 @@ import java.util.UUID;
 
 import static com.turkerozturk.dtt.mobile.Json.*;
 
-/** The per-profile clock is independent until the user explicitly accepts a hand-off. */
+/** Opt-in shared time and manual transfers are scoped to a single paired profile. */
 final class PhoneClock {
     final Journal journal;
     final String device;
     final String zone;
     private final String key;
-    boolean enabled;
+    boolean enabled, shared;
 
     PhoneClock(Journal journal) {
         this.journal = journal;
@@ -27,13 +27,23 @@ final class PhoneClock {
         JSONObject settings = journal.vault.get(key);
         zone = journal.zone().getId();
         enabled = settings.optBoolean("enabled");
+        shared = settings.optBoolean("shared");
         device = settings.optString("device", UUID.randomUUID().toString());
         if (!settings.has("device")) enable(enabled);
     }
 
     void enable(boolean on) {
-        journal.vault.put(key, obj("device", device, "enabled", on));
+        journal.vault.put(key, obj("device", device, "enabled", on, "shared", shared));
         enabled = on;
+    }
+
+    void share(boolean on) {
+        journal.vault.put(key, obj("device", device, "enabled", enabled, "shared", on));
+        shared = on;
+    }
+
+    static boolean sharing(Journal journal) {
+        return journal.vault.get("handoff/" + journal.profile).optBoolean("shared");
     }
 
     String code() { return device.substring(0, 8).toUpperCase(Locale.ROOT); }
@@ -56,12 +66,53 @@ final class PhoneClock {
     }
 
     JSONObject contact(long now, String receipt, boolean saved) {
-        JSONObject request = obj("device", device, "since", start(now), "now", now, "zone", zone);
+        JSONObject request = obj("device", device, "since", start(now), "now", now, "zone", zone, "shared", shared);
         if (receipt != null) {
             set(request, "receipt", receipt);
             set(request, "saved", saved);
         }
         return request;
+    }
+
+    enum Follow { SAME, UPDATED, LOCAL, PAUSED, OVERLAP, SKEW, STALE }
+
+    static boolean recent(JSONObject web, long now) {
+        return web != null && web.optLong("now") >= now - 10_000 && web.optLong("now") <= now + 10_000;
+    }
+
+    // Only follow a live response for the same profile and the same local clock.
+    Follow follow(JSONObject web, long expected, long now) {
+        if (!shared || web == null || !zone.equals(web.optString("zone")) || !web.has("recordedUntil"))
+            return Follow.STALE;
+        long read = web.optLong("now"), since = web.optLong("since");
+        if (!recent(web, now)) return Follow.SKEW;
+        if (since <= 0) return Follow.PAUSED;
+        if (since > now || since > read) return Follow.SKEW;
+        if (since < web.optLong("recordedUntil")) return Follow.OVERLAP;
+        synchronized (journal.vault) {
+            if (!sharing(journal) || !journal.profile.equals(Journal.active(journal.vault))
+                    || !device.equals(journal.vault.get(key).optString("device"))
+                    || !zone.equals(journal.zone().getId()) || start(now) != expected
+                    || cached().optLong("now") > read) return Follow.STALE;
+            JSONObject current = journal.clock();
+            if (since < current.optLong("recordedUntil")) return Follow.LOCAL;
+            if (since == expected) {
+                if (!current.optBoolean("transferred")) {
+                    set(current, "since", since);
+                    set(current, "transferred", true);
+                    journal.vault.put("clock/" + journal.profile, current);
+                }
+                return Follow.SAME;
+            }
+            try {
+                adopt(web, expected, now);
+                return Follow.UPDATED;
+            } catch (IllegalStateException changed) {
+                if (Issue.find(changed.getMessage()) == Issue.IDLE_OVERLAP) return Follow.LOCAL;
+                if (Issue.find(changed.getMessage()) == Issue.CLOCK_CHANGED) return Follow.STALE;
+                throw changed;
+            }
+        }
     }
 
     long manualStart(String text, boolean yesterday, long now) {
@@ -98,7 +149,7 @@ final class PhoneClock {
                 for (int i = 0; i < edits.length(); i++) {
                     var e = edits.optJSONObject(i);
                     if ("ADD".equals(e.optString("kind")) &&
-                            e.optLong("intervalEnd", e.optLong("start") + e.optLong("seconds") * 1000) > since)
+                            Journal.endOf(e) > since)
                         throw Issue.IDLE_OVERLAP.state();
                 }
             }

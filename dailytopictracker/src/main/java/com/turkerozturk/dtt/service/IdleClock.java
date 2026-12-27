@@ -125,6 +125,28 @@ public class IdleClock {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Choose an interval inside the report day.");
         }
 
+        consume(start, end);
+        return period;
+    }
+
+    // The mobile receipt and interval share the SQLite writer lock. Do not advance on
+    // retries, conflicts or a failed entry update. A late interval can only fill a gap.
+    @Transactional(propagation = Propagation.MANDATORY)
+    public boolean creditMobile(long start, long end, boolean checkOverlap) {
+        long now = System.currentTimeMillis();
+        if (end > now + 10_000) throw new ResponseStatusException(HttpStatus.CONFLICT);
+        if (checkOverlap && Boolean.TRUE.equals(jdbc.queryForObject("""
+                SELECT EXISTS(SELECT 1 FROM entry_time_intervals WHERE started_at < ? AND ended_at > ?)
+                """, Boolean.class, end, start))) return false;
+        if (Boolean.TRUE.equals(jdbc.queryForObject("""
+                SELECT EXISTS(SELECT 1 FROM entry_stopwatches WHERE keep_idle=0 AND credited_at < ?)
+                    OR EXISTS(SELECT 1 FROM countdown_reservation WHERE keep_idle=0 AND expires_at > ?)
+                """, Boolean.class, end, now))) throw new ResponseStatusException(HttpStatus.LOCKED);
+        consume(start, end);
+        return true;
+    }
+
+    private void consume(long start, long end) {
         // Retire the original IDs so that an older history page cannot assign the interval a second time.
         var pending = jdbc.query("""
                 DELETE FROM idle_time_history WHERE assigned_at IS NULL AND started_at < ? AND ended_at > ?
@@ -144,7 +166,6 @@ public class IdleClock {
             keepPending(live.get(0), start);
             jdbc.update("UPDATE idle_clock SET idle_since=? WHERE id=1", end);
         }
-        return period;
     }
 
     private void keepPending(long from, long until) {

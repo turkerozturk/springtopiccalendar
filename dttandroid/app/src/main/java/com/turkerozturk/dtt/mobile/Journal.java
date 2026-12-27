@@ -180,7 +180,7 @@ final class Journal {
             if (!version(row).equals(expected)) throw Issue.EDIT_CHANGED.state();
             if (edit.optString("kind").equals("DELETE") && row != null &&
                     base(row).optLong("id") == 0 && !row.optBoolean("sent")) {
-                discardFiles(row);
+                discardQueue(row);
                 day.remove(topic);
             } else {
                 append(day, topic, edit);
@@ -285,7 +285,7 @@ final class Journal {
             }
             changed.forEach((date, data) -> vault.put(prefix + date, data));
             JSONObject nextClock = obj("since", cursor, "recordedUntil", cursor);
-            if (cursor < idleStart(cursor, through, zone)) set(nextClock, "transferred", true);
+            if (PhoneClock.sharing(this) || cursor < idleStart(cursor, through, zone)) set(nextClock, "transferred", true);
             vault.put("clock/" + profile, nextClock);
         });
     }
@@ -332,13 +332,27 @@ final class Journal {
         return result;
     }
 
-    JSONObject prepare(String date, String topic) {
+    boolean pendingTime() {
+        for (Pending item : pending()) {
+            JSONArray queue = item.slot.optJSONArray("queue");
+            for (int i = 0; i < queue.length(); i++) {
+                if ("ADD".equals(queue.optJSONObject(i).optString("kind"))) return true;
+            }
+        }
+        return false;
+    }
+
+    JSONObject prepare(String date, String topic) { return prepare(date, topic, false); }
+
+    JSONObject prepare(String date, String topic, boolean idleOnly) {
         JSONObject request = obj();
         if (topic.startsWith("-")) return request;
         vault.atomic(() -> {
             JSONObject day = day(date), row = day.optJSONObject(topic);
             if (count(row) == 0 || row.has("conflict")) return;
             JSONObject first = row.optJSONArray("queue").optJSONObject(0);
+            // Do not send, skip over or mark unrelated edits as sent.
+            if (idleOnly && (row.has("rejected") || !"ADD".equals(first.optString("kind")))) return;
             for (String key : keys(first)) set(request, key, first.opt(key));
             request.remove("measurement"); // Local ownership metadata only.
             set(request, "revision", base(row).optString("revision"));
@@ -407,8 +421,25 @@ final class Journal {
         if ("FILE".equals(removed.optString("kind"))) vault.write("file/" + removed.optString("operation"), null);
     }
 
-    private void discardFiles(JSONObject row) {
+    static long endOf(JSONObject add) {
+        return add.optLong("intervalEnd", add.optLong("start") + add.optLong("seconds") * 1000);
+    }
+
+    private void discardQueue(JSONObject row) {
         JSONArray queue = row.optJSONArray("queue");
+        // A discarded offline addition is no longer a lower bound. Keep "since" until a
+        // fresh response arrives. adopt() still checks every other pending interval.
+        if (PhoneClock.sharing(this)) {
+            JSONObject current = clock();
+            for (int i = 0; i < queue.length(); i++) {
+                JSONObject edit = queue.optJSONObject(i);
+                if ("ADD".equals(edit.optString("kind")) && endOf(edit) == current.optLong("recordedUntil")) {
+                    current.remove("recordedUntil");
+                    vault.put("clock/" + profile, current);
+                    break;
+                }
+            }
+        }
         while (queue.length() != 0) removeFirst(queue);
     }
 
@@ -432,7 +463,7 @@ final class Journal {
             if (row == null || !row.has("rejected") || row.optBoolean("sent") || !version(row).equals(version(item.slot))) {
                 throw Issue.ENTRY_CHANGED.state();
             }
-            discardFiles(row);
+            discardQueue(row);
             row.remove("rejected");
             if (base(row).optLong("id") == 0) day.remove(item.topic);
             vault.put(prefix + item.date, day);
@@ -449,7 +480,7 @@ final class Journal {
             if (row.remove("overlap") != null && useLocal) {
                 set(row.optJSONArray("queue").optJSONObject(0), "approvedOverlap", remote.optString("revision"));
             }
-            if (!useLocal) discardFiles(row);
+            if (!useLocal) discardQueue(row);
             else if (remote.optLong("id") == 0 && "FILE".equals(row.optJSONArray("queue").optJSONObject(0).optString("kind"))) {
                 throw Issue.RESTORE_ATTACHMENT.state();
             }

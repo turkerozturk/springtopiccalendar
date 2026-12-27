@@ -44,7 +44,7 @@ public class MobileController {
     private final ObjectMapper json;
     private final SettingHelper settings;
 
-    public record Info(int version, String database, String zone, LocalDate today, int maxFileMiB, IdleClock.Snapshot idle, boolean foodCatalog, boolean topicEmoji) {}
+    public record Info(int version, String database, String zone, LocalDate today, int maxFileMiB, IdleClock.Snapshot idle, boolean foodCatalog, boolean topicEmoji, boolean sharedIdle) {}
 
     // Spring's normal /error dispatch is behind the browser login page.
     @ExceptionHandler(ResponseStatusException.class)
@@ -54,7 +54,7 @@ public class MobileController {
 
     @GetMapping("/info")
     public Info info() {
-        return new Info(1, sync.identity(), zone.getZoneId().getId(), LocalDate.now(zone.getZoneId()), limit(), idle.snapshot(), true, true);
+        return new Info(1, sync.identity(), zone.getZoneId().getId(), LocalDate.now(zone.getZoneId()), limit(), idle.snapshot(), true, true, true);
     }
 
     public record Catalog(List<TopicCatalogController.Group> groups, List<TopicCatalogController.Category> categories,
@@ -78,10 +78,11 @@ public class MobileController {
 
     @PostMapping(value = "/apply", consumes = MediaType.APPLICATION_JSON_VALUE)
     public Reply apply(@RequestHeader("X-DTT-Database") String database,
-                       @RequestHeader(value = "X-DTT-Check-Overlap", defaultValue = "false") boolean checkOverlap,
+                       @RequestHeader(value = "X-DTT-Check-Overlap", required = false) Boolean checkOverlap,
+                       @RequestHeader(value = "X-DTT-Shared-Idle", defaultValue = "false") boolean sharedIdle,
                        @RequestHeader(value = "X-DTT-Interval-End", required = false) Long end,
                        @RequestBody Change change) throws IOException {
-        return sync.apply(database, change, null, checkOverlap, end);
+        return sync.apply(database, change, null, checkOverlap != null ? checkOverlap : sharedIdle, end, sharedIdle);
     }
 
     private int limit() { return Math.min(8, attachments.limitMiB()); }

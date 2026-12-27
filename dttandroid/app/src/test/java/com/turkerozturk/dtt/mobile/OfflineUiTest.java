@@ -185,6 +185,10 @@ public class OfflineUiTest {
         View body = transfer.getWindow().getDecorView();
         assertNotNull(find(body, a.getString(R.string.idle_to_web)));
         assertFalse(new PhoneClock(a.journal).enabled);
+        assertFalse(PhoneClock.sharing(a.journal));
+        click(body, a.getString(R.string.idle_shared));
+        assertTrue(new PhoneClock(a.journal).shared);
+        assertFalse(find(body, a.getString(R.string.idle_receive)).isEnabled());
         click(body, a.getString(R.string.idle_manual));
         View manual = dialog().getWindow().getDecorView();
         editor(manual).setText("23:55");
@@ -195,6 +199,7 @@ public class OfflineUiTest {
         ok();
         org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(100, java.util.concurrent.TimeUnit.MILLISECONDS);
         assertEquals(expected, a.journal.clock().optLong("since"));
+        assertFalse(PhoneClock.sharing(a.journal));
         transfer.dismiss();
         controller.pause().resume();
         assertEquals(expected, (long) ReflectionHelpers.getField(a, "since"));

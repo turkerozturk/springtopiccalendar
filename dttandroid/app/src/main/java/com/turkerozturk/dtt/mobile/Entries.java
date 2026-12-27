@@ -82,6 +82,10 @@ final class Entries {
     }
 
     void oneTopic(String id, String name) {
+        a.beforeIdle(() -> assign(id, name));
+    }
+
+    private void assign(String id, String name) {
         Journal j = a.journal;
         long end = System.currentTimeMillis();
         long start = Journal.idleStart(j.clock(), end, j.zone());
@@ -94,8 +98,7 @@ final class Entries {
                 LinkedHashMap<String, Long> share = new LinkedHashMap<>();
                 share.put(id, amount);
                 j.credit(start, end, share);
-                IdleAlarm.reschedule(a);
-                a.changed();
+                a.credited();
             } catch (IllegalStateException stale) { a.toast(a.message(stale)); }
         });
     }
@@ -369,6 +372,10 @@ final class Entries {
     }
 
     void split() {
+        a.beforeIdle(this::pickTime);
+    }
+
+    private void pickTime() {
         Journal journal = a.journal;
         long end = System.currentTimeMillis();
         long since = Journal.idleStart(journal.clock(), end, journal.zone());
@@ -419,8 +426,7 @@ final class Entries {
             journal.credit(start, end, shares);
             d.dismiss();
             picker.dismiss();
-            IdleAlarm.reschedule(a);
-            a.changed();
+            a.credited();
         });
     }
 
@@ -501,6 +507,7 @@ final class Entries {
                         a.getString(R.string.discard_question), () -> {
                     try {
                         a.journal.cancelRejected(item);
+                        a.queueChanged();
                         a.show(MainActivity.QUEUE);
                     } catch (IllegalStateException stale) { a.toast(a.message(stale)); }
                 })));
@@ -528,6 +535,7 @@ final class Entries {
                 : a.getString(R.string.use_server_question), () -> {
             try {
                 a.journal.resolve(item, local);
+                a.queueChanged();
                 a.show(MainActivity.QUEUE);
                 if (local) a.sync(false, true);
             } catch (IllegalStateException failure) { a.toast(a.message(failure)); }

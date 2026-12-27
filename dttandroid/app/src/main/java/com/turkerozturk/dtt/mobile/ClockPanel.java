@@ -19,7 +19,7 @@ import java.util.concurrent.Executors;
 import java.util.function.Consumer;
 import static com.turkerozturk.dtt.mobile.Json.*;
 
-/** Small, foreground-only clock exchange. It never starts an entry, file or health sync. */
+/** Foreground clock checks. With explicit opt-in, only queued time deltas are sent automatically. */
 final class ClockPanel {
     private static final ExecutorService network = Executors.newSingleThreadExecutor();
     private static final DateTimeFormatter STAMP = DateTimeFormatter.ofPattern("uuuu-MM-dd HH:mm:ss", Locale.ROOT);
@@ -35,7 +35,14 @@ final class ClockPanel {
     private boolean online, busy, confirming, saved, editing;
     private long next, readAt;
     private String receipt;
-    private int failure;
+    private int failure, badgeLabel;
+    private Button badge;
+    private TextView sharedState;
+    private CheckBox sharing, receive;
+    private PhoneClock.Follow result = PhoneClock.Follow.STALE;
+    private boolean pending, uploading;
+    private long retryUpload, generation = -1;
+    private Runnable beforeAdd;
 
     ClockPanel(MainActivity a, PhoneClock clock) {
         this.a = a;
@@ -43,8 +50,123 @@ final class ClockPanel {
         zone = ZoneId.of(clock.zone);
     }
 
+    boolean shared() { return clock.shared; }
+
+    void bind(Button button) {
+        badge = button;
+        badgeLabel = 0;
+        showBadge();
+    }
+
+    void refresh() {
+        next = 0;
+        generation = -1;
+        online = false;
+        failure = 0;
+        result = PhoneClock.Follow.STALE;
+    }
+
+    void pause() {
+        beforeAdd = null;
+        refresh();
+    }
+
+    private int statusLabel() {
+        if (!clock.shared) return R.string.idle_transfer;
+        if (!live()) return failure == 0 ? R.string.idle_connecting : failure;
+        if (result == PhoneClock.Follow.PAUSED) return R.string.idle_unavailable;
+        if (result == PhoneClock.Follow.SKEW) return R.string.idle_skew;
+        if (result == PhoneClock.Follow.OVERLAP) return R.string.idle_overlap;
+        if (uploading) return R.string.idle_sending;
+        if (pending || result == PhoneClock.Follow.LOCAL) return R.string.idle_waiting;
+        if (result == PhoneClock.Follow.STALE) return R.string.idle_connecting;
+        return R.string.idle_aligned;
+    }
+
+    private void showBadge() {
+        int label = statusLabel();
+        String description = a.getString(label);
+        if (badge != null && badgeLabel != label) {
+            badgeLabel = label;
+            boolean checking = label == R.string.idle_connecting || label == R.string.idle_sending;
+            boolean warning = clock.shared && !checking && label != R.string.idle_aligned;
+            String symbol = !clock.shared ? "⇄" : checking ? "⇄…" : warning ? "⇄!" : "⇄✓";
+            if (!symbol.contentEquals(badge.getText())) badge.setText(symbol);
+            badge.setTextSize(clock.shared ? 16 : 21);
+            badge.setTextColor(warning ? Screen.AMBER : Screen.PAPER);
+            badge.setTooltipText(description);
+            badge.setContentDescription(description);
+        }
+        if (sharedState != null) {
+            sharedState.setVisibility(clock.shared ? android.view.View.VISIBLE : android.view.View.GONE);
+            sharedState.setText(description + (live() ? " · " + time(snapshot.optLong("now")) : ""));
+        }
+    }
+
+    // Obtain the start before the picker captures it. Journal.credit checks it again on save.
+    void beforeAdd(Runnable action) {
+        if (!clock.shared) { action.run(); return; }
+        if (beforeAdd != null) return;
+        beforeAdd = action;
+        long now = SystemClock.elapsedRealtime();
+        if ((live() && now - readAt < 1500) || (failure == R.string.idle_offline && now < next)) {
+            continueAdd();
+        } else {
+            next = 0;
+            if (listening() && !busy) checkIn();
+        }
+    }
+
+    private void continueAdd() {
+        Runnable action = beforeAdd;
+        beforeAdd = null;
+        if (action == null || !a.receiving(this) || !a.onClockPage()) return;
+        if (live() && (result == PhoneClock.Follow.PAUSED || result == PhoneClock.Follow.OVERLAP
+                || webStart() > clock.start(System.currentTimeMillis()))) {
+            a.toast(a.getString(statusLabel()));
+            return;
+        }
+        if (!live() || result == PhoneClock.Follow.SKEW || result == PhoneClock.Follow.STALE)
+            a.toast(a.getString(R.string.idle_local));
+        action.run();
+    }
+
+    void credited() {
+        if (!clock.shared) return;
+        pending = true;
+        retryUpload = next = 0;
+        flush();
+    }
+
+    private void flush() {
+        if (uploading || !clock.shared || !pending || SystemClock.elapsedRealtime() < retryUpload) return;
+        uploading = true;
+        retryUpload = SystemClock.elapsedRealtime() + 60_000;
+        showBadge();
+        Sync.worker.execute(() -> {
+            try { Sync.flushIdle(clock.journal); }
+            catch (Exception ignored) { /* Retain pending changes for retry or explicit sync. */ }
+            a.runOnUiThread(() -> {
+                uploading = false;
+                if (!a.receiving(this)) return;
+                pending = clock.journal.pendingTime();
+                generation = Sync.generation;
+                next = 0;
+                if (!pending) result = PhoneClock.Follow.STALE;
+                showBadge();
+            });
+        });
+    }
+
+    void independent() {
+        if (!clock.shared) return;
+        clock.share(false);
+        if (sharing != null) sharing.setChecked(false);
+        showBadge();
+    }
+
     private boolean visible() { return dialog != null && dialog.isShowing(); }
-    private boolean listening() { return a.receiving(this) && (clock.enabled || visible()); }
+    private boolean listening() { return a.receiving(this) && (clock.shared || clock.enabled || visible()); }
     private boolean live() { return online && SystemClock.elapsedRealtime() - readAt < 15_000; }
     private long webStart() { return snapshot == null ? 0 : snapshot.optLong("since"); }
 
@@ -70,8 +192,20 @@ final class ClockPanel {
         body.addView(resume, -1, -2);
         localEnd = clock.journal.clock().optLong("recordedUntil");
         notice = a.info(body, "");
-        CheckBox enable = a.check(body, a.getString(R.string.idle_receive), clock.enabled);
-        enable.setOnCheckedChangeListener((v, checked) -> clock.enable(checked));
+        sharing = a.check(body, a.getString(R.string.idle_shared), clock.shared);
+        sharedState = a.info(body, "");
+        a.info(body, a.getString(R.string.idle_shared_help));
+        receive = a.check(body, a.getString(R.string.idle_receive), clock.enabled);
+        receive.setEnabled(!clock.shared);
+        receive.setOnCheckedChangeListener((v, checked) -> clock.enable(checked));
+        sharing.setOnCheckedChangeListener((v, checked) -> {
+            receive.setEnabled(!checked);
+            if (checked == clock.shared) return;
+            clock.share(checked);
+            retryUpload = 0;
+            refresh();
+            tick(clock.start(System.currentTimeMillis()));
+        });
         a.info(body, a.getString(R.string.idle_help));
         a.pair(body, a.soft(a.getString(R.string.refresh), () -> {
             notice.setText("");
@@ -84,7 +218,8 @@ final class ClockPanel {
                 dialog = null;
                 phone = web = status = notice = null;
                 send = take = resume = null;
-                ends = null;
+                ends = sharedState = null;
+                sharing = receive = null;
             }
         });
         if (!live()) {
@@ -97,7 +232,9 @@ final class ClockPanel {
     }
 
     private void draw(long local) {
+        showBadge();
         if (!visible()) return;
+        localEnd = clock.journal.clock().optLong("recordedUntil");
         long remote = webStart();
         boolean current = live();
         phone.setText(a.getString(R.string.idle_phone, duration(local)));
@@ -136,6 +273,11 @@ final class ClockPanel {
 
     void tick(long local) {
         if (!listening()) return;
+        if (clock.shared && generation != Sync.generation) {
+            generation = Sync.generation;
+            pending = clock.journal.pendingTime();
+            next = 0;
+        }
         draw(local);
         if (!busy && !confirming && !editing && SystemClock.elapsedRealtime() >= next) checkIn();
     }
@@ -153,7 +295,7 @@ final class ClockPanel {
                     busy = false;
                     if (a.receiving(this)) {
                         done.accept(reply);
-                        if (visible()) draw(clock.start(System.currentTimeMillis()));
+                        if (visible() || clock.shared) draw(clock.start(System.currentTimeMillis()));
                     }
                 });
             } catch (Exception problem) {
@@ -173,6 +315,7 @@ final class ClockPanel {
                     } else if (problem instanceof IllegalArgumentException) failure = R.string.idle_upgrade;
                     next = SystemClock.elapsedRealtime() + (visible() ? 6000 : 30000);
                     draw(clock.start(System.currentTimeMillis()));
+                    continueAdd();
                 });
             }
         });
@@ -193,7 +336,13 @@ final class ClockPanel {
             if (!listening()) return;
             receipt = null;
             JSONObject webClock = response.optJSONObject("clock");
-            if (webClock == null) return;
+            if (webClock == null || (clock.shared && !response.optBoolean("sharedIdle"))) {
+                online = false;
+                failure = R.string.idle_upgrade;
+                next = SystemClock.elapsedRealtime() + 30000;
+                continueAdd();
+                return;
+            }
             remember(webClock);
             JSONObject offer = response.optJSONObject("offer");
             if (offer != null && !confirming && !editing) {
@@ -204,7 +353,18 @@ final class ClockPanel {
                 }
                 // The server only shows success after this second contact.
                 checkIn();
+                return;
             }
+            if (clock.shared && request.optBoolean("shared") && !confirming && !editing) {
+                result = clock.follow(webClock, request.optLong("since"), System.currentTimeMillis());
+                if (result == PhoneClock.Follow.UPDATED) {
+                    a.clockChanged(webStart());
+                    if (a.onClockPage()) a.toast(a.getString(R.string.idle_followed, duration(webStart())));
+                    next = 0; // Report the adopted start to the browser.
+                } else if (result == PhoneClock.Follow.STALE) next = 0;
+                if (pending && !uploading) flush();
+            } else if (clock.shared && !request.optBoolean("shared")) next = 0;
+            continueAdd();
         });
     }
 
@@ -308,8 +468,12 @@ final class ClockPanel {
             long now = System.currentTimeMillis();
             long since = clock.manualStart(input.getText().toString(), yesterday.isChecked(), now);
             d.dismiss();
-            ask(a.getString(R.string.idle_confirm_phone, duration(start), duration(since)), () ->
-                    adopt(obj("since", since, "now", now, "zone", clock.zone, "recordedUntil", 0), start));
+            String question = a.getString(R.string.idle_confirm_phone, duration(start), duration(since));
+            if (clock.shared) question += "\n" + a.getString(R.string.idle_local_reset);
+            ask(question, () -> {
+                if (adopt(obj("since", since, "now", now, "zone", clock.zone, "recordedUntil", 0), start))
+                    independent();
+            });
         }).setOnDismissListener(d -> editing = false);
     }
 }

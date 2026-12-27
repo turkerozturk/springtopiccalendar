@@ -69,6 +69,10 @@ final class MobileApi {
     }
 
     private String request(String path, JSONObject change, byte[] file) throws IOException {
+        return request(path, change, file, false);
+    }
+
+    private String request(String path, JSONObject change, byte[] file, boolean sharedIdle) throws IOException {
         HttpURLConnection c = connect(path);
         try {
             if (path.startsWith("idle/")) {
@@ -77,8 +81,10 @@ final class MobileApi {
             }
             if (change != null) {
                 if ("ADD".equals(change.optString("kind"))) {
-                    if (!change.optString("revision").equals(change.optString("approvedOverlap")))
-                        c.setRequestProperty("X-DTT-Check-Overlap", "true");
+                    boolean check = !change.has("approvedOverlap")
+                            || !change.optString("revision").equals(change.optString("approvedOverlap"));
+                    if (sharedIdle) c.setRequestProperty("X-DTT-Shared-Idle", "true");
+                    c.setRequestProperty("X-DTT-Check-Overlap", Boolean.toString(check));
                     change.remove("approvedOverlap");
                     if (change.has("intervalEnd")) {
                         c.setRequestProperty("X-DTT-Interval-End", change.optString("intervalEnd"));
@@ -150,8 +156,8 @@ final class MobileApi {
         catch (JSONException invalid) { throw new Failure(0, Issue.DAY_INVALID); }
     }
 
-    JSONObject apply(JSONObject change, byte[] file) throws IOException {
-        return parse(request(file == null ? "apply" : "file", change, file));
+    JSONObject apply(JSONObject change, byte[] file, boolean sharedIdle) throws IOException {
+        return parse(request(file == null ? "apply" : "file", change, file, sharedIdle));
     }
 
     long createTopic(JSONObject draft) throws IOException {

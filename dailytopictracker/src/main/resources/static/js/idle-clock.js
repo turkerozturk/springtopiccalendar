@@ -17,14 +17,15 @@
     let phrase;
     let urls = [];
     let levels;
-    let feedbackTimer;
+    let feedbackTimer, shiftUntil = 0;
+    const shift = panel.querySelector("[data-idle-shift]");
     let revision = 0;
     const scope = "dtt.idle." + panel.dataset.scope;
     const mutedKey = scope + ".muted";
     const AudioEngine = window.AudioContext ?? window.webkitAudioContext;
     let state;
     let refreshedAt;
-    let refreshing = false;
+    let refreshing;
     let available = false;
     let locallyMuted;
     let audio;
@@ -77,9 +78,11 @@
         return seconds >= 1 ? { since: state.since, through, acrossDays: through > state.nextBoundary, lastTarget: state.lastTarget } : null;
     }
 
-    async function refresh() {
-        if (refreshing) return;
-        refreshing = true;
+    function refresh() {
+        return refreshing ??= readClock();
+    }
+
+    async function readClock() {
         const version = revision;
         try {
             const response = await fetch(panel.dataset.url, { cache: "no-store", redirect: "manual",
@@ -87,12 +90,15 @@
             if (!response.ok) return;
             const data = await response.json();
             if (version !== revision) return;
+            if (state?.since != null && data.since != null && state.since !== data.since)
+                shiftUntil = performance.now() + 5000;
             state = data;
             refreshedAt = performance.now();
+            return true;
         } catch {
             // An unreachable timer service should never trigger a reminder.
         } finally {
-            refreshing = false;
+            refreshing = null;
             update();
             if (version !== revision) void refresh();
         }
@@ -190,6 +196,7 @@
         const fresh = state?.since != null && performance.now() - refreshedAt < 15_000;
         const seconds = elapsed();
         const music = window.dttMusic?.active;
+        if (shift) shift.hidden = !fresh || performance.now() >= shiftUntil;
         panel.hidden = !fresh && !music && panel.querySelector("[data-idle-saved]").hidden &&
             panel.querySelector("[data-music-error]").hidden;
         panel.querySelector("[data-idle-label]").hidden = add.hidden = !fresh;
@@ -248,7 +255,13 @@
             void refresh();
         }
     });
-    add.addEventListener("click", () => {
+    let opening = false;
+    add.addEventListener("click", async () => {
+        if (opening) return;
+        opening = true;
+        try {
+            if (!await refresh()) { window.alert(panel.dataset.unreachable); return; }
+        } finally { opening = false; }
         const claim = capture();
         if (claim) window.dttTopicFinder?.open(claim);
         update();

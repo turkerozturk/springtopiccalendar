@@ -591,12 +591,19 @@
 
     idleButton.addEventListener("click", async () => {
         if (!active || idleButton.disabled) return;
+        const opened = active;
+        idleButton.disabled = true;
+        const fresh = await window.dttIdle.refresh();
+        if (active !== opened) return;
+        syncControls();
+        if (!fresh) { showMessage("Could not refresh idle time. Try again.", true); return; }
         const idle = window.dttIdle.capture();
         if (!idle) {
             syncControls();
             showMessage("No idle time is available.");
             return;
         }
+        if (idleButton.disabled) return;
         const { entryId, topicId, localDate } = cellData();
         const amount = window.dttDuration((idle.through - idle.since) / 1000);
         const target = idle.acrossDays ? " across the days it covers for this topic?" : " to this entry?";

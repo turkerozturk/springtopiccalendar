@@ -283,7 +283,7 @@
     <string name="health_duplicate">Choose a different topic for each metric.</string>
     <string name="health_unlink">Remove mapping</string>
     <string name="health_skipped">Some health entries were skipped. Check existing entries or pending changes.</string>
-    <string name="overlap">The interval starting at %1$s (%2$s) overlaps recorded time on this topic. Applying the phone changes will count the overlap twice.</string>
+    <string name="overlap">The interval starting at %1$s (%2$s) overlaps recorded time on this or another topic. Applying the phone changes will count the overlap twice.</string>
     <string name="overlap_confirm">Add the overlapping time anyway and apply pending changes for this entry?</string>
     <string name="steps_native">This Android version supports on-device step counting through Health Connect.</string>
     <string name="steps_source">On this Android version, a source app must write steps to Health Connect.</string>
@@ -296,7 +296,15 @@
     <string name="idle_to_web">Phone → Web</string>
     <string name="idle_to_phone">Web → Phone</string>
     <string name="idle_receive">Receive from web while Today is open</string>
-    <string name="idle_help">This window receives transfers. Select the matching device code on the web. Sync entries separately.</string>
+    <string name="idle_shared">Share idle time automatically</string>
+    <string name="idle_shared_help">Use the server clock while connected. Send ready time additions, even when general sync is manual. Other edits follow your sync settings. Use HTTP only on a trusted network.</string>
+    <string name="idle_aligned">In sync with the server</string>
+    <string name="idle_waiting">Time pending. Check the queue or run Sync.</string>
+    <string name="idle_sending">Sending time…</string>
+    <string name="idle_followed">Shared idle time updated · %1$s</string>
+    <string name="idle_local">Could not verify the shared clock. Using local time.</string>
+    <string name="idle_local_reset">This changes only this phone and turns off automatic clock sharing.</string>
+    <string name="idle_help">For manual transfers, choose the matching device code on the web. Sync other entries separately.</string>
     <string name="idle_manual">Enter start time</string>
     <string name="idle_phone">Phone · %1$s</string>
     <string name="idle_web">Web · %1$s</string>

@@ -33,7 +33,12 @@ final class Sync {
     static JSONObject run(Journal journal, boolean refreshCatalog, BooleanSupplier stopped) throws IOException {
         JSONObject config = journal.config();
         MobileApi api = new MobileApi(config);
+        PhoneClock phone = PhoneClock.sharing(journal) ? new PhoneClock(journal) : null;
+        long expected = phone == null ? 0 : phone.start(System.currentTimeMillis());
         JSONObject info = api.test();
+        boolean shared = phone != null && info.optBoolean("sharedIdle");
+        if (shared && journal.pendingTime() && !PhoneClock.recent(info.optJSONObject("idle"), System.currentTimeMillis()))
+            throw new MobileApi.Failure(0, Issue.CLOCK_CHANGED);
         if (!info.optString("zone").equals(config.optString("zone"))) {
             throw new MobileApi.Failure(0, Issue.ZONE_CHANGED);
         }
@@ -80,24 +85,76 @@ final class Sync {
                 }
             }
         }
+        Upload upload = upload(journal, api, false, shared, stopped, problem);
+        problem = upload.problem;
+        String date = journal.today();
+        journal.acceptDay(date, api.day(date));
+        if (shared && !stopped.getAsBoolean()) {
+            try {
+                JSONObject latest = upload.sentTime ? api.test() : info;
+                JSONObject web = latest.optJSONObject("idle");
+                PhoneClock.cache(journal, web);
+                phone.follow(web, expected, System.currentTimeMillis());
+            } catch (IOException ignored) { /* Receipts are durable. The foreground poll will retry. */ }
+        }
+        int remaining = journal.pending().size();
+        JSONObject result = obj("at", System.currentTimeMillis(), "sentCount", upload.saved, "pendingCount", remaining);
+        if (problem != null) set(result, "problem", problem);
+        vault.put("sync/" + journal.profile, result);
+        generation++;
+        return result;
+    }
+
+    // Same worker and receipts as full sync. Never publish a draft or other edit here.
+    static void flushIdle(Journal journal) throws IOException {
+        if (!PhoneClock.sharing(journal) || !journal.profile.equals(Journal.active(journal.vault))
+                || !journal.pendingTime()) return;
+        MobileApi api = new MobileApi(journal.config());
+        JSONObject info = api.test();
+        if (!info.optBoolean("sharedIdle") || !journal.zone().getId().equals(info.optString("zone"))
+                || !PhoneClock.recent(info.optJSONObject("idle"), System.currentTimeMillis())) return;
+        upload(journal, api, true, true, () -> false, null);
+    }
+
+    private static final class Upload {
+        final int saved;
+        final boolean sentTime;
+        final JSONObject problem;
+        Upload(int saved, boolean sentTime, JSONObject problem) {
+            this.saved = saved;
+            this.sentTime = sentTime;
+            this.problem = problem;
+        }
+    }
+
+    private static Upload upload(Journal journal, MobileApi api, boolean idleOnly, boolean shared,
+                                 BooleanSupplier stopped, JSONObject problem) throws IOException {
         int saved = 0;
+        boolean sentTime = false;
         for (Journal.Pending item : journal.pending()) {
             int retries = 0;
             // A locked or missing topic must not block the other days and topics.
             while (saved < MAX_BATCH && retries < 2) {
                 if (stopped.getAsBoolean()) throw new IOException();
-                JSONObject request = journal.prepare(item.date, item.topic);
+                if (idleOnly && (!PhoneClock.sharing(journal) || !journal.profile.equals(Journal.active(journal.vault))))
+                    return new Upload(saved, sentTime, problem);
+                JSONObject request = journal.prepare(item.date, item.topic, idleOnly);
                 if (request.length() == 0) break;
                 byte[] file = null;
                 if ("FILE".equals(request.optString("kind"))) {
-                    file = vault.read("file/" + request.optString("operation"));
+                    file = journal.vault.read("file/" + request.optString("operation"));
                     if (file == null) throw new MobileApi.Failure(0, Issue.FILE_MISSING);
                 }
                 try {
-                    JSONObject reply = api.apply(request, file);
+                    JSONObject reply = api.apply(request, file, shared);
                     journal.acknowledge(request, reply);
-                    if (reply.optBoolean("applied")) { saved++; retries = 0; }
+                    if (reply.optBoolean("applied")) {
+                        sentTime |= "ADD".equals(request.optString("kind"));
+                        saved++;
+                        retries = 0;
+                    }
                     else retries++;
+                    if (idleOnly) generation++;
                 } catch (MobileApi.Failure e) {
                     if (e.status == 401 || e.status == 403 || e.status == 412 || e.status >= 500) throw e;
                     if (e.status == 400 || e.status == 404 || e.status == 413) journal.rejected(request, SyncStatus.failure(e));
@@ -108,13 +165,6 @@ final class Sync {
                 }
             }
         }
-        String date = journal.today();
-        journal.acceptDay(date, api.day(date));
-        int remaining = journal.pending().size();
-        JSONObject result = obj("at", System.currentTimeMillis(), "sentCount", saved, "pendingCount", remaining);
-        if (problem != null) set(result, "problem", problem);
-        vault.put("sync/" + journal.profile, result);
-        generation++;
-        return result;
+        return new Upload(saved, sentTime, problem);
     }
 }

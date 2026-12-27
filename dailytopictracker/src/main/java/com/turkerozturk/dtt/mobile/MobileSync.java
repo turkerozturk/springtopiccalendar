@@ -6,6 +6,7 @@ import com.turkerozturk.dtt.attachments.AttachmentStorage;
 import com.turkerozturk.dtt.component.AppTimeZoneProvider;
 import com.turkerozturk.dtt.repository.EntryRepository;
 import com.turkerozturk.dtt.service.EntryService;
+import com.turkerozturk.dtt.service.IdleClock;
 import com.turkerozturk.dtt.service.TopicService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -36,6 +37,7 @@ public class MobileSync {
     private final EntryRepository repository;
     private final AttachmentStorage files;
     private final ObjectMapper json;
+    private final IdleClock idle;
 
     public enum Kind { ADD, SET, DELETE, FILE, FOOD }
     public record Change(String operation, long topicId, LocalDate date, String revision, Kind kind,
@@ -146,6 +148,12 @@ public class MobileSync {
 
     @Transactional(rollbackFor = IOException.class)
     public Reply apply(String database, Change c, byte[] file, boolean checkOverlap, Long end) throws IOException {
+        return apply(database, c, file, checkOverlap, end, false);
+    }
+
+    @Transactional(rollbackFor = IOException.class)
+    public Reply apply(String database, Change c, byte[] file, boolean checkOverlap, Long end,
+                       boolean sharedIdle) throws IOException {
         if (c == null || c.operation() == null || !c.operation().matches("[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}")
                 || c.topicId() <= 0 || c.revision() == null || c.kind() == null
                 || (file != null) != (c.kind() == Kind.FILE)) throw error(BAD_REQUEST);
@@ -194,6 +202,9 @@ public class MobileSync {
             }
         }
         if (stale) return new Reply(false, old.revision(), old);
+        if (sharedIdle && c.kind() == Kind.ADD && !idle.creditMobile(c.start(), intervalEnd, checkOverlap)) {
+            return new Reply(false, old.revision(), old, true);
+        }
         String note = c.note();
         if (c.kind() == Kind.FOOD) {
             if (c.seconds() != null || c.start() != null || c.filename() != null || c.status() != null ||

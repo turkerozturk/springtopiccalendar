@@ -283,7 +283,7 @@
     <string name="health_duplicate">Her ölçüm için ayrı bir konu seç.</string>
     <string name="health_unlink">Eşleştirmeyi kaldır</string>
     <string name="health_skipped">Bazı sağlık kayıtları atlandı. Mevcut kayıtları ve bekleyen değişiklikleri kontrol et.</string>
-    <string name="overlap">%1$s başlangıçlı süre (%2$s) bu konunun kayıtlı süresiyle kesişiyor. Telefonu uygularsan kesişen süre iki kez sayılır.</string>
+    <string name="overlap">%1$s başlangıçlı süre (%2$s) kayıtlı bir süreyle kesişiyor. Telefonu uygularsan kesişen süre iki kez sayılır.</string>
     <string name="overlap_confirm">Kesişen süre yine de eklensin ve bu kayıttaki bekleyen değişiklikler uygulansın mı?</string>
     <string name="steps_native">Bu Android sürümü Health Connect ile telefonun kendi adım sayımını destekliyor.</string>
     <string name="steps_source">Bu Android sürümünde adımları Health Connect’e bir kaynak uygulamanın yazması gerekiyor.</string>
@@ -296,7 +296,15 @@
     <string name="idle_to_web">Telefon → Web</string>
     <string name="idle_to_phone">Web → Telefon</string>
     <string name="idle_receive">Bugün ekranı açıkken web’den aktarım al</string>
-    <string name="idle_help">Bu pencere açıkken web’den aktarım alabilirsin. Web’de yukarıdaki cihaz kodunu seç. Kayıtları ayrıca eşitle.</string>
+    <string name="idle_shared">Boşta geçen süreyi otomatik eşitle</string>
+    <string name="idle_shared_help">Bağlıyken sunucu sayacını kullan. Genel eşitleme elle yapılsa da hazır süre kayıtlarını gönder. Diğer değişiklikler eşitleme ayarına uyar. HTTP’yi yalnızca güvenilir ağda kullan.</string>
+    <string name="idle_aligned">Sunucuyla eşit</string>
+    <string name="idle_waiting">Bekleyen süre var. Bekleyenler’e bak veya Eşitle’ye dokun.</string>
+    <string name="idle_sending">Süre gönderiliyor…</string>
+    <string name="idle_followed">Ortak sayaç güncellendi · %1$s</string>
+    <string name="idle_local">Ortak sayaç doğrulanamadı. Yerel süre kullanılacak.</string>
+    <string name="idle_local_reset">Bu işlem yalnızca bu telefonu değiştirir ve otomatik sayaç eşitlemesini kapatır.</string>
+    <string name="idle_help">Elle aktarım için web’de bu cihazın kodunu seç. Diğer kayıtları ayrıca eşitle.</string>
     <string name="idle_manual">Başlangıç gir</string>
     <string name="idle_phone">Telefon · %1$s</string>
     <string name="idle_web">Web · %1$s</string>

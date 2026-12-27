@@ -18,6 +18,12 @@ import static org.junit.Assert.*;
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = {26, 35})
 public class ResumeTest {
+    @org.junit.Before public void disableAnimations() {
+        // Keep window recreation and focus dispatch active, without advancing through endless frames.
+        org.robolectric.util.ReflectionHelpers.callStaticMethod(android.animation.ValueAnimator.class,
+                "setDurationScale", org.robolectric.util.ReflectionHelpers.ClassParameter.from(float.class, 0f));
+    }
+
     private static View find(View view, String label) {
         if (view instanceof TextView text && label.contentEquals(text.getText())) return view;
         if (view instanceof ViewGroup group) for (int i = 0; i < group.getChildCount(); i++) {

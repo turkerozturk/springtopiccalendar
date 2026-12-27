@@ -102,8 +102,21 @@ public final class MainActivity extends Screen {
         clockPanel = paired() ? new ClockPanel(this, new PhoneClock(journal)) : null;
     }
 
+    boolean onClockPage() { return tab == TODAY || tab == FAVORITES; }
+
     boolean receiving(ClockPanel panel) {
-        return resumed && clockPanel == panel && (tab == TODAY || tab == FAVORITES) && paired() && !isFinishing() && !isDestroyed();
+        return resumed && clockPanel == panel && (onClockPage() || panel.shared())
+                && paired() && !isFinishing() && !isDestroyed();
+    }
+
+    void beforeIdle(Runnable action) {
+        if (clockPanel != null) clockPanel.beforeAdd(action);
+    }
+
+    void credited() {
+        IdleAlarm.reschedule(this);
+        changed();
+        if (clockPanel != null) clockPanel.credited();
     }
 
     void clockChanged(long start) {
@@ -176,6 +189,7 @@ public final class MainActivity extends Screen {
 
     @Override protected void onPause() {
         resumed = false;
+        if (clockPanel != null) clockPanel.pause();
         if (food != null) food.flush();
         steps.detach();
         handler.removeCallbacks(tick);
@@ -195,8 +209,8 @@ public final class MainActivity extends Screen {
                     }
                 }
                 if (counter != null) updateCounter(System.currentTimeMillis());
-                if (clockPanel != null) clockPanel.tick(since);
             }
+            if (clockPanel != null) clockPanel.tick(since);
             if (tab == FOOD && paired() && (generation != Sync.generation || !shownDay.equals(LocalDate.now(activeZone).toString())))
                 refreshFood();
             handler.postDelayed(this, 1000);
@@ -206,14 +220,19 @@ public final class MainActivity extends Screen {
 
     private void resetClock() {
         long displayedStart = since;
-        confirm(getString(R.string.reset_question), () -> {
-            long resetAt = System.currentTimeMillis();
-            JSONObject previous = journal.clock();
-            if (Journal.idleStart(previous, resetAt, activeZone) != displayedStart) {
-                toast(getString(R.string.clock_changed));
-                return;
+        String question = getString(R.string.reset_question);
+        if (clockPanel != null && clockPanel.shared()) question += "\n" + getString(R.string.idle_local_reset);
+        confirm(question, () -> {
+            synchronized (vault) {
+                long resetAt = System.currentTimeMillis();
+                JSONObject previous = journal.clock();
+                if (Journal.idleStart(previous, resetAt, activeZone) != displayedStart) {
+                    toast(getString(R.string.clock_changed));
+                    return;
+                }
+                if (clockPanel != null) clockPanel.independent();
+                vault.put("clock/" + journal.profile, obj("since", resetAt, "recordedUntil", previous.optLong("recordedUntil")));
             }
-            vault.put("clock/" + journal.profile, obj("since", resetAt, "recordedUntil", previous.optLong("recordedUntil")));
             IdleAlarm.reschedule(this);
             show(TODAY);
         });
@@ -259,6 +278,7 @@ public final class MainActivity extends Screen {
         favorites = null;
         scratch = null;
         counter = null;
+        if (clockPanel != null) clockPanel.bind(null);
         summary = null;
         if (tab != TODAY || page != TODAY) todayQuery = "";
         todayFilter = null;
@@ -290,9 +310,8 @@ public final class MainActivity extends Screen {
         }
         if ((page == TODAY || page == FAVORITES) && clockPanel != null) {
             Button handoff = button("⇄", DEEP, PAPER, clockPanel::open);
-            handoff.setTextSize(21);
-            handoff.setContentDescription(getString(R.string.idle_transfer));
-            handoff.setTooltipText(getString(R.string.idle_transfer));
+            handoff.setPadding(0, 0, 0, 0);
+            clockPanel.bind(handoff);
             bar.addView(handoff, dp(48), dp(48));
         }
         if (paired()) bar.addView(button(getString(syncing ? R.string.syncing : R.string.sync), DEEP, PAPER, () -> sync(false, true)));
@@ -502,7 +521,12 @@ public final class MainActivity extends Screen {
         if (paired()) transfers.render();
     }
 
+    void queueChanged() {
+        if (clockPanel != null && clockPanel.shared()) clockPanel.refresh();
+    }
+
     void changed() {
+        queueChanged();
         boolean auto = journal.config().optBoolean("auto");
         if (auto) SyncJob.schedule(this);
         if (tab == FOOD) refreshFood();
@@ -541,6 +565,11 @@ public final class MainActivity extends Screen {
                 syncing = false;
                 if (isDestroyed() || isFinishing() || target != journal) return;
                 catalog = new Catalog(target.catalog());
+                if (clockPanel != null && clockPanel.shared()) {
+                    clockPanel.refresh();
+                    long current = Journal.idleStart(journal.clock(), System.currentTimeMillis(), journal.zone());
+                    if (current != since) clockChanged(current);
+                }
                 if (manual && resumed) toast(SyncStatus.describe(this, result));
                 if (tab == TODAY || tab == QUEUE || (tab == TOPICS && manual) || tab == SETTINGS) show(tab);
                 else {

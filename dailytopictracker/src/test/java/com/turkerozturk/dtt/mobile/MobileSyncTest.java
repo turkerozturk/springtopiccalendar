@@ -40,6 +40,7 @@ class MobileSyncTest {
     private JdbcTemplate db;
     private TransactionTemplate tx;
     private MobileSync service;
+    private IdleClock clock;
     private String id;
 
     @BeforeEach void setup() {
@@ -53,11 +54,14 @@ class MobileSyncTest {
             @Override public String directory() { return dir.resolve("attachments").toString(); }
             @Override public int limitMiB() { return 1; }
         }, manager);
+        clock = new IdleClock(db, new TimerDaySettings(null, null, null) {
+            @Override public DayBoundary current() { return new DayBoundary(ZONE, java.time.LocalTime.MIDNIGHT); }
+        });
         service = new MobileSync(db, new AppTimeZoneProvider() {
             @Override public ZoneId getZoneId() { return ZONE; }
         }, new TopicService() {
             @Override public void updateTopicStatus(Long topic) { assertEquals(1L, topic); }
-        }, null, null, storage, new ObjectMapper().findAndRegisterModules());
+        }, null, null, storage, new ObjectMapper().findAndRegisterModules(), clock);
         db.update("INSERT INTO category_groups(id,name,priority,background_color) VALUES(1,'Group',0,'#ffffff')");
         db.update("INSERT INTO categories(id,name,category_group_number) VALUES(1,'Home',1)");
         db.update("INSERT INTO topics(id,name,category_id,weight) VALUES (1,'Walk',1,3)");
@@ -190,14 +194,11 @@ class MobileSyncTest {
 
     private IdleHandoff handoff(long start) {
         db.update("UPDATE idle_clock SET idle_since=?", start);
-        var clock = new IdleClock(db, new TimerDaySettings(null, null, null) {
-            @Override public DayBoundary current() { return new DayBoundary(ZONE, java.time.LocalTime.MIDNIGHT); }
-        });
         return new IdleHandoff(service, clock);
     }
 
     private IdleHandoff.Contact phone(UUID device, long since, UUID receipt) {
-        return new IdleHandoff.Contact(device, since, System.currentTimeMillis(), ZONE.getId(), receipt, receipt != null);
+        return new IdleHandoff.Contact(device, since, System.currentTimeMillis(), ZONE.getId(), receipt, receipt != null, false);
     }
 
     @Test void phoneCanReplaceHoursWithEightMinutesFortyWithoutWritingAnyTime() {
@@ -352,5 +353,91 @@ class MobileSyncTest {
         assertThrows(ResponseStatusException.class, () -> h.resume(request));
         assertThrows(ResponseStatusException.class, () -> h.resume(new IdleHandoff.Resume("wrong", START - 1000, START + 90000)));
         assertEquals(90L, service.day(DAY).get(0).seconds());
+    }
+
+    private Reply shared(Change change, boolean checkOverlap, Long end) {
+        return tx.execute(status -> {
+            try { return service.apply(id, change, null, checkOverlap, end, true); }
+            catch (IOException failure) { throw new UncheckedIOException(failure); }
+        });
+    }
+
+    @Test void aPhoneCreditMovesTheClockForOtherPhonesAndRejectsAnOldBrowserClaim() {
+        var exchange = handoff(START);
+        var previous = new IdleClock.Claim(START, START + 120_000);
+        var edit = add("new", START);
+        var result = shared(edit, true, null);
+        var contact = exchange.contact(id, new IdleHandoff.Contact(UUID.randomUUID(), START, System.currentTimeMillis(),
+                ZONE.getId(), null, null, true));
+        assertTrue(contact.sharedIdle());
+        assertTrue(exchange.directory().phones().get(0).shared());
+        assertEquals(START + 90_000, contact.clock().since());
+        assertTrue(contact.clock().available());
+        assertEquals(START + 90_000, exchange.directory().clock().since());
+        assertThrows(ResponseStatusException.class, () -> clock.claim(previous));
+        assertEquals(30, clock.claim(new IdleClock.Claim(START + 90_000, START + 120_000)));
+        assertEquals(result, shared(edit, true, null));
+        assertEquals(START + 120_000, clock.state().since());
+        assertEquals(90, service.day(DAY).get(0).seconds());
+    }
+
+    @Test void sharedCreditsAreAtomicAndOutOfOrderPartsRetireOnlyTheirOwnHistory() {
+        handoff(START);
+        var second = add("new", START + 90_000);
+        tx.executeWithoutResult(s -> { shared(second, true, null); s.setRollbackOnly(); });
+        assertEquals(START, clock.state().since());
+        assertTrue(service.day(DAY).isEmpty());
+        assertEquals(0, db.queryForObject("SELECT count(*) FROM mobile_receipts", Integer.class));
+        var result = shared(second, true, null);
+        assertEquals(START + 180_000, clock.state().since());
+        assertEquals(START + 90_000, db.queryForObject("SELECT ended_at FROM idle_time_history", Long.class));
+        assertTrue(shared(add(result.revision(), START), true, null).applied());
+        assertEquals(START + 180_000, clock.state().since());
+        assertEquals(0, db.queryForObject("SELECT count(*) FROM idle_time_history", Integer.class));
+        assertEquals(180, service.day(DAY).get(0).seconds());
+    }
+
+    @Test void sharedModeCatchesOverlapsOnADifferentTopicAndAllowsExplicitConfirmation() {
+        handoff(START);
+        db.update("INSERT INTO topics(id,name,category_id) VALUES (2,'Laundry',1)");
+        db.update("INSERT INTO entries(id,topic_id,date_millis_ymd,status) VALUES (9,2,?,1)", START);
+        db.update("INSERT INTO entry_time_intervals(entry_id,started_at,ended_at) VALUES(9,?,?)", START, START + 10_000);
+        db.update("UPDATE idle_clock SET idle_since=?", START + 10_000);
+        var late = add("new", START);
+        var conflict = shared(late, true, null);
+        assertTrue(conflict.overlap());
+        assertFalse(conflict.applied());
+        assertEquals(START + 10_000, clock.state().since());
+        assertEquals(0, db.queryForObject("SELECT count(*) FROM mobile_receipts", Integer.class));
+        assertTrue(shared(late, false, null).applied());
+        assertEquals(START + 90_000, clock.state().since());
+    }
+
+    @Test void offlineDaysNeverRewindAResetAndRunningCountdownIsNotReplaced() {
+        handoff(START + 86_400_000);
+        assertTrue(shared(add("new", START), true, null).applied());
+        assertEquals(START + 86_400_000, clock.state().since());
+        long deadline = System.currentTimeMillis() + 120_000;
+        db.update("INSERT INTO countdown_reservation(id,run_id,expires_at) VALUES (1,?,?)",
+                UUID.randomUUID().toString(), deadline);
+        var request = add(service.day(DAY).get(0).revision(), START + 90_000);
+        assertEquals(HttpStatus.LOCKED, assertThrows(ResponseStatusException.class,
+                () -> shared(request, true, null)).getStatusCode());
+        assertEquals(deadline, db.queryForObject("SELECT idle_since FROM idle_clock", Long.class));
+        assertEquals(90, service.day(DAY).get(0).seconds());
+    }
+
+    @Test void sharedClockPreservesFractionalMidnightAndDoesNotMoveForStatusOrNotes() {
+        handoff(START - 1750);
+        var first = new Change(UUID.randomUUID().toString(), 1, DAY.minusDays(1), "new",
+                Kind.ADD, null, null, 1L, START - 1750, null);
+        var second = new Change(UUID.randomUUID().toString(), 1, DAY, "new",
+                Kind.ADD, null, null, 3L, START, null);
+        assertTrue(shared(first, true, START).applied());
+        var saved = shared(second, true, START + 2250);
+        assertEquals(START + 2250, clock.state().since());
+        assertTrue(shared(new Change(UUID.randomUUID().toString(), 1, DAY, saved.revision(), Kind.SET,
+                1, "Note", 20L, null, null), true, null).applied());
+        assertEquals(START + 2250, clock.state().since());
     }
 }

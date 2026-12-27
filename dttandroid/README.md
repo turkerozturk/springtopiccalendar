@@ -300,9 +300,21 @@ elma 120,5 g
 - Örnekteki yoğurt için günün tek kaydında `a40+b50` bulunur. Bu ifade iki öğünde 90 g eder. Bir kez daha 15 g girerseniz ilk satır `a40+b50+15` olur. Sonraki satırlardaki notlar korunur. İki cihazın ayrı ayrı yaptığı eklemeler toplanır. Aynı fiziksel tüketimi iki kez kaydetmeyin.
 - Normal gıda kaydında **Öncekine eklenecek gram** alanını kullanın. Bir yanlışı düzeltmek için **Notun tamamını gör veya düzelt** ile ilk satırı düzenleyin. El ile düzenleme çakışmalarında **Bekleyenler** ekranını kontrol edin. Planlama ve gramaj kaydetme idle süresini etkilemez.
 
-### ⇄ Boşta geçen süreyi aktar
+### ⇄ Boşta geçen süreyi otomatik eşitle
 
-Web ve telefondaki **⇄** düğmeleri yalnızca sayacın başlangıç anını aktarır. Örneğin gönderirken 8 dakika 40 saniye görünen sayaç, 5 saniye sonra karşı tarafta 8 dakika 45 saniyeyi gösterir. İşlem kayıt oluşturmaz, açık web sayfasını değiştirmez ve bekleyenleri göndermez. Web sekmeleri aynı sayacı kullanır ve birkaç saniyede yenilenir.
+Önce sunucuyu ve telefonları güncelleyin. İki telefonda da aynı sunucu ve veritabanını seçin. Daha önce birbirinden bağımsız kullandığınız cihazlardaki bekleyen kayıtları **Eşitle** ile gönderin. Web’de **⇄** penceresinde sayaç kaydedilmiş bir aralığı içeriyorsa **Son kayıt bitişinden devam et** seçeneğini kontrol edin.
+
+Her telefonda **Bugün** veya **Favoriler → ⇄ → Boşta geçen süreyi otomatik eşitle** seçeneğini bir kez açın. Ayar sunucu profiline özeldir ve başlangıçta kapalıdır. Bu izin, genel eşitlemeyi elle yaparken de gönderime hazır sürelerin otomatik gönderilmesini sağlar. HTTP kullanırken yalnızca güvendiğiniz ağda açın.
+
+- **⇄✓** son kontrolde sunucuyla aynı başlangıcı gösterir. **⇄…** kontrol veya gönderim sürüyor demektir. **⇄!** görünürse düğmeye dokunarak nedeni ve son ölçümü inceleyin. Web’de **⇄** penceresinde telefonun sekiz karakterli kodu ve bildirdiği son süre görünür.
+- **Süre ekle** ve tek konuya süre ekleme ekranları açılırken bağlantı kontrol edilir. Sunucu kaydı kabul ettiğinde başlangıç, kullanılan aralığın bitişine ilerler. Örneğin 30 dakikanın 20 dakikasını kaydederseniz tüm cihazlarda 10 dakika kalır. Kayıt sırasında geçen süre de saymaya devam eder. Eşitleme için ayrıca onay istenmez.
+- Web yaklaşık 5 saniyede bir, Android ön planda yaklaşık 9 saniyede bir, aktarım penceresi açıkken 3,5 saniyede bir kontrol eder. Arka planda sürekli sorgulama yapılmaz. Uygulamaya dönünce ve normal eşitlemede yeniden kontrol edilir. Bağlantı kesilince telefon yerel süreyle çalışır. Bağlantı geri geldiğinde bekleyen süreler ön planda yaklaşık bir dakika içinde yeniden denenir.
+- Otomatik süre gönderimi not, dosya veya yeni konu taslağı göndermez. Yeni konuya yazılan süre veya aynı kayıtta başka bir değişikliğin arkasında bekleyen süre için **Eşitle** kullanın. Çakışmaları **Bekleyenler** ekranında inceleyin. Genel otomatik eşitleme açıksa diğer değişiklikler her zamanki gibi gönderilir.
+- Web’de boşta sayacını durduran bir zamanlayıcı çalışırken telefon yeni süre eklemeyi bekletir. Web’de sayacı sıfırlarsanız ortak sayacı kullanan telefonlar da yeni başlangıcı alır. Telefonda elle başlangıç girmeniz veya yerel sayacı sıfırlamanız bu telefonda otomatik eşitlemeyi kapatır.
+
+### Elle aktarım
+
+Otomatik eşitleme kapalıyken sayaçlar bağımsız çalışır. **⇄** ile elle aktarılan bilgi yalnızca başlangıç anıdır. Örneğin 8 dakika 40 saniye görünen sayaç, 5 saniye sonra karşı tarafta 8 dakika 45 saniyeyi gösterir. Elle aktarım kayıt oluşturmaz veya bekleyenleri göndermez.
 
 - **Telefondan bilgisayara geçiş.** Telefonda **Bugün → ⇄ → Telefon → Web** yolunu izleyin. İki süreyi karşılaştırıp onaylayın. Web’de yeni süre göründüğünde devam edin. Bekleyen kayıtlar için ayrıca **Eşitle** düğmesini kullanın.
 - **Bilgisayarı kapatmadan önce.** Telefonda **Bugün → ⇄** penceresini açık tutun. Web’de yüzen panelde **⇄** düğmesine basın. Telefondaki sekiz karakterli kodu ve süreyi karşılaştırıp doğru cihazı seçin. Web’de telefonun kaydettiği onaylanınca bilgisayarı kapatabilirsiniz. Aynı aktarımı telefondan **Web → Telefon** ile de başlatabilirsiniz.
@@ -315,11 +327,11 @@ Web ve telefondaki **⇄** düğmeleri yalnızca sayacın başlangıç anını a
 
 ### İki telefonla çalışma
 
-İki telefonda aynı sunucu ve veritabanını seçin. İlk telefonda **Eşitle**, ardından **Telefon → Web** kullanın. İkinci telefonda **Eşitle**, ardından **Web → Telefon** seçin. Aynı süreyi yalnızca devam ettiğiniz cihazda kaydedin. Sayaçlar aktarım sonrasında bağımsız ilerler. Bir sonraki cihaz değişiminde tekrar aktarın. Çevrimdışı kayıtlar sonraki eşitlemede kendi tarihlerine gider.
+Otomatik eşitleme açıksa cihaz değiştirirken **⇄✓** işaretini kontrol edin. Elle aktarım kullanıyorsanız ilk telefonda **Eşitle**, ardından **Telefon → Web** kullanın. İkinci telefonda **Eşitle**, ardından **Web → Telefon** seçin. Aynı süreyi yalnızca devam ettiğiniz cihazda kaydedin. Elle aktarımı her cihaz değişiminde tekrarlayın. Çevrimdışı kayıtlar sonraki eşitlemede kendi tarihlerine gider.
 
 - Bir cihazın aynı işlemi yeniden göndermesi ikinci kez sayılmaz. İki bağımsız işlem farklıdır. Aynı konudaki bitişik veya ayrı zaman aralıkları toplanır. Aynı konu ve gün için kayıtlı bir aralıkla kesişen mobil süre eklemesi **Bekleyenler** ekranında onay bekler. **Telefonu uygula** kesişen süreyi de ekler. **Sunucuyu al** o gün o konu için bekleyen tüm yerel adımları ve henüz gönderilmemiş ekleri kaldırır.
-- Farklı konulardaki eşzamanlı işler veya yalnızca toplam süresi elle yazılan kayıtlar bu aralık denetimine girmez. Not, durum ve silme çakışmalarında iki sürümü kontrol edin. Her cihazın saati doğru olmalıdır.
-- Süreyi tamamen bırakmak istediğinizde yüzen panelde **Geçmiş** düğmesinin solundaki **Sıfırla** ile web sayacını onaylayarak baştan başlatabilirsiniz. İşlem kayıtları, eski geçmişi veya telefon sayaçlarını değiştirmez. Onay beklerken sayaç zaten değiştiyse eski işlem reddedilir.
+- Ortak sayaçta farklı konulardaki kesişmeler de denetlenir. Elle aktarım modunda denetim aynı konuyla sınırlıdır. Zaman aralığı bulunmayan toplam süreler denetlenmez. Not, durum ve silme çakışmalarında iki sürümü kontrol edin. Her cihazın saati doğru olmalıdır.
+- Süreyi tamamen bırakmak istediğinizde yüzen panelde **Geçmiş** düğmesinin solundaki **Sıfırla** ile web sayacını onaylayarak baştan başlatabilirsiniz. İşlem kayıtları ve eski geçmişi korur. Otomatik eşitlemesi kapalı telefonlar etkilenmez. Onay beklerken sayaç zaten değiştiyse eski işlem reddedilir.
 
 ### Metin ve dosya paylaşımı
 

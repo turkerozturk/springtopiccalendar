@@ -26,11 +26,11 @@ public class IdleHandoff {
     private final Map<Key, Peer> peers = new HashMap<>();
 
     private record Key(String database, UUID device) {}
-    public record Phone(UUID device, long since) {}
+    public record Phone(UUID device, long since, boolean shared) {}
     public record Directory(String database, Snapshot clock, List<Phone> phones) {}
-    public record Contact(UUID device, long since, long now, String zone, UUID receipt, Boolean saved) {}
+    public record Contact(UUID device, long since, long now, String zone, UUID receipt, Boolean saved, boolean shared) {}
     public record Offer(UUID ticket, long expected, long until) {}
-    public record Response(Snapshot clock, Offer offer) {}
+    public record Response(Snapshot clock, Offer offer, boolean sharedIdle) {}
     public record Send(String database, UUID device, long phoneSince, long webSince) {}
     public record Resume(String database, long webSince, long recordedUntil) {}
     public record Publish(long since, long now, String zone, long webSince) {}
@@ -39,6 +39,7 @@ public class IdleHandoff {
 
     private static final class Peer {
         long seen, since, webSince;
+        boolean shared;
         Offer offer;
         Outcome outcome;
         void check(Snapshot current) {
@@ -64,7 +65,7 @@ public class IdleHandoff {
         clean(web.now());
         var phones = peers.entrySet().stream()
                 .filter(e -> db.equals(e.getKey().database()) && web.now() - e.getValue().seen < ONLINE)
-                .map(e -> new Phone(e.getKey().device(), e.getValue().since))
+                .map(e -> new Phone(e.getKey().device(), e.getValue().since, e.getValue().shared))
                 .sorted(java.util.Comparator.comparing(Phone::device)).toList();
         return new Directory(db, web, phones);
     }
@@ -112,6 +113,7 @@ public class IdleHandoff {
         Peer p = peers.computeIfAbsent(key, unused -> new Peer());
         p.seen = web.now();
         p.since = contact.since();
+        p.shared = contact.shared();
         if (p.outcome == Outcome.WAITING) {
             if (web.now() >= p.offer.until()) p.outcome = Outcome.EXPIRED;
             else if (p.offer.ticket().equals(contact.receipt())) {
@@ -120,7 +122,7 @@ public class IdleHandoff {
             } else if (p.since != p.offer.expected()) p.outcome = Outcome.DECLINED;
             else p.check(web);
         }
-        return new Response(web, p.outcome == Outcome.WAITING ? p.offer : null);
+        return new Response(web, p.outcome == Outcome.WAITING ? p.offer : null, true);
     }
 
     public synchronized Snapshot resume(Resume request) {
