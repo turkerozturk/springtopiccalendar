@@ -7,11 +7,16 @@
     <meta name="_csrf_header" th:content="${_csrf.headerName}">
     <title>Quick Commands</title>
     <link rel="stylesheet" th:href="@{/webjars/bootstrap/css/bootstrap.min.css}">
-    <script defer th:src="@{/js/quick-commands.js(v=2)}"></script>
+    <script defer th:src="@{/js/command-tools.js}"></script>
+    <script defer th:src="@{/js/command-values.js}"></script>
+    <script defer th:src="@{/js/quick-commands.js(v=3)}"></script>
     <style>
         #command-reference-date { width: auto; max-width: 100%; }
         #command-preview { max-height: 65vh; overflow: auto; }
         .command-note { white-space: pre-wrap; overflow-wrap: anywhere; }
+        #command-value-dialog { width: min(32rem, 96vw); color: inherit; }
+        #command-value-dialog::backdrop { background: #0006; }
+        #portion-list input { min-width: 0; }
     </style>
 </head>
 <body class="bg-body-tertiary">
@@ -55,13 +60,27 @@
                     <p class="form-text mb-2">Times of day go in the note. No alarm is set. Durations add to the saved total without creating clock intervals.</p>
                 </section>
                 <label class="form-label fw-semibold" id="command-input-label" for="command-input">Commands</label>
-                <div th:replace="~{fragments/voice :: dictation('command-input')}"></div>
+                <div class="d-flex flex-wrap align-items-center gap-1 mb-2">
+                    <button type="button" data-word="split" class="btn btn-sm btn-outline-secondary" th:text="#{qc.split}"></button>
+                    <button type="button" data-word="join" class="btn btn-sm btn-outline-secondary" th:text="#{qc.join}"></button>
+                    <button type="button" data-word="toggle" class="btn btn-sm btn-outline-secondary" th:title="#{qc.case}">Aa ⇄ aa</button>
+                    <div th:replace="~{fragments/voice :: dictation('command-input')}"></div>
+                    <button type="button" data-word="quote" class="btn btn-sm btn-outline-secondary" th:text="#{qc.quote}"></button>
+                    <label class="small ms-1"><input type="checkbox" id="command-values"> <span th:text="#{qc.values}"></span></label>
+                </div>
                 <textarea id="command-input" class="form-control font-monospace mb-2"
                           rows="10" maxlength="32768" aria-describedby="command-help" spellcheck="false"
                           placeholder="'today' Taksim den Sirkeci ye &quot;3 km Yürüyüş&quot; yaptım."></textarea>
                 <div id="command-completion" class="mb-2" hidden>
                     <p class="small mb-1" role="status"></p>
                     <div class="list-group overflow-auto" style="max-height: 12rem;"></div>
+                </div>
+                <div id="value-panel" class="mb-3 small" hidden th:data-url="@{/quick-commands/value-topics}"
+                     th:attr="data-loading=#{qc.loading},data-error=#{qc.error},data-check=#{qc.check},data-long=#{qc.long},data-update=#{qc.update}">
+                    <p class="form-text my-1" th:text="#{qc.help}"></p>
+                    <div id="value-status" class="text-danger" role="status"></div>
+                    <div id="value-items" class="d-flex gap-1 flex-wrap mb-1"></div>
+                    <button type="button" id="apply-quotes" hidden class="btn btn-sm btn-outline-secondary" th:text="#{qc.apply}"></button>
                 </div>
                 <details id="command-help" class="small mb-3">
                     <summary>Command syntax</summary>
@@ -94,5 +113,33 @@
         </section>
     </div>
 </main>
+<dialog id="command-value-dialog" class="bg-body rounded border shadow" aria-labelledby="value-title">
+    <form hx-disable>
+        <h2 class="h5 text-break" id="value-title"></h2>
+        <label for="value-input" th:text="#{qc.change}"></label>
+        <input id="value-input" class="form-control" autocomplete="off" maxlength="4096">
+        <div id="value-steps" class="d-flex gap-1 flex-wrap my-2"></div>
+        <section id="food-portions" hidden>
+            <p class="small mb-2" th:text="#{qc.food}"></p>
+            <div id="portion-list"></div>
+            <template id="portion-row">
+                <div class="d-flex gap-1 mb-1">
+                    <input class="form-control" maxlength="1" th:placeholder="#{qc.meal}" th:aria-label="#{qc.meal}">
+                    <input class="form-control" inputmode="decimal" placeholder="g" aria-label="g">
+                    <span class="align-self-center">×</span>
+                    <input class="form-control" inputmode="decimal" th:aria-label="#{qc.times}">
+                    <button type="button" class="btn btn-outline-danger" th:aria-label="#{qc.remove}">×</button>
+                </div>
+            </template>
+            <button id="add-portion" type="button" class="btn btn-sm btn-outline-primary" th:text="#{qc.add}"></button>
+            <output id="portion-total" class="ms-2"></output>
+        </section>
+        <p class="small text-danger" id="value-invalid" hidden th:text="#{qc.invalid}"></p>
+        <div class="d-flex mt-3 gap-2 justify-content-end">
+            <button type="button" class="btn btn-outline-secondary" id="value-close" th:text="#{qc.cancel}"></button>
+            <button class="btn btn-primary" th:text="#{qc.insert}"></button>
+        </div>
+    </form>
+</dialog>
 </body>
 </html>

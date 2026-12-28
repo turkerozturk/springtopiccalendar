@@ -35,19 +35,25 @@ public class CommandCaptureController {
         return query.isEmpty() || query.length() > 512 ? List.of() : topics.quickSearch(query);
     }
 
+    @GetMapping("/value-topics")
+    @ResponseBody
+    public List<CommandCaptureService.ValueTopic> valueTopics() {
+        return commands.valueTopics();
+    }
+
     @PostMapping("/preview")
     @ResponseBody
     public CommandCaptureService.Preview preview(@RequestBody Input input) {
-        return commands.preview(input.raw(), input.referenceDate(), input.sentences());
+        return commands.preview(input.raw(), input.referenceDate(), input.sentences(), input.values());
     }
 
     @PostMapping("/save")
     @ResponseBody
     public CommandCaptureService.Saved save(@RequestBody Input input) {
         LocalDate expected = input.expectedReferenceDate() == null ? input.expectedToday() : input.expectedReferenceDate();
-        return commands.capture(input.raw(), input.referenceDate(), expected, input.sentences(), input.approved());
+        return commands.capture(input.raw(), input.referenceDate(), expected, input.sentences(), input.values(), input.approved());
     }
 
     public record Input(String raw, LocalDate referenceDate, LocalDate expectedReferenceDate, LocalDate expectedToday,
-                        boolean sentences, CommandCaptureService.Preview approved) {}
+                        boolean sentences, boolean values, CommandCaptureService.Preview approved) {}
 }

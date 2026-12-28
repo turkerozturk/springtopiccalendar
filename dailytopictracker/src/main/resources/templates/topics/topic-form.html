@@ -256,6 +256,14 @@
     <form hx-disable>
         <h2 id="place-title" class="h5" th:text="#{place.title}"></h2>
         <p class="small mb-2 text-body-secondary" th:text="#{place.help}"></p>
+        <label for="place-source" class="small fw-semibold" th:text="#{place.source}"></label>
+        <div class="input-group mb-1">
+            <input type="text" id="place-source" class="form-control" maxlength="8192" autocomplete="off"
+                   spellcheck="false" placeholder="https://www.openstreetmap.org/#map=17/41.0082/28.9784">
+            <button type="button" data-parse class="btn btn-outline-primary" th:text="#{place.parse}"></button>
+        </div>
+        <div class="form-text mb-2" role="status" data-parse-status th:data-help="#{place.sourceHelp}"
+             th:data-found="#{place.found}" th:data-center="#{place.viewCenter}" th:data-failed="#{place.parseFailed}"></div>
         <div class="row g-2">
             <label class="col-sm-6">
                 <span class="small" th:text="#{place.latitude}"></span>
@@ -308,7 +316,7 @@
 <script th:src="@{/js/topic-form.js(v=4)}"></script>
 <script defer th:src="@{/js/food-fields.js}"></script>
 <script defer th:src="@{/webjars/leaflet/1.9.4/dist/leaflet.js}"></script>
-<script defer th:src="@{/js/place-fields.js(v=1)}"></script>
+<script defer th:src="@{/js/place-fields.js(v=2)}"></script>
 <script defer th:src="@{/js/display-date.js}"></script>
 <th:block th:if="${topic.id != null}" th:insert="~{fragments/topic-action-dialog :: dialog}"></th:block>
 </body>

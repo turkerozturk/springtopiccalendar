@@ -42,6 +42,60 @@
         return point(pair[1], pair[2]);
     }
 
+    // Read only the supplied text. Never fetch a shared link or follow a redirect.
+    function locate(raw) {
+        const text = raw.trim();
+        if (!text || text.length > 8192) return null;
+        function result(pair, center = false) { return pair ? { pair, center } : null; }
+        function pair(value, reverse = false) {
+            const m = value?.trim().match(/^([+-]?\d+(?:\.\d+)?)\s*[,~]\s*([+-]?\d+(?:\.\d+)?)$/);
+            return m && (reverse ? point(m[2], m[1]) : point(m[1], m[2]));
+        }
+        const plain = pasted(text) ?? pair(text);
+        if (plain) return result(plain);
+        const fields = read("#place\n" + text);
+        if (!fields.duplicate && fields.values.latitude && fields.values.longitude)
+            return result(point(fields.values.latitude, fields.values.longitude));
+
+        let url;
+        try {
+            url = new URL(text.replace(/^www\./i, "https://www."));
+        } catch { return null; }
+        const params = url.searchParams;
+        if (url.protocol === "geo:") return result(pair(params.get("q")) ?? pair(url.pathname.split(";")[0]));
+        if (!["http:", "https:"].includes(url.protocol)) return null;
+        const host = url.hostname;
+        for (const [a,b] of [["mlat","mlon"],["lat","lon"],["lat","lng"],["latitude","longitude"]]) {
+            if (params.has(a) || (a === "mlat" && params.has(b))) {
+                if (a === "lat" && !params.has(b) && params.has("lng")) continue;
+                return result(point(params.get(a) ?? "", params.get(b) ?? ""));
+            }
+        }
+        let path, hash;
+        try {
+            path = decodeURIComponent(url.pathname);
+            hash = decodeURIComponent(url.hash);
+        } catch { return null; }
+        const osm = hash.match(/^#map=\d+(?:\.\d+)?\/([^/]+)\/([^/&?]+)(?:[&?/]|$)/i);
+        if (osm) return result(point(osm[1], osm[2]), true);
+        if (/(^|\.)yandex\.(ru|com|com\.tr|kz|by|uz)$/i.test(host) || host === "yandex.eu") {
+            if (params.has("pt")) return result(pair(params.get("pt").split(",").slice(0,2).join(","), true));
+            if (params.has("whatshere[point]")) return result(pair(params.get("whatshere[point]"), true));
+            return result(pair(params.get("ll"), true), true);
+        }
+        // Google place URLs can include a pin and a different viewport. Prefer the pin.
+        const pin = [...path.matchAll(/!3d([+-]?\d+(?:\.\d+)?)!4d([+-]?\d+(?:\.\d+)?)(?=!|\/|$)/g)].pop();
+        if (pin) return result(point(pin[1], pin[2]));
+        for (const key of ["destination","daddr","query","q","coordinate","ll","center","cp"]) {
+            const coords = pair(params.get(key));
+            if (coords) return result(coords, ["center","cp"].includes(key));
+        }
+        const place = path.match(/\/(?:search|place)\/([^/]+)(?:\/|$)/);
+        if (place && pair(place[1])) return result(pair(place[1]));
+        const view = path.match(/\/@([^,]+),([^,/]+)(?:[,/]|$)/);
+        return view ? result(point(view[1], view[2]), true) : null;
+    }
+
     function apply(text, lat, lng) {
         const state = read(text);
         if (!state || state.duplicate) throw new Error("duplicate");
@@ -61,7 +115,7 @@
         return state.lines.filter(line => line !== null).join(state.newline);
     }
 
-    if (typeof document === "undefined") { module.exports = { read, mark, point, pasted, apply }; return; }
+    if (typeof document === "undefined") { module.exports = { read, mark, point, pasted, locate, apply }; return; }
 
     const field = document.getElementById("description");
     const contact = document.getElementById("contact-mark");
@@ -115,16 +169,48 @@
         lng.value = b;
         preview();
     }
+    const sourceInput = form.querySelector("#place-source");
+    const parsing = form.querySelector("[data-parse-status]");
+    function parseSource() {
+        const match = locate(sourceInput.value);
+        parsing.classList.toggle("text-danger", !match);
+        parsing.textContent = !match ? parsing.dataset.failed
+            : match.center ? parsing.dataset.center : parsing.dataset.found;
+        if (!match) return;
+        fill(match.pair);
+        if (map && pin) map.setView(pin.getLatLng(), Math.max(map.getZoom(), 15));
+    }
+    function clearSource() {
+        parsing.classList.remove("text-danger");
+        parsing.textContent = parsing.dataset.help;
+    }
+    form.querySelector("[data-parse]").onclick = parseSource;
+    sourceInput.onkeydown = event => {
+        if (event.key === "Enter") { event.preventDefault(); parseSource(); }
+    };
+    sourceInput.oninput = event => {
+        clearSource();
+        if (event.inputType === "insertFromPaste") parseSource();
+    };
     for (const input of [lat, lng]) {
         input.oninput = preview;
         input.onpaste = event => {
-            const pair = pasted(event.clipboardData?.getData("text") ?? "");
+            const text = event.clipboardData?.getData("text") ?? "";
+            if (/^(?:https?:\/\/|www\.|geo:)/i.test(text.trim())) {
+                event.preventDefault();
+                sourceInput.value = text.trim();
+                parseSource();
+                return;
+            }
+            const pair = pasted(text);
             if (!pair) return;
             event.preventDefault();
             fill(pair);
         };
     }
     button.onclick = () => {
+        sourceInput.value = "";
+        clearSource();
         original = current();
         source = marker(original) === "#place" ? original : mark(original, "place");
         const state = read(source);

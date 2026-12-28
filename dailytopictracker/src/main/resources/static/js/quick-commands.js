@@ -23,6 +23,8 @@
     let referenceDate = null;
     let today = dateInput.value;
     let saving = false;
+    let readyCommand;
+    const editor = window.dttCommandEditor(input, sentences, schedulePreview);
 
     function el(tag, text, css) {
         const node = document.createElement(tag);
@@ -63,13 +65,17 @@
             const list = el("ul", undefined, "list-unstyled mb-0");
             for (const target of line.targets) {
                 const item = el("li", undefined, "py-1");
-                const action = target.topicId ? (target.appends ? "Append entry" : "New entry")
+                const action = target.value && target.appends ? editor.updateLabel : target.topicId ? (target.appends ? "Append entry" : "New entry")
                     : (target.appends ? "Append entry in this batch" : "New topic and entry");
                 item.append(target.topicId ? link(target.name, page.dataset.topicUrl + target.topicId)
                     : el("strong", target.name));
                 item.append(el("span", " · " + action, "small text-body-secondary"));
                 if (target.entryId) item.append(" · ", link("Existing entry", page.dataset.entryUrl + target.entryId));
-                if (target.note && !change?.nextStep) item.append(el("div", target.note, "command-note small"));
+                if (target.value) {
+                    const {before, after, grams} = target.value;
+                    item.append(el("div", (before || "0") + " → " + after + (grams ? " · " + grams + " g" : ""),
+                        "fw-semibold text-success text-break"));
+                } else if (target.note && !change?.nextStep) item.append(el("div", target.note, "command-note small"));
                 for (const measurement of target.measurements) {
                     item.append(el("span", `${measurement.amount} · ${measurement.unit}`, "badge text-bg-light me-1"));
                 }
@@ -86,7 +92,7 @@
             method: "POST",
             headers: { "Content-Type": "application/json", Accept: "application/json", [csrfHeader]: csrf },
             body: JSON.stringify({ raw, referenceDate: date, expectedReferenceDate, sentences: sentences.checked,
-                approved: sentences.checked && expectedReferenceDate ? approved : undefined }),
+                values: editor.enabled(), approved: (sentences.checked || editor.enabled()) && expectedReferenceDate ? approved : undefined }),
             signal,
             cache: "no-store"
         });
@@ -107,6 +113,12 @@
         message.textContent = "";
         const raw = input.value;
         const date = referenceDate;
+        const command = editor.prepare();
+        if (command === null) {
+            archive.textContent = "";
+            preview.replaceChildren();
+            return;
+        }
         if (!raw.trim()) {
             archive.textContent = "";
             previewTitle.textContent = "Preview";
@@ -117,13 +129,14 @@
             const controller = new AbortController();
             pendingPreview = controller;
             try {
-                const data = await request(page.dataset.previewUrl, raw, date, controller.signal);
+                const data = await request(page.dataset.previewUrl, command, date, controller.signal);
                 if (controller.signal.aborted || raw !== input.value || date !== referenceDate) return;
                 if (date === null) today = dateInput.value = data.archiveDate;
                 showPreview(data);
                 if (!data.problems.length && data.lines.length) {
                     approved = data;
                     readyText = raw;
+                    readyCommand = command;
                     previewDate = data.archiveDate;
                     save.disabled = false;
                 }
@@ -277,13 +290,15 @@
         saving = true;
         input.readOnly = true;
         sentences.disabled = true;
+        editor.option.disabled = true;
         dateInput.disabled = true;
         useToday.disabled = true;
         save.disabled = true;
         message.textContent = "Saving…";
         try {
-            const result = await request(page.dataset.saveUrl, raw, referenceDate, undefined, previewDate);
+            const result = await request(page.dataset.saveUrl, readyCommand, referenceDate, undefined, previewDate);
             input.value = "";
+            editor.prepare();
             complete("");
             readyText = null;
             previewTitle.textContent = "Saved";
@@ -309,6 +324,7 @@
         } finally {
             input.readOnly = false;
             sentences.disabled = false;
+            editor.option.disabled = sentences.checked;
             dateInput.disabled = false;
             useToday.disabled = referenceDate === null;
             saving = false;

@@ -51,3 +51,26 @@ test("pasted pairs, signed decimal commas and bounds, no partial or malformed co
         assert.throws(() => apply("#place", lat, lng), /invalid/);
     }
 });
+
+const { locate } = require("../../main/resources/static/js/place-fields.js");
+test("OSM marker and Google pin win over the viewport, including zero and negative values", () => {
+    assert.deepEqual(locate("https://www.openstreetmap.org/?mlon=-73.9&mlat=0#map=15/12/34"),
+        { pair: ["0","-73.9"], center: false });
+    assert.deepEqual(locate("https://openstreetmap.org/#map=17/41.234/29.56&layers=N"),
+        { pair: ["41.234","29.56"], center: true });
+    assert.deepEqual(locate("https://www.google.com/maps/place/Park/@12,23,17z/data=!8m2!3d41.23!4d-29.45!16sabc").pair,
+        ["41.23","-29.45"]);
+    assert.deepEqual(locate("https://maps.google.com/maps/@1,-2,15z"), { pair: ["1","-2"], center: true });
+});
+
+test("coordinate formats, provider-specific axis order, incomplete or invalid links", () => {
+    for (const input of ["https://www.google.com/maps/search/?api=1&query=41.1%2C29.2",
+        "https://maps.apple.com/?ll=41.1,29.2", "https://yandex.com.tr/harita/?ll=29.2%2C41.1&z=14",
+        "https://bing.com/maps?cp=41.1~29.2", "https://waze.com/ul?ll=41.1,29.2",
+        "geo:41.1,29.2", "41,1; 29,2", "latitude: 41.1\nlongitude: 29.2",
+        "https://maps.example/?lng=29.2&lat=41.1"]) assert.deepEqual(locate(input)?.pair, ["41.1","29.2"], input);
+    for (const input of ["https://maps.app.goo.gl/xyz123", "https://osm.org/go/abc",
+        "https://osm.org/?mlat=100&mlon=29#map=10/40/28","https://osm.org/#map=12/44/181",
+        "javascript:foo?ll=12,34", "https://example.org/?lat=41","https://example.org/%zz","not a link"])
+        assert.equal(locate(input), null);
+});
