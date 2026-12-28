@@ -17,10 +17,28 @@ gpscoordinates: 2026-28-12 15:45:00 41.036900 28.985000
 Webde **Ayarlar → DTT Mobile · Konu izinleri** bölümünde düzenleme, ek yükleme ve silme ayrı ayrı açılır. İzinler ilk kurulumda kapalıdır ve aynı mobil API anahtarını kullanan bütün cihazlar için geçerlidir. Konu adıyla hızlı oluşturma eskisi gibi kullanılabilir. Şifresiz yerel HTTP kullanıyorsanız konu ayrıntıları, notlar ve ekler ağda açık olarak iletilir.
 
 - **Konular → ✎** ile konu formunu açın. Sunucuda bulunan konular için bağlantı gerekir. Kaydetmeden önce konu değiştiyse eski form reddedilir. Değişikliklerinizi kopyalayıp konuyu yeniden açın.
-- Henüz gönderilmeyen konuyu aynı düğmeyle çevrimdışı düzenleyebilirsiniz. İlk kaydı eşitlendiğinde konu bilgileri de gönderilir. Ek alanlar için sunucuda düzenleme izni gerekir. Aynı isimli başka bir konu bulunursa ayrıntılar onun üzerine yazılmaz. Gönderim sonucu belirsizse tekrar eşitleyin.
+- Henüz gönderilmeyen konuyu aynı düğmeyle çevrimdışı düzenleyebilirsiniz. İlk kaydı veya onaylanmış konu eki eşitlendiğinde konu bilgileri de gönderilir. Ek alanlar için sunucuda düzenleme izni gerekir. Aynı isimli başka bir konu bulunursa ayrıntılar onun üzerine yazılmaz. Gönderim sonucu belirsizse tekrar eşitleyin.
 - Açıklama düz metin olarak düzenlenir. Markdown metni ve sihirbazların tanımadığı satırlar korunur. Kategori, etiketler (her satırda bir tane) ve tahmin günleri düzenlenebilir. #food için 100 gramdaki besinler, #place için enlem, boylam ve yarıçap, #contact için kişi notları girilebilir.
-- Mevcut konunun formundan dosya seçin veya telefonun kamera uygulamasıyla fotoğraf çekin. Görselleri önizleyebilir, yüklemeden kaldırabilirsiniz. Diğer dosyaların adı ve boyutu gösterilir. Her yükleme ayrıca onaylanır ve konu formundan bağımsızdır. Bağlantı gerekir. Boyut sınırı sunucu limiti ve en fazla 8 MiB. Konu eki çevrimdışı kuyruğa girmez.
+- **Konular → 📎** ile mevcut veya yerel bir konuya çevrimdışı dosya ekleyebilirsiniz. Yeni bir isim aratınca **Yeni konuya dosya ekle** de çıkar. Günlük kayıt açmanız gerekmez. Kayıt ekleri için kayıttaki dosya düğmesini veya kayıt formundaki kaydettikten sonra dosya seçme kutusunu kullanın.
 - Silme kalıcıdır. Kaydı, eki veya korunan bağlantıları bulunan konular için silme isteği reddedilir. Diğer cihazlardaki bekleyen kayıtları silmeden önce eşitleyin.
+
+#### Çevrimdışı ekler ve fotoğraflar
+
+- Telefonun kamera uygulamasını açın veya yerel bir dosya seçin. **Kuyruğa ekle** seçilene kadar ek gönderilmez. Konu formunun kaydedilmemiş değişiklikleri ekle birlikte gönderilmez. Aynı konuya birden çok dosya eklemek için ataç düğmesini tekrar kullanın.
+- Önizlemeden doğrudan onaylarsanız özgün dosya, varsa EXIF konumu dahil, korunur. **Fotoğrafı düzenle** ile görsel üzerinde sürükleyerek kırpın, ok, çizgi, kutu çizin veya metin girip yerleştirin. Geri alma kırpmayı da kapsar. Önizleme yeni bir JPEG üretir. Kaynak dosya değişmez. Düzenleme için küçültülmüş görsel kullanılır (uzun kenar en fazla 2048 px). Daha düşük bir sınır da seçebilirsiniz. Okuma sınırı 20 MiB, gönderim sınırı dosya başına 8 MiB veya sunucu sınırından küçük olanıdır.
+- Konu ekleri cihazda ilgili sunucu profilinde şifreli bekler. **Bekleyenler** üzerinden inceleyebilir ve yerel kuyruktan kaldırabilirsiniz. Bu işlem sunucuya zaten ulaşmış bir eki silmez. Otomatik eşitleme açıksa gönderim kendiliğinden başlayabilir. Kapalıysa **Eşitle** kullanın. Yalnızca idle saatini eşitlemek fotoğrafları göndermez.
+- Eşitleme önce taslağı çözer. Sadece isimden oluşan taslak aynı isimde tek bir konu varsa onunla eşleştirilir. Ardından her ek aynı işlem kimliğiyle yeniden denenebilir. Konu oluşturma ve fotoğraf gönderimi ayrıdır. Sunucuda ek izni kapalıysa konu oluşabilir, dosya telefonda bekler. Web ayarlarında konu eklerine izin verip tekrar eşitleyin.
+
+#### Barkod ve QR
+
+Konu açıklamasında veya kayıt notunda **Barkod veya QR tara** ile tek bir kodun fotoğrafını çekin veya görsel seçin. [ZXing Core 3.5.3](https://github.com/zxing/zxing/tree/zxing-3.5.3/core) (Apache License 2.0) telefonda okur. Tarama fotoğrafı ek olarak gönderilmez. Bağlantılar açılmaz. Sonucu kontrol edip **Ekle** ile onaylayın, ardından formu kaydedin. Metin sonuna ayrı bir paragrafta `barcode:` veya `qrcode:` satırı eklenir. Çok satırlı QR içeriğinin satır sonları `\n` olarak gösterilir.
+
+Mobil ve web `#food` sihirbazlarında barkod ayrı bir metin alanıdır. Mobilde bu alanı taramayla da doldurabilirsiniz. Örneğin `barcode 0012345678905` satırı tanımın ilk boş satırından önce tutulur. Baştaki sıfırlar korunur. Barkod kalori hesabına katılmaz.
+
+#### Telefon hangi bilgileri alıyor?
+
+Konuları yenilemek, tam açıklamaları veya etiketleri indirmez. Adlar, numaralar, kategoriler ve gruplar, emoji, öğün etiketleri, 100 g başına besin değerleri ve mekân koordinatları ile yarıçapları telefona gelir. Kayıtların notları ayrıca günlük eşitlemenin parçasıdır. Mevcut bir konunun tam açıklaması, düzenleme izni açıksa o konuyu açarken alınır. Bu izin aynı anahtara sahip tüm cihazlar için geçerlidir. Yerel taslak alanları eşitlenene kadar telefonda saklanır. Hassas bilgileri korumak için şifresiz HTTP bağlantısını ve orijinal fotoğrafların konum bilgilerini dikkate alın.
+
 
 ### Mekân ziyaretleri (isteğe bağlı)
 

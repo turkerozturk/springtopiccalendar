@@ -42,7 +42,7 @@ final class PreferencesPage {
             JSONObject server = a.vault.get(key);
             boolean active = id.equals(a.journal.profile);
             Journal profile = new Journal(a.vault, id);
-            int pending = profile.pending().size() + new TimerBook(profile).waiting();
+            int pending = profile.pendingCount() + new TimerBook(profile).waiting();
             a.gap(servers, 12);
             servers.addView(a.text((active ? "✓  " : "") + server.optString("name"), 17, GREEN, true));
             a.info(servers, server.optString("url") + "\n" + server.optString("zone") + "  ·  "
@@ -150,14 +150,14 @@ final class PreferencesPage {
         });
         remove.setOnClickListener(v -> a.confirm(a.getString(R.string.delete_profile_question), () -> {
             Journal j = new Journal(a.vault, id);
-            if (!j.pending().isEmpty() || new TimerBook(j).waiting() > 0) { a.toast(a.getString(R.string.sync_first)); return; }
+            if (j.pendingCount() > 0 || new TimerBook(j).waiting() > 0) { a.toast(a.getString(R.string.sync_first)); return; }
             remove.setEnabled(false);
             dialog.setCancelable(false);
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).setEnabled(false);
             dialog.getButton(AlertDialog.BUTTON_NEGATIVE).setEnabled(false);
             Sync.worker.execute(() -> {
                 a.vault.atomic(() -> {
-                    if (!j.pending().isEmpty() || new TimerBook(j).waiting() > 0) return;
+                    if (j.pendingCount() > 0 || new TimerBook(j).waiting() > 0) return;
                     new CatalogCache(a.vault, id).clear();
                     Favorites.storage(a.vault, id).clear();
                     for (String prefix : new String[]{"server/", "clock/", "sync/", "drafts/", "aliases/", "health/", "measurements/", "handoff/", "watches/", "last-clock/", "picker/", "food-plan/", "geo/", "visits/"}) a.vault.put(prefix + id, null);
@@ -170,7 +170,7 @@ final class PreferencesPage {
                 a.runOnUiThread(() -> {
                     if (!a.isDestroyed()) {
                         dialog.dismiss();
-                        if (!j.pending().isEmpty() || new TimerBook(j).waiting() > 0) a.toast(a.getString(R.string.sync_first));
+                        if (j.pendingCount() > 0 || new TimerBook(j).waiting() > 0) a.toast(a.getString(R.string.sync_first));
                         a.bind();
                         a.show(MainActivity.SETTINGS);
                     }

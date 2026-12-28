@@ -30,3 +30,13 @@ test("rejects invalid numbers and dates before updating the description", () => 
     assert.throws(() => apply("#food", { "price-date": "2026-02-29" }), /price-date/);
     assert.equal(apply("#food", { "price-date": "2028-02-29" }), "#food\nprice-date 2028-02-29");
 });
+
+test("barcode is optional text and preserves legacy values and notes", () => {
+    const source = "#food\r\n89\r\n2\r\n\r\nbarcode: other";
+    const updated = apply(source, { barcode: "00123456" });
+    assert.equal(updated, "#food\r\n89\r\n2\r\nbarcode 00123456\r\n\r\nbarcode: other");
+    assert.equal(read(updated).values.barcode, "00123456");
+    assert.equal(read(updated).values.fat, "2");
+    assert.equal(apply(updated, { barcode: "" }), source);
+    assert.throws(() => apply(source, { barcode: "x\nfat 9" }), /barcode/);
+});

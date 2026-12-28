@@ -303,11 +303,11 @@
         <p class="small text-body-secondary" th:text="#{food.fields.help}"></p>
         <div class="row g-2">
             <label class="col-6 col-sm-4"
-                   th:each="key : ${ {'kcal','fat','carbohydrate','protein','fiber','sodium','fat_saturated','sugar','default','price','price-date'} }">
+                   th:each="key : ${ {'kcal','fat','carbohydrate','protein','fiber','sodium','fat_saturated','sugar','default','price','price-date','barcode'} }">
                 <span class="small" th:text="#{${'food.fields.' + key}}"></span>
                 <input type="text" class="form-control" autocomplete="off" th:name="${key}"
-                       th:inputmode="${key == 'price-date'} ? 'text' : 'decimal'"
-                       th:placeholder="${key == 'price-date'} ? 'YYYY-MM-DD' : '0'">
+                       th:inputmode="${key == 'price-date' or key == 'barcode'} ? 'text' : 'decimal'"
+                       th:placeholder="${key == 'price-date'} ? 'YYYY-MM-DD' : (${key == 'barcode'} ? '' : '0')">
             </label>
         </div>
         <div class="small text-danger mt-2" role="alert"></div>
@@ -319,7 +319,7 @@
 </dialog>
 <script th:src="@{/webjars/easymde/2.18.0/dist/easymde.min.js}"></script>
 <script th:src="@{/js/topic-form.js(v=5)}"></script>
-<script defer th:src="@{/js/food-fields.js}"></script>
+<script defer th:src="@{/js/food-fields.js(v=2)}"></script>
 <script defer th:src="@{/webjars/leaflet/1.9.4/dist/leaflet.js}"></script>
 <script defer th:src="@{/js/place-fields.js(v=3)}"></script>
 <script defer th:src="@{/js/display-date.js}"></script>

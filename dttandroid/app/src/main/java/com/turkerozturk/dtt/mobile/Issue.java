@@ -31,6 +31,7 @@ enum Issue {
     KEY_FORMAT(R.string.key_format),
     TLS(R.string.tls),
     OFFLINE(R.string.offline),
+    TOPIC_PERMISSION(R.string.te_denied),
     ACCESS_DENIED(R.string.access_denied),
     MISSING_TOPIC(R.string.missing_topic),
     MISSING_API(R.string.missing_api),

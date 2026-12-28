@@ -21,7 +21,7 @@ final class TopicEditor {
     }
 
     void open() {
-        if (!id.startsWith("-")) { request(id, null, null, this::form); return; }
+        if (!id.startsWith("-")) { request(id, null, this::form); return; }
         JSONObject draft = journal.drafts().optJSONObject(id);
         if (draft == null || draft.optBoolean("sending")) { a.toast(a.getString(R.string.te_frozen)); return; }
         JSONObject f = draft.optJSONObject("fields");
@@ -29,26 +29,20 @@ final class TopicEditor {
                 "fields", f != null ? f : obj("name", draft.optString("name"))));
     }
 
-    void request(String path, JSONObject data, byte[] file, Consumer<JSONObject> success) {
-        request(path, data, file, success, () -> {});
-    }
-
-    void request(String path, JSONObject data, byte[] file, Consumer<JSONObject> success, Runnable done) {
-        if (busy || a.journal != journal) { done.run(); return; }
+    private void request(String path, JSONObject data, Consumer<JSONObject> success) {
+        if (busy || a.journal != journal) return;
         busy = true;
         a.toast(a.getString(R.string.te_wait));
         Sync.worker.execute(() -> {
             try {
-                JSONObject result = new MobileApi(journal.config()).topic(path, data, file);
+                JSONObject result = new MobileApi(journal.config()).topic(path, data, null);
                 a.runOnUiThread(() -> {
                     busy = false;
-                    done.run();
                     if (!a.isDestroyed() && !a.isFinishing() && a.journal == journal) success.accept(result);
                 });
             } catch (Exception failure) {
                 a.runOnUiThread(() -> {
                     busy = false;
-                    done.run();
                     if (a.isDestroyed()) return;
                     int code = failure instanceof MobileApi.Failure e ? e.status : 0;
                     a.toast(code == 403 ? a.getString(R.string.te_denied)
@@ -83,13 +77,15 @@ final class TopicEditor {
         for (String kind : new String[]{"#food","#place","#contact"})
             a.grow(tools, a.soft(kind, () -> TopicWizard.show(a, description, kind)));
         details.addView(tools);
+        details.addView(a.soft(a.getString(R.string.scan_code), () -> a.topicFiles.scan(description, false, false)));
         EditText tags = a.input(details, a.getString(R.string.te_tags), f.optString("tags"), true);
         EditText days = a.input(details, a.getString(R.string.te_days), f.isNull("days") ? "" : f.optString("days"), false);
         days.setInputType(InputType.TYPE_CLASS_NUMBER);
+        CheckBox attach = draft ? a.check(body, a.getString(R.string.pick_file), false) : null;
         if (data.optBoolean("upload")) {
             a.info(body, a.getString(R.string.te_upload));
-            a.pair(body, a.soft(a.getString(R.string.te_file), () -> a.topicFiles.pick(this, false)),
-                    a.soft(a.getString(R.string.te_camera), () -> a.topicFiles.pick(this, true)));
+            a.pair(body, a.soft(a.getString(R.string.te_file), () -> a.topicFiles.pick(id, null, false)),
+                    a.soft(a.getString(R.string.te_camera), () -> a.topicFiles.pick(id, null, true)));
         }
         Button remove = a.button(a.getString(R.string.te_remove), 0xffffece9, Screen.RED, () -> {});
         if (data.optBoolean("delete")) body.addView(remove);
@@ -112,18 +108,20 @@ final class TopicEditor {
                 a.catalog = new Catalog(journal.catalog());
                 d.dismiss();
                 a.show(MainActivity.TOPICS);
+                if (attach.isChecked()) a.topicFiles.choose(id, null);
                 if (journal.config().optBoolean("auto")) SyncJob.schedule(a);
             } else {
                 set(change, "fields", fields);
-                request("edit", change, null, result -> saved(d, R.string.te_saved));
+                request("edit", change, result -> saved(d, R.string.te_saved));
             }
         });
         remove.setOnClickListener(v -> a.confirm(a.getString(R.string.te_confirm) + "\n" + f.optString("name"), () -> {
+            if (journal.photos().has(id)) { a.toast(a.getString(R.string.te_pending)); return; }
             for (Journal.Pending pending : journal.pending()) if (id.equals(pending.topic)) {
                 a.toast(a.getString(R.string.te_pending)); return;
             }
             request("delete", obj("id", Long.parseLong(id), "revision", data.optString("revision")),
-                    null, result -> saved(dialog, R.string.te_deleted));
+                    result -> saved(dialog, R.string.te_deleted));
         }));
     }
 

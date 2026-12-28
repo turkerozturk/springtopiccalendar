@@ -1,10 +1,11 @@
 (() => {
     const nutrients = ["kcal", "fat", "carbohydrate", "protein", "fiber", "sodium", "fat_saturated", "sugar"];
-    const keys = [...nutrients, "default", "price", "price-date"];
+    const keys = [...nutrients, "default", "price", "price-date", "barcode"];
     const numeric = /^(?:\d+(?:[.,]\d*)?|[.,]\d+)$/;
     const marked = text => /^#food[ \t]*(?:\r?\n|$)/i.test(text);
 
     function valid(key, value) {
+        if (key === "barcode") return /^[A-Za-z0-9._+/-]{1,128}$/.test(value);
         if (key !== "price-date") return numeric.test(value) && Number.isFinite(Number(value.replace(",", ".")));
         if (value === "0000-00-00") return true;
         const date = new Date(value + "T00:00:00Z");
@@ -47,6 +48,10 @@
             if (typeof fields[key] !== "string") continue;
             const value = fields[key].trim();
             if (value === (state.values[key] ?? "")) continue;
+            if (key === "barcode" && !value) {
+                state.lines[state.slots[key].line] = null;
+                continue;
+            }
             const output = value || (key === "price-date" ? "0000-00-00" : "0");
             if (!valid(key, output)) throw new Error(key);
             const slot = state.slots[key];
@@ -54,7 +59,7 @@
             else extra.push(key + " " + output);
         }
         state.lines.splice(state.end, 0, ...extra);
-        return state.lines.join(state.newline);
+        return state.lines.filter(line => line !== null).join(state.newline);
     }
 
     if (typeof document === "undefined") { module.exports = { read, apply }; return; }

@@ -35,12 +35,13 @@ public final class SyncJob extends JobService {
                     Journal journal = new Journal(store, id);
                     TimerBook watches = new TimerBook(journal);
                     if (!journal.config().optBoolean("auto")
-                            || (journal.pending().isEmpty() && (!watches.automatic() || watches.waiting() == 0))) continue;
+                            || (journal.pendingCount() == 0 && (!watches.automatic() || watches.waiting() == 0))) continue;
                     try {
                         long previous = journal.clock().optLong("since");
                         Sync.run(journal, false, false, stop::get);
                         if (id.equals(Journal.active(store)) && previous != journal.clock().optLong("since"))
                             IdleAlarm.reschedule(this);
+                        if (journal.photos().retryPending()) retry = true;
                         for (Journal.Pending item : journal.pending()) {
                             if (!item.slot.has("conflict") && !item.slot.has("rejected")) retry = true;
                         }

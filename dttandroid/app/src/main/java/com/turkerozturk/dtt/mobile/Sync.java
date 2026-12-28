@@ -47,26 +47,39 @@ final class Sync {
         JSONObject problem = null;
         JSONObject drafts = journal.drafts();
         java.util.Map<String, Long> resolved = new java.util.LinkedHashMap<>();
-        // Do not publish a cancelled picker or an unfinished form. Send only topics with saved entries.
+        // A confirmed topic upload can publish a draft even if it has no daily entries.
+        var pendingDrafts = new java.util.LinkedHashMap<String, Journal.Pending>();
         for (Journal.Pending item : journal.pending()) {
-            if (!drafts.has(item.topic) || resolved.containsKey(item.topic)) continue;
+            if (drafts.has(item.topic)) pendingDrafts.putIfAbsent(item.topic, item);
+        }
+        TopicOutbox photos = journal.photos();
+        var queued = photos.list();
+        for (JSONObject file : queued) {
+            String local = file.optString("topic");
+            if (drafts.has(local)) pendingDrafts.putIfAbsent(local, null);
+        }
+        for (var pair : pendingDrafts.entrySet()) {
+            String local = pair.getKey();
+            Journal.Pending item = pair.getValue();
             if (stopped.getAsBoolean()) throw new IOException();
             try {
-                resolved.put(item.topic, api.createTopic(journal.sending(item.topic, true)));
+                resolved.put(local, api.createTopic(journal.sending(local, true)));
             } catch (MobileApi.Failure e) {
-                if (e.status == 400 || e.status == 403 || e.status == 404 || e.status == 409)
-                    journal.sending(item.topic, false);
                 if (e.status == 401 || e.status == 412 || e.status >= 500) throw e;
                 problem = SyncStatus.failure(e);
-                if (e.status == 409 || e.status == 400 || e.status == 403 || e.status == 404) {
-                    // Keep the queue available for an explicit choice, even for a previous day.
-                    JSONObject edit = item.slot.optJSONArray("queue").optJSONObject(0);
-                    journal.rejected(obj("operation", edit.optString("operation"),
-                            "date", item.date, "topicId", item.topic), problem);
+                set(problem, "topic", local);
+                if (e.status == 400 || e.status == 403 || e.status == 404 || e.status == 409) {
+                    journal.sending(local, false);
+                    for (JSONObject file : queued) if (local.equals(file.optString("topic")))
+                        photos.problem(file.optString("operation"), problem);
+                    if (item != null) {
+                        JSONObject edit = item.slot.optJSONArray("queue").optJSONObject(0);
+                        journal.rejected(obj("operation", edit.optString("operation"),
+                                "date", item.date, "topicId", local), problem);
+                        set(problem, "date", item.date);
+                    }
                     refreshCatalog = true;
                 }
-                set(problem, "date", item.date);
-                set(problem, "topic", item.topic);
             }
         }
         JSONObject cached = journal.catalog();
@@ -112,8 +125,23 @@ final class Sync {
                 phone.follow(web, expected, System.currentTimeMillis());
             } catch (IOException ignored) { /* Receipts are durable. The foreground poll will retry. */ }
         }
-        int remaining = journal.pending().size();
-        JSONObject result = obj("at", System.currentTimeMillis(), "sentCount", upload.saved, "pendingCount", remaining);
+        int sent = upload.saved;
+        for (JSONObject file : photos.list()) {
+            if (stopped.getAsBoolean()) throw new IOException();
+            if (sent >= MAX_BATCH) break;
+            if (file.optString("topic").startsWith("-")) continue;
+            try {
+                if (photos.send(file, (meta, bytes) -> api.topic("upload", meta, bytes).optLong("id"))) sent++;
+            } catch (MobileApi.Failure e) {
+                if (e.status == 401 || e.status == 412 || e.status >= 500) throw e;
+                JSONObject reason = SyncStatus.failure(e);
+                set(reason, "topic", file.optString("topic"));
+                photos.problem(file.optString("operation"), reason);
+                if (problem == null) problem = reason;
+            }
+        }
+        int remaining = journal.pendingCount();
+        JSONObject result = obj("at", System.currentTimeMillis(), "sentCount", sent, "pendingCount", remaining);
         if (watches.waiting() > 0) set(result, "pendingWatches", watches.waiting());
         if (problem != null) set(result, "problem", problem);
         vault.put("sync/" + journal.profile, result);

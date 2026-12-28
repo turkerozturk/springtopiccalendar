@@ -43,6 +43,9 @@ final class Journal {
         vault.put("picker/" + profile, obj("titles", titles, "prefix", prefix, "category", category, "food", food));
     }
 
+    TopicOutbox photos() { return new TopicOutbox(this); }
+    int pendingCount() { return pending().size() + photos().list().size(); }
+
     JSONObject drafts() { return vault.get("drafts/" + profile); }
 
     String draft(String title) {
@@ -100,7 +103,7 @@ final class Journal {
     }
 
     // A picker or document provider may stay open while a job resolves the provisional ID.
-    private String canonical(String topic) {
+    String canonical(String topic) {
         if (!topic.startsWith("-")) return topic;
         String real = vault.get("aliases/" + profile).optString(topic);
         if (!real.isEmpty()) return real;

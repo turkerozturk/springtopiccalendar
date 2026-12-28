@@ -30,6 +30,7 @@ final class TopicWizard {
         }
         food = kind.equals("#food");
         for (String k : food ? FOOD : PLACE) values.put(k, "");
+        if (food) values.put("barcode", "");
         while (end < lines.size() && !lines.get(end).trim().isEmpty()) {
             String line = lines.get(end);
             var match = FIELD.matcher(line);
@@ -55,8 +56,10 @@ final class TopicWizard {
         for (String k : values.keySet()) {
             String v = input.get(k);
             if (values.get(k).equals(v)) continue;
-            if (food && v.isEmpty()) v = "0";
-            if (!v.isEmpty()) {
+            if (k.equals("barcode")) {
+                if (!v.matches("[A-Za-z0-9._+/-]{0,128}")) throw new IllegalArgumentException();
+            } else if (food && v.isEmpty()) v = "0";
+            else if (!v.isEmpty()) {
                 if (!v.matches("[+-]?(?:[0-9]+(?:[.,][0-9]+)?|[.,][0-9]+)")) throw new IllegalArgumentException();
                 double number = Double.parseDouble(v.replace(',','.'));
                 if (!Double.isFinite(number) || food && number < 0 ||
@@ -92,8 +95,10 @@ final class TopicWizard {
         if (wizard.food) a.info(panel, a.getString(R.string.te_food));
         Map<String,EditText> inputs = new LinkedHashMap<>();
         for (String k : wizard.values.keySet())
-            inputs.put(k, a.input(panel, a.getString(labels[inputs.size()]), wizard.values.get(k), false));
-        if (!wizard.food) {
+            inputs.put(k, a.input(panel, a.getString(k.equals("barcode") ? R.string.pic_barcode : labels[inputs.size()]), wizard.values.get(k), false));
+        if (wizard.food) {
+            panel.addView(a.soft(a.getString(R.string.scan_code), () -> a.topicFiles.scan(inputs.get("barcode"), true, false)));
+        } else {
             EditText lat = inputs.get("latitude"), lon = inputs.get("longitude");
             a.gps.cancelOnDetach(lat);
             panel.addView(a.soft(a.getString(R.string.gps_add), () -> a.gps.capture(lat, fix -> {

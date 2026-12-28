@@ -1,18 +1,12 @@
 package com.turkerozturk.dtt.mobile;
 
 import android.app.AlertDialog;
-import android.content.Intent;
-import android.database.Cursor;
-import android.net.Uri;
-import android.os.Bundle;
-import android.provider.OpenableColumns;
 import android.text.InputType;
 import android.view.View;
 import android.widget.*;
 
 import org.json.JSONObject;
 
-import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -22,25 +16,12 @@ import static com.turkerozturk.dtt.mobile.Json.*;
 import static com.turkerozturk.dtt.mobile.Screen.*;
 
 final class Entries {
-    private static final int PICK_FILE = 51;
     private final String[] states;
     private final MainActivity a;
-    private String fileProfile, fileTopic, fileDay;
 
-    Entries(MainActivity activity, Bundle saved) {
+    Entries(MainActivity activity) {
         a = activity;
         states = new String[]{a.getString(R.string.state_open), a.getString(R.string.state_done), a.getString(R.string.state_warning)};
-        if (saved != null) {
-            fileProfile = saved.getString("profile");
-            fileTopic = saved.getString("topic");
-            fileDay = saved.getString("date");
-        }
-    }
-
-    void saveState(Bundle state) {
-        state.putString("profile", fileProfile);
-        state.putString("topic", fileTopic);
-        state.putString("date", fileDay);
     }
 
     String name(String id) {
@@ -77,7 +58,7 @@ final class Entries {
         a.gap(actions, 5);
         a.grow(actions, a.primary(a.getString(R.string.add_duration), () -> oneTopic(id, name)));
         a.gap(actions, 5);
-        a.grow(actions, a.soft(a.getString(R.string.add_file), () -> attach(date, id)));
+        a.grow(actions, a.soft(a.getString(R.string.add_file), () -> a.topicFiles.choose(id, date)));
         if (a.watches != null && !id.startsWith("-")) {
             Button watch = a.soft("⏱", () -> a.watches.choose(id));
             watch.setTextSize(19);
@@ -139,6 +120,7 @@ final class Entries {
                     notes.setVisibility(notes.getVisibility() == View.VISIBLE ? View.GONE : View.VISIBLE)), -1, -2);
         }
         a.gps.tools(notes, note);
+        notes.addView(a.soft(a.getString(R.string.scan_code), () -> a.topicFiles.scan(note, false, food)));
         body.addView(notes, -1, -2);
         EditText duration = a.input(body, a.getString(R.string.duration), Times.hms(before.optLong("seconds")), false);
         duration.setInputType(InputType.TYPE_CLASS_DATETIME | InputType.TYPE_DATETIME_VARIATION_TIME);
@@ -167,7 +149,7 @@ final class Entries {
             if (update.length() > 1 || value == null) j.edit(date, id, Journal.version(slot), update);
             dialog.dismiss();
             a.changed();
-            if (file.isChecked()) attach(date, id);
+            if (file.isChecked()) a.topicFiles.choose(id, date);
         });
         delete.setOnClickListener(v -> a.confirm(a.getString(R.string.delete_question, date), () -> {
             try {
@@ -242,6 +224,8 @@ final class Entries {
             a.grow(tools, create);
         }
         parent.addView(tools);
+        Button newFile = a.soft(a.getString(R.string.pic_new), () -> {});
+        if (dialog == null && entryPicker) parent.addView(newFile);
         TextView stats = a.info(parent, "");
         LinearLayout rows = a.column();
         parent.addView(rows);
@@ -285,7 +269,7 @@ final class Entries {
                 });
             }
 
-            void create() {
+            void create(boolean attach) {
                 String name = filter.getText().toString().trim();
                 if (name.isEmpty() || name.length() > 255 || name.chars().anyMatch(Character::isISOControl)) {
                     a.toast(a.getString(R.string.invalid_topic));
@@ -294,7 +278,10 @@ final class Entries {
                 a.confirm(a.getString(R.string.create_question, name), () -> {
                     String id = a.journal.draft(name);
                     a.catalog = new Catalog(a.journal.catalog());
-                    if (selected != null) {
+                    if (attach) {
+                        refresh(name);
+                        a.topicFiles.choose(id, null);
+                    } else if (selected != null) {
                         selected.add(id);
                         category = "";
                         label();
@@ -320,6 +307,7 @@ final class Entries {
                     if (Catalog.match(t, terms, prefix ? folded : "", titles, category)) matching.add(t);
                 }
                 create.setEnabled(!exact && !folded.isEmpty());
+                newFile.setVisibility(create.isEnabled() ? View.VISIBLE : View.GONE);
                 shown = 0;
                 rows.removeAllViews();
                 more();
@@ -341,6 +329,9 @@ final class Entries {
                             Button pencil = a.soft("✎", () -> new TopicEditor(a, t.id).open());
                             pencil.setContentDescription(a.getString(R.string.te_edit) + " " + t.title);
                             line.addView(pencil, a.dp(48), -2);
+                            Button clip = a.soft("📎", () -> a.topicFiles.choose(t.id, null));
+                            clip.setContentDescription(a.getString(R.string.pic_topic) + " " + t.title);
+                            line.addView(clip, a.dp(48), -2);
                         }
                         Button add = a.soft("＋", () -> {
                             if (dialog != null) dialog.dismiss();
@@ -379,7 +370,8 @@ final class Entries {
                 a.catalog.topics.keySet().stream().anyMatch(id -> id.startsWith("-")))) page.category = "";
         page.label();
         options.setOnClickListener(v -> page.settings());
-        create.setOnClickListener(v -> page.create());
+        create.setOnClickListener(v -> page.create(false));
+        newFile.setOnClickListener(v -> page.create(true));
         a.watch(filter, page::refresh);
         page.refresh("");
     }
@@ -443,48 +435,6 @@ final class Entries {
         });
     }
 
-    private void attach(String date, String topic) {
-        fileProfile = a.journal.profile;
-        fileDay = date;
-        fileTopic = topic;
-        a.startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
-                .setType("*/*").putExtra(Intent.EXTRA_LOCAL_ONLY, true), PICK_FILE);
-    }
-
-    void fileResult(int code, int result, Intent data) {
-        if (code != PICK_FILE || result != android.app.Activity.RESULT_OK || data == null
-                || data.getData() == null || fileProfile == null) return;
-        Uri uri = data.getData();
-        if (!"content".equals(uri.getScheme())) return;
-        Journal target = new Journal(a.vault, fileProfile);
-        String date = fileDay, topic = fileTopic;
-        a.toast(a.getString(R.string.copy_file));
-        Sync.worker.execute(() -> {
-            try {
-                String name = "attachment.bin";
-                try (Cursor cursor = a.getContentResolver().query(uri, new String[]{OpenableColumns.DISPLAY_NAME}, null, null, null)) {
-                    if (cursor != null && cursor.moveToFirst() && !cursor.isNull(0)) name = cursor.getString(0);
-                }
-                int limit = Math.min(8, target.config().optInt("limit", 8));
-                try (InputStream input = a.getContentResolver().openInputStream(uri)) {
-                    if (input == null || name.isEmpty() || name.length() > 255) throw new IllegalArgumentException();
-                    byte[] bytes = MobileApi.read(input, limit * 1024 * 1024);
-                    if (bytes.length == 0) throw new IllegalArgumentException();
-                    target.attach(date, topic, name, bytes);
-                }
-                if (target.config().optBoolean("auto")) SyncJob.schedule(a);
-                a.runOnUiThread(() -> {
-                    if (!a.isDestroyed() && target.profile.equals(a.journal.profile)) {
-                        a.toast(a.getString(R.string.file_saved));
-                        a.changed();
-                    }
-                });
-            } catch (Exception failure) {
-                a.runOnUiThread(() -> a.toast(a.getString(R.string.file_failed)));
-            }
-        });
-    }
-
     void pending() {
         LinearLayout header = a.card(a.content);
         a.title(header, a.getString(R.string.queue_title));
@@ -494,7 +444,8 @@ final class Entries {
         List<Journal.Pending> items = a.journal.pending();
         int watches = new TimerBook(a.journal).waiting();
         if (watches > 0) header.addView(a.soft(a.getString(R.string.watch_pending, watches), a.watches::open));
-        else if (items.isEmpty()) a.info(a.content, a.getString(R.string.empty_queue));
+        else if (items.isEmpty() && a.journal.photos().list().isEmpty()) a.info(a.content, a.getString(R.string.empty_queue));
+        a.topicFiles.pending();
         for (Journal.Pending item : items) {
             LinearLayout card = a.card(a.content);
             a.title(card, name(item.topic));

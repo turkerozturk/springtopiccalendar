@@ -75,6 +75,53 @@ public class OfflineUiTest {
         return filter;
     }
 
+    @Test @Config(sdk={26,27,35}) public void offlineTopicPhotoAndScanTools() throws Exception {
+        var vault = TestVault.fresh();
+        vault.put("active", obj("profile","home"));
+        vault.put("server/home",obj("zone","Europe/Istanbul","name","home"));
+        var controller = Robolectric.buildActivity(MainActivity.class).setup();
+        MainActivity a = controller.get();
+        a.show(MainActivity.TOPICS);
+        editor(a.root).setText("Cocoa");
+        click(a.root, a.getString(R.string.pic_new));
+        ok();
+        org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(100, java.util.concurrent.TimeUnit.MILLISECONDS);
+        View choice = dialog().getWindow().getDecorView();
+        assertNotNull(find(choice, a.getString(R.string.te_camera)));
+        assertTrue(a.journal.pending().isEmpty());
+        dialog().dismiss();
+        click(a.root,"📎");
+        assertNotNull(find(dialog().getWindow().getDecorView(),a.getString(R.string.te_file)));
+        dialog().dismiss();
+        click(a.root,"✎");
+        click(dialog().getWindow().getDecorView(), "#food");
+        View fields = dialog().getWindow().getDecorView();
+        assertNotNull(find(fields, a.getString(R.string.pic_barcode)));
+        click(fields, a.getString(R.string.scan_code));
+        assertNotNull(find(dialog().getWindow().getDecorView(), a.getString(R.string.scan_image)));
+        dialog().dismiss();
+        controller.pause().stop().destroy();
+    }
+
+    @Test public void photoCropUndoAndScale() {
+        var app = org.robolectric.RuntimeEnvironment.getApplication();
+        var source = android.graphics.Bitmap.createBitmap(800,400,android.graphics.Bitmap.Config.ARGB_8888);
+        var view = new PhotoEditor(app, source);
+        view.layout(0,0,400,400);
+        view.draw(new android.graphics.Canvas(android.graphics.Bitmap.createBitmap(400,400,android.graphics.Bitmap.Config.ARGB_8888)));
+        Object tool = ReflectionHelpers.getField(view, "tool");
+        for (Object option : tool.getClass().getEnumConstants()) {
+            ReflectionHelpers.setField(view,"tool",option);
+            view.onTouchEvent(android.view.MotionEvent.obtain(0,0,0,350,250,0));
+            view.onTouchEvent(android.view.MotionEvent.obtain(0,1,1,50,150,0));
+        }
+        assertEquals(600, view.render(2048).getWidth());
+        assertEquals(100, view.render(300).getHeight());
+        ReflectionHelpers.callInstanceMethod(view,"undo");
+        assertEquals(400, view.render(2048).getHeight());
+        assertEquals(800, source.getWidth());
+    }
+
     @Test @Config(sdk={26,27,35}) public void editOfflineDraftAndListGps() throws Exception {
         var vault = TestVault.fresh();
         vault.put("active", obj("profile", "home"));

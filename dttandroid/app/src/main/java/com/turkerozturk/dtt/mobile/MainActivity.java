@@ -56,7 +56,8 @@ public final class MainActivity extends Screen {
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
         IdleAlarm.channel(this);
-        editor = new Entries(this, state);
+        editor = new Entries(this);
+        topicFiles.restore(state);
         transfers = new Transfers(this, state);
         layouts = new FavoriteFiles(this, state);
         settings = new PreferencesPage(this);
@@ -153,7 +154,7 @@ public final class MainActivity extends Screen {
         if (food != null) food.flush();
         super.onSaveInstanceState(out);
         out.putInt("tab", tab);
-        editor.saveState(out);
+        topicFiles.save(out);
         transfers.saveState(out);
         layouts.saveState(out);
     }
@@ -161,7 +162,6 @@ public final class MainActivity extends Screen {
     @Override protected void onActivityResult(int code, int result, Intent data) {
         super.onActivityResult(code, result, data);
         topicFiles.result(code, result, data);
-        editor.fileResult(code, result, data);
         transfers.fileResult(code, result, data);
         layouts.result(code, result, data);
     }
@@ -408,7 +408,7 @@ public final class MainActivity extends Screen {
         }
         var display = getSharedPreferences("display", 0);
         compact = display.getBoolean("compact", false);
-        int pending = journal.pending().size();
+        int pending = journal.pendingCount();
         Button toggle = button(compact ? "⌄" : "⌃", DEEP, PAPER, () -> {
             display.edit().putBoolean("compact", !compact).apply();
             show(TODAY);
@@ -577,7 +577,7 @@ public final class MainActivity extends Screen {
             } catch (Exception failure) {
                 message = SyncStatus.failure(failure);
                 vault.put("sync/" + target.profile, message);
-                if (target.config().optBoolean("auto") && !target.pending().isEmpty()) SyncJob.schedule(this);
+                if (target.config().optBoolean("auto") && target.pendingCount() > 0) SyncJob.schedule(this);
             }
             JSONObject result = message;
             runOnUiThread(() -> {

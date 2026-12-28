@@ -42,9 +42,10 @@ final class MobileApi {
 
     static Failure error(int status, String path) {
         Issue reason = switch (status) {
-            case 401, 403 -> Issue.ACCESS_DENIED;
+            case 401 -> Issue.ACCESS_DENIED;
+            case 403 -> path.startsWith("topic/") ? Issue.TOPIC_PERMISSION : Issue.ACCESS_DENIED;
             case 404 -> switch (path) {
-                case "apply", "file" -> Issue.MISSING_TOPIC;
+                case "apply", "file", "topic/upload" -> Issue.MISSING_TOPIC;
                 default -> Issue.MISSING_API;
             };
             case 409 -> Issue.CONFLICT;
