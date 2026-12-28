@@ -41,6 +41,7 @@
                               placeholder="Entry note" style="min-width:0; resize:none;"></textarea>
                     <button class="btn btn-primary" type="submit" id="tracker-cell-note-save">Save</button>
                 </div>
+                <div th:replace="~{fragments/gps :: tools('tracker-cell-note')}"></div>
                 <div class="tracker-cell-actions gap-1 mt-2">
                     <button class="btn btn-sm btn-outline-secondary" type="button" id="tracker-cell-note-newline">
                         New line

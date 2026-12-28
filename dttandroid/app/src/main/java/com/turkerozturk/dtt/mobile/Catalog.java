@@ -52,7 +52,10 @@ final class Catalog {
         }
         JSONObject drafts = data.optJSONObject("drafts");
         if (drafts != null) for (String id : Journal.keys(drafts)) {
-            if (id.startsWith("-")) topics.put(id, new Topic(id, drafts.optJSONObject(id).optString("name"), "Uncategorized"));
+            if (!id.startsWith("-")) continue;
+            JSONObject draft = drafts.optJSONObject(id), fields = draft.optJSONObject("fields");
+            String path = fields == null ? null : categories.get(fields.optString("categoryId"));
+            topics.put(id, new Topic(id, draft.optString("name"), path == null ? "Uncategorized" : path));
         }
     }
 

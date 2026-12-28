@@ -4,6 +4,24 @@ Android 8.0 ve üzeri telefon ve tabletler için çevrimdışı DailyTopicTracke
 Uygulamayı kullanmak için önce bir DTT sunucusundan konu listesini alın.
 Daha sonra internet ve bilgisayar kapalıyken de çalışabilirsiniz. **Not** sekmesini ilk bağlantıdan önce de kullanabilirsiniz.
 
+### Konum satırları, konu düzenleme ve konu ekleri
+
+**+ GPS** açık kaydın notunun sonuna tek ölçüm ekler. Ziyaret takibini açmanız gerekmez. Saat, ölçümü yapan cihazın yerel saatidir. Biçim yıl-gün-ay ve 24 saat düzenindedir.
+
+~~~text
+gpscoordinates: 2026-28-12 15:45:00 41.036900 28.985000
+~~~
+
+**Konumlar** düğmesi nottaki bu satırları listeler. Harita bağlantısını açtığınızda koordinatlar seçilen sağlayıcıya gider. Kaydı kaydedip eşitlediğinizde GPS satırı da diğer notlar gibi sunucuya gider. Webde yeni konum almak için tarayıcıya konum izni verin ve HTTPS veya localhost kullanın. Mevcut satırları okumak için konum izni gerekmez.
+
+Webde **Ayarlar → DTT Mobile · Konu izinleri** bölümünde düzenleme, ek yükleme ve silme ayrı ayrı açılır. İzinler ilk kurulumda kapalıdır ve aynı mobil API anahtarını kullanan bütün cihazlar için geçerlidir. Konu adıyla hızlı oluşturma eskisi gibi kullanılabilir. Şifresiz yerel HTTP kullanıyorsanız konu ayrıntıları, notlar ve ekler ağda açık olarak iletilir.
+
+- **Konular → ✎** ile konu formunu açın. Sunucuda bulunan konular için bağlantı gerekir. Kaydetmeden önce konu değiştiyse eski form reddedilir. Değişikliklerinizi kopyalayıp konuyu yeniden açın.
+- Henüz gönderilmeyen konuyu aynı düğmeyle çevrimdışı düzenleyebilirsiniz. İlk kaydı eşitlendiğinde konu bilgileri de gönderilir. Ek alanlar için sunucuda düzenleme izni gerekir. Aynı isimli başka bir konu bulunursa ayrıntılar onun üzerine yazılmaz. Gönderim sonucu belirsizse tekrar eşitleyin.
+- Açıklama düz metin olarak düzenlenir. Markdown metni ve sihirbazların tanımadığı satırlar korunur. Kategori, etiketler (her satırda bir tane) ve tahmin günleri düzenlenebilir. #food için 100 gramdaki besinler, #place için enlem, boylam ve yarıçap, #contact için kişi notları girilebilir.
+- Mevcut konunun formundan dosya seçin veya telefonun kamera uygulamasıyla fotoğraf çekin. Görselleri önizleyebilir, yüklemeden kaldırabilirsiniz. Diğer dosyaların adı ve boyutu gösterilir. Her yükleme ayrıca onaylanır ve konu formundan bağımsızdır. Bağlantı gerekir. Boyut sınırı sunucu limiti ve en fazla 8 MiB. Konu eki çevrimdışı kuyruğa girmez.
+- Silme kalıcıdır. Kaydı, eki veya korunan bağlantıları bulunan konular için silme isteği reddedilir. Diğer cihazlardaki bekleyen kayıtları silmeden önce eşitleyin.
+
 ### Mekân ziyaretleri (isteğe bağlı)
 
 1. Sunucu ile uygulamayı güncelleyin. Webde Taksim gibi bir konunun açıklamasını #place ile başlatın. Mekân düzenleyicisinde koordinatları ve gerekirse yarıçapı kaydedin.

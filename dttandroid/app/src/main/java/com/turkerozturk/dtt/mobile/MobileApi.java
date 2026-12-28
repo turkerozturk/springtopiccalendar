@@ -164,8 +164,12 @@ final class MobileApi {
         return parse(request(file == null ? "apply" : "file", change, file, sharedIdle));
     }
 
+    JSONObject topic(String path, JSONObject body, byte[] file) throws IOException {
+        return parse(request("topic/" + path, body, file));
+    }
+
     long createTopic(JSONObject draft) throws IOException {
-        long id = parse(request("topic", draft, null)).optLong("id");
+        long id = parse(request(draft.has("fields") ? "topic/draft" : "topic", draft, null)).optLong("id");
         if (id <= 0) throw new Failure(0, Issue.UNEXPECTED_API);
         return id;
     }

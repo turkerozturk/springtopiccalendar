@@ -1,0 +1,8 @@
+<div xmlns:th="http://www.thymeleaf.org" th:fragment="tools(target)" class="my-1"
+     th:data-gps-note="${target}" th:data-error="#{mobile.gps_error}" th:data-https="#{mobile.gps_https}"
+     th:data-wait="#{mobile.gps_wait}" th:data-empty="#{mobile.gps_empty}">
+    <button type="button" class="btn btn-sm btn-outline-secondary" data-add th:text="#{mobile.gps_add}"></button>
+    <button type="button" class="btn btn-sm btn-outline-secondary" data-list aria-expanded="false" th:text="#{mobile.gps_list}"></button>
+    <small role="status"></small>
+    <div hidden class="small overflow-auto text-break" style="max-height:12rem" data-points></div>
+</div>

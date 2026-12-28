@@ -25,6 +25,7 @@
     <link rel="stylesheet" type="text/css" href="/webjars/easymde/2.18.0/dist/easymde.min.css">
 
 
+    <script defer th:src="@{/js/gps-notes.js}"></script>
     <script defer th:src="@{/js/entry-link-picker.js(v=2)}"></script>
     <script defer th:src="@{/js/display-date.js}"></script>
     <script defer th:src="@{/js/entry-duration-preview.js(v=4)}"></script>
@@ -229,6 +230,7 @@
         <div class="mb-2">
             <label for="note_content" class="form-label mb-1">Note</label>
             <div th:replace="~{fragments/voice :: dictation('note_content')}"></div>
+            <div th:replace="~{fragments/gps :: tools('note_content')}"></div>
             <textarea th:field="*{note.content}" id="note_content" rows="6" class="form-control"
                       th:attr="tabindex=${nativeEntryDate ? null : 10}"></textarea>
         </div>

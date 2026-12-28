@@ -46,6 +46,8 @@ public final class MainActivity extends Screen {
     private String todayQuery = "";
     Journal journal;
     Catalog catalog;
+    final GpsNote gps = new GpsNote(this);
+    final TopicFiles topicFiles = new TopicFiles(this);
     Entries editor;
     private PreferencesPage settings;
     private final SamsungSteps steps = new SamsungSteps();
@@ -158,6 +160,7 @@ public final class MainActivity extends Screen {
 
     @Override protected void onActivityResult(int code, int result, Intent data) {
         super.onActivityResult(code, result, data);
+        topicFiles.result(code, result, data);
         editor.fileResult(code, result, data);
         transfers.fileResult(code, result, data);
         layouts.result(code, result, data);
@@ -184,6 +187,7 @@ public final class MainActivity extends Screen {
 
     @Override public void onRequestPermissionsResult(int code, String[] permissions, int[] results) {
         super.onRequestPermissionsResult(code, permissions, results);
+        gps.permission(code);
         if (code == SamsungSteps.REQUEST || code == VisitSettings.REQUEST) {
             if (tab == SETTINGS) show(SETTINGS);
         } else if (code == 77) {
@@ -195,6 +199,7 @@ public final class MainActivity extends Screen {
     }
 
     @Override protected void onStop() {
+        gps.stop(false);
         VisitService.hidden();
         super.onStop();
     }

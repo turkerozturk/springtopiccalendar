@@ -99,6 +99,16 @@
             </div>
             <button type="submit" class="btn btn-sm btn-primary">Save date format</button>
         </form>
+        <form id="mobile-topics" class="border rounded p-3 my-3" th:action="@{/settings/mobile-topics}" method="post">
+            <fieldset>
+                <legend class="h5" th:text="#{mobile.perms}"></legend>
+                <p class="small" th:text="#{mobile.scope}"></p>
+                <label class="d-block"><input type="checkbox" name="edit" th:checked="${mobileEdit}"> <span th:text="#{mobile.edit}"></span></label>
+                <label class="d-block"><input type="checkbox" name="upload" th:checked="${mobileUpload}"> <span th:text="#{mobile.upload}"></span></label>
+                <label class="d-block"><input type="checkbox" name="delete" th:checked="${mobileDelete}"> <span th:text="#{mobile.delete}"></span></label>
+                <button class="btn btn-sm btn-primary mt-2" th:text="#{mobile.save}"></button>
+            </fieldset>
+        </form>
         <a class="btn btn-sm btn-outline-secondary my-2" th:href="@{/settings/voice}">Voice and countdown messages</a>
         <form id="timer-day-boundary" class="d-flex flex-wrap align-items-end gap-2 my-3"
               th:action="@{/settings/timer-day-boundary}" method="post">

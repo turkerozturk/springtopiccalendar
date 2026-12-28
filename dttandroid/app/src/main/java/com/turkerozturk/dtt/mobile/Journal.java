@@ -67,6 +67,38 @@ final class Journal {
         return result[0];
     }
 
+    void changeDraft(String id, String operation, JSONObject fields, boolean rich) {
+        vault.atomic(() -> {
+            JSONObject all = drafts(), old = all.optJSONObject(id);
+            if (old == null || !operation.equals(old.optString("operation")) || old.optBoolean("sending"))
+                throw Issue.EDIT_CHANGED.state();
+            String name = fields.optString("name").trim();
+            if (name.isEmpty() || name.length() > 255 || name.chars().anyMatch(Character::isISOControl))
+                throw new IllegalArgumentException();
+            for (String other : keys(all)) if (!other.equals(id) &&
+                    name.equalsIgnoreCase(all.optJSONObject(other).optString("name"))) throw Issue.EDIT_CHANGED.state();
+            JSONObject draft = obj("name", name, "operation", UUID.randomUUID().toString());
+            if (rich) set(draft, "fields", fields);
+            set(all, id, draft);
+            vault.put("drafts/" + profile, all);
+        });
+    }
+
+    // Freeze the exact payload before I/O. A lost acknowledgement must retry the same UUID.
+    JSONObject sending(String id, boolean sending) {
+        JSONObject copy = obj();
+        vault.atomic(() -> {
+            JSONObject all = drafts(), draft = all.optJSONObject(id);
+            if (draft == null) throw Issue.EDIT_CHANGED.state();
+            set(draft, "sending", sending);
+            vault.put("drafts/" + profile, all);
+            set(copy, "operation", draft.optString("operation"));
+            String key = draft.has("fields") ? "fields" : "name";
+            set(copy, key, draft.opt(key));
+        });
+        return copy;
+    }
+
     // A picker or document provider may stay open while a job resolves the provisional ID.
     private String canonical(String topic) {
         if (!topic.startsWith("-")) return topic;

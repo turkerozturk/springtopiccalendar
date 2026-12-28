@@ -138,6 +138,7 @@ final class Entries {
             body.addView(a.soft(a.getString(R.string.food_edit_note), () ->
                     notes.setVisibility(notes.getVisibility() == View.VISIBLE ? View.GONE : View.VISIBLE)), -1, -2);
         }
+        a.gps.tools(notes, note);
         body.addView(notes, -1, -2);
         EditText duration = a.input(body, a.getString(R.string.duration), Times.hms(before.optLong("seconds")), false);
         duration.setInputType(InputType.TYPE_CLASS_DATETIME | InputType.TYPE_DATETIME_VARIATION_TIME);
@@ -336,6 +337,11 @@ final class Entries {
                     label.addView(a.text(t.path + "  ·  " + tag, 12, SUB, false));
                     a.grow(line, label);
                     if (selected == null) {
+                        if (dialog == null) {
+                            Button pencil = a.soft("✎", () -> new TopicEditor(a, t.id).open());
+                            pencil.setContentDescription(a.getString(R.string.te_edit) + " " + t.title);
+                            line.addView(pencil, a.dp(48), -2);
+                        }
                         Button add = a.soft("＋", () -> {
                             if (dialog != null) dialog.dismiss();
                             if (choose == null) edit(t.id, a.journal.today());

@@ -68,6 +68,24 @@ class MobileSyncTest {
         id = service.identity();
     }
 
+    @Test void mobileTopicWritesAreDisabledByDefaultAndBoundToDatabase() {
+        var disabled = new com.turkerozturk.dtt.helper.SettingHelper(null, null) {
+            @Override public Boolean getBoolean(String key, Boolean fallback) { return fallback; }
+        };
+        var editor = new MobileTopicEditor(db, disabled, null, null, null, null, null, null, service, null);
+        var edit = new MobileTopicEditor.Edit(1, "old", null);
+        assertEquals(HttpStatus.FORBIDDEN, assertThrows(ResponseStatusException.class,
+                () -> editor.details(id, 1)).getStatusCode());
+        assertEquals(HttpStatus.FORBIDDEN, assertThrows(ResponseStatusException.class,
+                () -> editor.edit(id, edit)).getStatusCode());
+        assertEquals(HttpStatus.FORBIDDEN, assertThrows(ResponseStatusException.class,
+                () -> editor.delete(id, edit)).getStatusCode());
+        assertEquals(HttpStatus.FORBIDDEN, assertThrows(ResponseStatusException.class,
+                () -> editor.upload(id, "", null)).getStatusCode());
+        assertEquals(HttpStatus.PRECONDITION_FAILED, assertThrows(ResponseStatusException.class,
+                () -> editor.delete("wrong", edit)).getStatusCode());
+    }
+
     @Test void independentTransfersRemainPrivateToOneDatabase() throws Exception {
         var store = new TransferStore(service, new AttachmentSettings(null, null) {
             @Override public String directory() { return dir.resolve("store").toString(); }

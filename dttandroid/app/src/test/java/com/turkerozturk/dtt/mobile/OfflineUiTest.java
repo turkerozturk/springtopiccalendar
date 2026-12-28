@@ -75,6 +75,50 @@ public class OfflineUiTest {
         return filter;
     }
 
+    @Test @Config(sdk={26,27,35}) public void editOfflineDraftAndListGps() throws Exception {
+        var vault = TestVault.fresh();
+        vault.put("active", obj("profile", "home"));
+        vault.put("server/home", obj("zone", "Europe/Istanbul", "name", "home"));
+        Journal j = new Journal(vault,"home");
+        String id = j.draft("draft");
+        j.edit(j.today(), id, "new", obj("kind","SET","note","gpscoordinates: 2026-28-12 15:45:00 41.000000 29.000000"));
+        var controller = Robolectric.buildActivity(MainActivity.class).setup();
+        MainActivity a = controller.get();
+        a.show(MainActivity.TOPICS);
+        click(a.root, "✎");
+        AlertDialog outer = dialog();
+        View form = outer.getWindow().getDecorView();
+        ((EditText)find(form, "draft")).setText("New name");
+        click(form, "#place");
+        ok();
+        outer.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+        assertEquals("#place",j.drafts().optJSONObject(id).optJSONObject("fields").optString("description"));
+        assertEquals("New name",j.drafts().optJSONObject(id).optString("name"));
+        a.editor.edit(id,j.today());
+        View entry = dialog().getWindow().getDecorView();
+        var app = org.robolectric.RuntimeEnvironment.getApplication();
+        org.robolectric.Shadows.shadowOf(app).grantPermissions(android.Manifest.permission.ACCESS_FINE_LOCATION,
+                android.Manifest.permission.ACCESS_COARSE_LOCATION);
+        var lm = a.getSystemService(android.location.LocationManager.class);
+        org.robolectric.Shadows.shadowOf(lm).setProviderEnabled("gps", true);
+        settle();
+        assertTrue("permission",VisitService.permission(a));
+        assertTrue("location provider",lm.isProviderEnabled("gps"));
+        assertTrue("attached",editor(entry).isAttachedToWindow());
+        click(entry, a.getString(R.string.gps_add));
+        assertNotNull(ReflectionHelpers.getField(a.gps,"manager"));
+        var fix = new android.location.Location("gps");
+        fix.setElapsedRealtimeNanos(android.os.SystemClock.elapsedRealtimeNanos());
+        fix.setAccuracy(8);
+        fix.setLatitude(40.125);
+        fix.setLongitude(29.25);
+        a.gps.onLocationChanged(fix);
+        assertTrue(editor(entry).getText().toString(),editor(entry).getText().toString().endsWith("40.125000 29.250000"));
+        click(entry, a.getString(R.string.gps_list));
+        assertNotNull(find(dialog().getWindow().getDecorView(),"2026-28-12 15:45:00\n41.000000  29.000000"));
+        controller.pause().stop().destroy();
+    }
+
     @Test public void offlineEntryAndSplit() throws Exception {
         DeviceVault vault = TestVault.fresh();
         org.robolectric.RuntimeEnvironment.getApplication().getSharedPreferences("display", 0)

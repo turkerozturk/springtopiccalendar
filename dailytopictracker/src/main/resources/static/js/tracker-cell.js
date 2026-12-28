@@ -424,6 +424,7 @@
         const opened = { trigger, row, marker, cell: marker ? null : trigger, entryId, topicId,
             categoryId, localDate: dateLocal, noteReady: !entryId && !marker, originalNote: "",
             originalStatus: status, selectedStatus: status, pending: false, shown: false, closing: false, focusAtEnd: false };
+        editor.dispatchEvent(new Event("gps-reset"));
         active = opened;
         context.reset();
         dialog.dispatchEvent(new CustomEvent("tracker-topic-open", { detail: { topicId, title:

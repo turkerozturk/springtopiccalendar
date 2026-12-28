@@ -52,11 +52,13 @@ final class Sync {
             if (!drafts.has(item.topic) || resolved.containsKey(item.topic)) continue;
             if (stopped.getAsBoolean()) throw new IOException();
             try {
-                resolved.put(item.topic, api.createTopic(drafts.optJSONObject(item.topic)));
+                resolved.put(item.topic, api.createTopic(journal.sending(item.topic, true)));
             } catch (MobileApi.Failure e) {
-                if (e.status == 401 || e.status == 403 || e.status == 412 || e.status >= 500) throw e;
+                if (e.status == 400 || e.status == 403 || e.status == 404 || e.status == 409)
+                    journal.sending(item.topic, false);
+                if (e.status == 401 || e.status == 412 || e.status >= 500) throw e;
                 problem = SyncStatus.failure(e);
-                if (e.status == 409 || e.status == 400) {
+                if (e.status == 409 || e.status == 400 || e.status == 403 || e.status == 404) {
                     // Keep the queue available for an explicit choice, even for a previous day.
                     JSONObject edit = item.slot.optJSONArray("queue").optJSONObject(0);
                     journal.rejected(obj("operation", edit.optString("operation"),

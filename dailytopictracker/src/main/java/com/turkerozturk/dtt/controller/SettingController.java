@@ -60,10 +60,24 @@ public class SettingController {
     private final DateDisplay dateDisplay;
     private final AttachmentSettings attachmentSettings;
 
+    @PostMapping("/mobile-topics")
+    @Transactional
+    public String mobileTopics(@RequestParam(defaultValue = "false") boolean edit,
+                               @RequestParam(defaultValue = "false") boolean delete,
+                               @RequestParam(defaultValue = "false") boolean upload) {
+        settingService.setValue("mobile.topic.edit", Boolean.toString(edit));
+        settingService.setValue("mobile.topic.delete", Boolean.toString(delete));
+        settingService.setValue("mobile.topic.upload", Boolean.toString(upload));
+        return "redirect:/settings#mobile-topics";
+    }
+
     @GetMapping
     public String page(Model model) {
 
         model.addAttribute("settings", settingService.findAll());
+        model.addAttribute("mobileEdit", settingHelper.getBoolean("mobile.topic.edit", false));
+        model.addAttribute("mobileDelete", settingHelper.getBoolean("mobile.topic.delete", false));
+        model.addAttribute("mobileUpload", settingHelper.getBoolean("mobile.topic.upload", false));
         model.addAttribute("trackerPastShade", trackerAppearance.pastShade());
         model.addAttribute("trackerMaxShade", TrackerAppearance.MAX_SHADE);
         model.addAttribute("trackerPastColor", trackerAppearance.pastColor());
