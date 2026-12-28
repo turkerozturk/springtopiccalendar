@@ -4,6 +4,27 @@ Android 8.0 ve üzeri telefon ve tabletler için çevrimdışı DailyTopicTracke
 Uygulamayı kullanmak için önce bir DTT sunucusundan konu listesini alın.
 Daha sonra internet ve bilgisayar kapalıyken de çalışabilirsiniz. **Not** sekmesini ilk bağlantıdan önce de kullanabilirsiniz.
 
+### Mekân ziyaretleri (isteğe bağlı)
+
+1. Sunucu ile uygulamayı güncelleyin. Webde Taksim gibi bir konunun açıklamasını #place ile başlatın. Mekân düzenleyicisinde koordinatları ve gerekirse yarıçapı kaydedin.
+
+   ~~~text
+   #place
+   latitude: 41.0369
+   longitude: 28.9850
+   radius: 100
+   ~~~
+
+2. Telefonda konu listesini yenileyin. Mekân koordinatları konu kataloğuna dahildir. Konum izni vermeseniz de katalog eşitlenir. Şifresiz HTTP kullanıyorsanız aktarımda bu bilgilerin ve notların da okunabileceğini göz önünde bulundurun.
+3. **Ayarlar → Mekân ziyaretleri** bölümünde hassas konuma izin verin ve cihazın konumunu açın. Takip her telefonda ve sunucu profilinde başlangıçta kapalıdır. Yalnızca yanınızda taşıdığınız cihazda açın. İki telefon aynı ziyareti ayrı ayrı kaydedebilir.
+4. **Mekânlar ve takip ayarları** ile izlenecek konuları seçip takibi açın. Başlangıç değerleri 60 saniye, 100 m yarıçap ve en çok 50 m konum hatasıdır. Webdeki yarıçap telefon varsayılanının önüne geçer. Boşsa web haritası örnek olarak 100 m gösterir. Değişikliklerden sonra konuları yenileyin.
+5. Kısa ziyaretler için aralığı azaltabilirsiniz. Pil tasarrufu yalnızca ağ sağlayıcısını kullanır. Küçük bir alanda GPS ve daha düşük hata sınırı deneyin. İçerideki ilk güvenilir ölçüm giriş sayılır. Sınırda hata payı nedeniyle geçiş gecikebilir.
+6. DTT görünmediğinde devam etmek için arka plan seçeneğini açın ve bildirimlere izin verin. Takibi bildirimden veya ayarlardan durdurabilirsiniz. Konum kapalıysa, izin değiştiyse veya telefon yeniden başladıysa DTT’yi tekrar açıp durumu kontrol edin.
+
+Giriş ve çıkış ayrı ayrı sunucu saat dilimindeki ilgili güne kaydedilir. Zaman damgası yıl-gün-ay sırasındadır. Kesintisiz izlenen ziyarette çıkışın altına saat, dakika ve saniye olarak yaklaşık kalış süresi yazılır. Servis yeniden başlatılırsa veya uzun ölçüm boşluğu varsa süre yazılmaz. Bir ziyaret gece yarısını geçerse süre çıkış günündeki notta görünür. Etkinlik sayacı ve boşta geçen süre değişmez.
+
+Ziyaretler çevrimdışı kuyruğa alınır. Normal eşitlemede sunucu notunun başına eklenir ve durum Tamamlandı olur. İzlemeyi kapatmak sıradaki kayıtları silmez. Ham konum örnekleri kaydedilmez. DTT, ziyaret edilen konunun adını ve zamanını notta saklar.
+
 ### Dil ve güncelleme
 
 DTT Mobile 0.7.0 ilk açılışta İngilizce kullanır. **Settings → App language → Türkçe** ile dili değiştirebilirsiniz.

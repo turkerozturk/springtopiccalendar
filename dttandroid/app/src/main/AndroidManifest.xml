@@ -10,6 +10,12 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION"/>
+    <uses-feature android:name="android.hardware.location" android:required="false"/>
+    <uses-feature android:name="android.hardware.location.gps" android:required="false"/>
+    <uses-feature android:name="android.hardware.location.network" android:required="false"/>
     <application android:label="${appLabel}" android:icon="@drawable/ic_topic" android:theme="@style/AppTheme"
         android:allowBackup="false" android:fullBackupContent="false" android:dataExtractionRules="@xml/no_backup"
         android:usesCleartextTraffic="true" android:enableOnBackInvokedCallback="false"
@@ -43,6 +49,7 @@
         </receiver>
         <activity android:name=".SoundActivity" android:exported="false" android:windowSoftInputMode="adjustResize"
             android:configChanges="orientation|screenSize|smallestScreenSize|keyboardHidden" />
+        <service android:name=".VisitService" android:exported="false" android:foregroundServiceType="location"/>
         <service android:name=".SoundService" android:exported="false" android:foregroundServiceType="mediaPlayback"/>
         <service android:name=".SyncJob" android:permission="android.permission.BIND_JOB_SERVICE" android:exported="true"/>
     </application>

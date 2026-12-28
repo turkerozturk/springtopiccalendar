@@ -57,7 +57,7 @@ public class MobileController {
     private final ObjectMapper json;
     private final SettingHelper settings;
 
-    public record Info(int version, String database, String zone, LocalDate today, int maxFileMiB, IdleClock.Snapshot idle, boolean foodCatalog, boolean topicEmoji, boolean sharedIdle, boolean stopwatches) {}
+    public record Info(int version, String database, String zone, LocalDate today, int maxFileMiB, IdleClock.Snapshot idle, boolean foodCatalog, boolean topicEmoji, boolean sharedIdle, boolean stopwatches, boolean placeCatalog) {}
 
     // Spring's normal /error dispatch is behind the browser login page.
     @ExceptionHandler(ResponseStatusException.class)
@@ -67,12 +67,13 @@ public class MobileController {
 
     @GetMapping("/info")
     public Info info() {
-        return new Info(1, sync.identity(), zone.getZoneId().getId(), LocalDate.now(zone.getZoneId()), limit(), idle.snapshot(), true, true, true, true);
+        return new Info(1, sync.identity(), zone.getZoneId().getId(), LocalDate.now(zone.getZoneId()), limit(), idle.snapshot(), true, true, true, true, true);
     }
 
     public record Catalog(List<TopicCatalogController.Group> groups, List<TopicCatalogController.Category> categories,
                           List<TopicCatalogController.Topic> topics, Map<String, MobileFood> foods,
-                          Map<Character, String> mealLabels, Map<String, String> emoji) {}
+                          Map<Character, String> mealLabels, Map<String, String> emoji,
+                          Map<String, com.turkerozturk.dtt.helper.ContextTopic.Place> places) {}
 
     @GetMapping("/catalog")
     @Transactional(readOnly = true)
@@ -80,7 +81,7 @@ public class MobileController {
         sync.checkIdentity(database);
         var all = catalog.catalog();
         return new Catalog(all.groups(), all.categories(), all.topics(), sync.foods(),
-                FoodService.parseMealLabels(settings.get("customMealLabels", "")), sync.topicEmoji());
+                FoodService.parseMealLabels(settings.get("customMealLabels", "")), sync.topicEmoji(), sync.places());
     }
 
     @GetMapping("/day")

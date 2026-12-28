@@ -518,4 +518,27 @@
     <string name="watch_discard">Discard this local timer change? The server will keep its own record.</string>
     <string name="watch_upgrade">Update the DTT server for stopwatch sync. Pending timers stay on this phone.</string>
     <string name="watch_finished">This timer was already closed on the server. No time was added twice.</string>
+    <string name="geo_title">Place visits · Geofencing</string>
+    <string name="geo_failed">Place tracking stopped. Check location services and permissions.</string>
+    <string name="geo_permission">Allow precise location while using the app</string>
+    <string name="geo_location">Check device location settings</string>
+    <string name="geo_tracking">Monitoring selected places</string>
+    <string name="geo_wait">Enabled · Waiting for location service</string>
+    <string name="geo_stop">Stop monitoring</string>
+    <string name="geo_options">Places and tracking settings</string>
+    <string name="geo_hint">Optional. Entry and exit times become Done entry notes on sync. No route is stored. The first reliable fix inside counts as arrival. Gaps can hide visits. Reopen DTT after restarting your phone or enabling location.</string>
+    <string name="geo_empty">Refresh topics from an updated server. Use #place with latitude and longitude.</string>
+    <string name="geo_enable">Enable for this server on this phone</string>
+    <string name="geo_background">Continue with a notification when DTT is hidden</string>
+    <string name="geo_battery">Save battery · Network provider only, may miss small areas</string>
+    <string name="geo_interval">Requested interval in seconds (5–3600)</string>
+    <string name="geo_radius">Default radius in metres (10–50000)</string>
+    <string name="geo_accuracy">Maximum location error in metres (5–1000)</string>
+    <string name="geo_places">Select places to monitor. A radius in the web place editor overrides the default. Visits never consume idle or activity time.</string>
+    <string name="geo_last">Last arrival without recorded exit</string>
+    <string name="geo_select">Select at least one place.</string>
+    <string name="geo_filter">Filter places</string>
+    <string name="geo_wait_fix">Monitoring · Waiting for a fix</string>
+    <string name="geo_fix">Last fix ±%1$d m · %2$d s ago</string>
+    <string name="geo_poor">Ignored fix ±%1$d m · %2$d s ago</string>
 </resources>

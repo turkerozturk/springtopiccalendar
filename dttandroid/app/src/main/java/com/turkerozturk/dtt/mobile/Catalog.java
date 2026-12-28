@@ -24,13 +24,14 @@ final class Catalog {
     final Map<String,String> groups = new LinkedHashMap<>(), categories = new LinkedHashMap<>();
     final Map<String, Topic> topics = new LinkedHashMap<>();
     final Map<String, JSONObject> foods = new LinkedHashMap<>();
-    final JSONObject mealLabels, emoji;
+    final JSONObject mealLabels, emoji, places;
     final boolean foodCatalog;
     final long updated;
     final boolean unavailable;
     final String diagnostic;
 
     Catalog(JSONObject data) {
+        places = data.optJSONObject("places");
         emoji = data.optJSONObject("emoji");
         updated = data.optLong("at");
         diagnostic = data.optString("diagnostic");

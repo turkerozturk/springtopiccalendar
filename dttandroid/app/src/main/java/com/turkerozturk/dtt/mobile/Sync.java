@@ -69,13 +69,16 @@ final class Sync {
         }
         JSONObject cached = journal.catalog();
         if (refreshCatalog || !resolved.isEmpty() || !cached.has("topics")
+                || (info.optBoolean("placeCatalog") && !cached.has("places"))
                 || (info.optBoolean("foodCatalog") && !cached.has("foods"))
                 || (info.optBoolean("topicEmoji") && !cached.has("emoji"))) {
             JSONObject catalog = api.catalog();
-            if (info.optBoolean("foodCatalog") && catalog.optJSONObject("foods") == null)
+            if ((info.optBoolean("foodCatalog") && catalog.optJSONObject("foods") == null)
+                    || (info.optBoolean("placeCatalog") && catalog.optJSONObject("places") == null))
                 throw new MobileApi.Failure(0, Issue.CATALOG_INCOMPLETE);
             set(catalog, "at", System.currentTimeMillis());
             new CatalogCache(vault, journal.profile).replace(catalog);
+            Visits.catalogGeneration++;
             for (var pair : resolved.entrySet()) {
                 try { journal.resolveDraft(pair.getKey(), pair.getValue()); }
                 catch (IllegalStateException failure) {

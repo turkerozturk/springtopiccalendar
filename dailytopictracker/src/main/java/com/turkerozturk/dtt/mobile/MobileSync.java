@@ -39,7 +39,17 @@ public class MobileSync {
     private final ObjectMapper json;
     private final IdleClock idle;
 
-    public enum Kind { ADD, SET, DELETE, FILE, FOOD }
+    public enum Kind { ADD, SET, DELETE, FILE, FOOD, VISIT }
+
+    @Transactional(readOnly = true)
+    public Map<String, com.turkerozturk.dtt.helper.ContextTopic.Place> places() {
+        var places = new LinkedHashMap<String, com.turkerozturk.dtt.helper.ContextTopic.Place>();
+        db.query("SELECT id,description FROM topics WHERE ltrim(description) LIKE '#place%'", row -> {
+            var place = com.turkerozturk.dtt.helper.ContextTopic.place(row.getString(2));
+            if (place != null) places.put(row.getString(1), place);
+        });
+        return places;
+    }
     public record Change(String operation, long topicId, LocalDate date, String revision, Kind kind,
                          Integer status, String note, Long seconds, Long start, String filename) {}
     public record Item(long topicId, long id, int status, String note, long seconds, long count,
@@ -206,6 +216,15 @@ public class MobileSync {
             return new Reply(false, old.revision(), old, true);
         }
         String note = c.note();
+        if (c.kind() == Kind.VISIT) {
+            if (note == null || note.isBlank() || note.length() > 2048 || c.seconds() != null ||
+                    c.start() != null || c.filename() != null || c.status() != null ||
+                    !"place".equals(com.turkerozturk.dtt.helper.ContextTopic.kind(db.queryForObject(
+                            "SELECT description FROM topics WHERE id=?", String.class, c.topicId()))))
+                throw error(BAD_REQUEST);
+            if (old.note() != null && !old.note().isEmpty()) note += "\n" + old.note();
+            if (note.length() > 65536) throw error(BAD_REQUEST);
+        }
         if (c.kind() == Kind.FOOD) {
             if (c.seconds() != null || c.start() != null || c.filename() != null || c.status() != null ||
                     !MobileFood.marked(db.queryForObject("SELECT description FROM topics WHERE id=?", String.class, c.topicId())))
@@ -233,7 +252,7 @@ public class MobileSync {
                 db.update("INSERT INTO entry_time_intervals(entry_id,started_at,ended_at) VALUES (?,?,?)",
                         id, c.start(), intervalEnd);
             } else {
-                if (c.kind() == Kind.FOOD && old.id() == 0) db.update("UPDATE entries SET status=1 WHERE id=?", id);
+                if (c.kind() == Kind.VISIT || (c.kind() == Kind.FOOD && old.id() == 0)) db.update("UPDATE entries SET status=1 WHERE id=?", id);
                 if (c.status() != null) {
                     if (c.status() < 0 || c.status() > 2) throw error(BAD_REQUEST);
                     db.update("UPDATE entries SET status=? WHERE id=?", c.status(), id);

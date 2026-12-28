@@ -68,7 +68,80 @@
         });
     }
 
-    filterOptions(document.getElementById('categoryFilter'), document.getElementById('category'));
+    // Keep the native ID field for submission, draft restoration and the no-script fallback.
+    function categoryPicker() {
+        const select = document.getElementById("category");
+        const input = document.getElementById("categoryFilter");
+        const list = document.getElementById("categoryChoices");
+        const options = Array.from(select.options);
+        if (!options.length) return;
+        let active;
+        function close() {
+            input.value = select.selectedOptions[0]?.textContent ?? "";
+            list.hidden = true;
+            input.setAttribute("aria-expanded", "false");
+            input.removeAttribute("aria-activedescendant");
+            active = null;
+        }
+        function choose(row) {
+            select.selectedIndex = Number(row.dataset.index);
+            select.dispatchEvent(new Event("change", {bubbles:true}));
+            close();
+            input.select();
+        }
+        function highlight(row) {
+            if (!row) return;
+            active?.classList.remove("active");
+            active = row;
+            row.classList.add("active");
+            input.setAttribute("aria-activedescendant", row.id);
+            row.scrollIntoView({block:"nearest"});
+        }
+        function open(query) {
+            list.replaceChildren();
+            input.removeAttribute("aria-activedescendant");
+            active = null;
+            const term = fold(query.trim());
+            for (const option of options) {
+                if (!matches(fold(option.textContent), term)) continue;
+                const row = document.createElement("div");
+                row.id = "category-choice-" + option.index;
+                row.dataset.index = option.index;
+                row.className = "list-group-item list-group-item-action";
+                row.setAttribute("role", "option");
+                row.setAttribute("aria-selected", String(option.selected));
+                row.textContent = option.textContent;
+                list.append(row);
+            }
+            list.hidden = false;
+            input.setAttribute("aria-expanded", "true");
+            highlight((!term && list.querySelector('[aria-selected="true"]')) || list.firstElementChild);
+        }
+        select.hidden = true;
+        input.hidden = false;
+        document.querySelector('label[for="category"]').htmlFor = input.id;
+        close();
+        input.onfocus = () => { open(""); input.select(); };
+        input.onclick = () => {
+            if (list.hidden) open("");
+            if (input.value === select.selectedOptions[0]?.textContent) input.select();
+        };
+        input.oninput = () => open(input.value);
+        input.onblur = close;
+        list.onmousedown = e => e.preventDefault();
+        list.onclick = e => { if (e.target.dataset.index != null) choose(e.target); };
+        input.onkeydown = e => {
+            if (e.isComposing || !["ArrowDown","ArrowUp","Enter","Escape"].includes(e.key)) return;
+            e.preventDefault();
+            if (e.key === "Escape") { close(); input.select(); }
+            else if (list.hidden) open("");
+            else if (e.key === "Enter") { if (active) choose(active); }
+            else highlight(e.key === "ArrowDown" ? active?.nextElementSibling : active?.previousElementSibling);
+        };
+        select.addEventListener("change", close);
+        window.addEventListener("pageshow", close);
+    }
+    categoryPicker();
     const image = document.getElementById('imageFileName');
     if (image) {
         filterOptions(document.getElementById('imageFilter'), image);

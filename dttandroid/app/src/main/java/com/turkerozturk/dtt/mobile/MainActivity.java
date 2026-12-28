@@ -102,6 +102,7 @@ public final class MainActivity extends Screen {
         journal = next;
         clockPanel = paired() ? new ClockPanel(this, new PhoneClock(journal)) : null;
         watches = paired() ? new TimerPanel(this, journal) : null;
+        if (resumed) VisitService.resume(this, false);
     }
 
     boolean sharedIdle() { return clockPanel != null && clockPanel.shared(); }
@@ -168,6 +169,7 @@ public final class MainActivity extends Screen {
         try {
             resumed = true;
             if (!journal.profile.equals(Journal.active(vault))) bind();
+            else VisitService.resume(this, false);
             if (paired()) IdleAlarm.reschedule(this);
             if (watches != null) watches.resume();
             if (tab == TODAY || tab == SETTINGS || tab == QUEUE) show(tab);
@@ -182,7 +184,7 @@ public final class MainActivity extends Screen {
 
     @Override public void onRequestPermissionsResult(int code, String[] permissions, int[] results) {
         super.onRequestPermissionsResult(code, permissions, results);
-        if (code == SamsungSteps.REQUEST) {
+        if (code == SamsungSteps.REQUEST || code == VisitSettings.REQUEST) {
             if (tab == SETTINGS) show(SETTINGS);
         } else if (code == 77) {
             IdleAlarm.reschedule(this);
@@ -190,6 +192,11 @@ public final class MainActivity extends Screen {
                 toast(getString(R.string.notice_needed));
             }
         }
+    }
+
+    @Override protected void onStop() {
+        VisitService.hidden();
+        super.onStop();
     }
 
     @Override protected void onPause() {

@@ -68,6 +68,7 @@ final class PreferencesPage {
                 + " · " + (IdleAlarm.precise(a) ? a.getString(R.string.exact) : a.getString(R.string.inexact)));
         a.pair(panel, a.primary(a.getString(R.string.alarm_settings), this::alarm),
                 a.soft(a.getString(R.string.alarm_sound), this::soundSettings));
+        VisitSettings.render(a);
         SamsungSteps.settings(a);
         LinearLayout privacy = a.card(a.content);
         a.title(privacy, a.getString(R.string.security));
@@ -159,7 +160,7 @@ final class PreferencesPage {
                     if (!j.pending().isEmpty() || new TimerBook(j).waiting() > 0) return;
                     new CatalogCache(a.vault, id).clear();
                     Favorites.storage(a.vault, id).clear();
-                    for (String prefix : new String[]{"server/", "clock/", "sync/", "drafts/", "aliases/", "health/", "measurements/", "handoff/", "watches/", "last-clock/", "picker/", "food-plan/"}) a.vault.put(prefix + id, null);
+                    for (String prefix : new String[]{"server/", "clock/", "sync/", "drafts/", "aliases/", "health/", "measurements/", "handoff/", "watches/", "last-clock/", "picker/", "food-plan/", "geo/", "visits/"}) a.vault.put(prefix + id, null);
                     for (String row : a.vault.keys("day/" + id + "/")) a.vault.put(row, null);
                     if (Journal.active(a.vault).equals(id)) {
                         var remaining = a.vault.keys("server/");

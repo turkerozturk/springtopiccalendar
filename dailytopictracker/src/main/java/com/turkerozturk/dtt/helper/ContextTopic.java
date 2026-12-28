@@ -9,7 +9,7 @@ public final class ContextTopic {
     private ContextTopic() {}
 
     private static final Pattern FIELD = Pattern.compile(
-            "^\\s*(latitude|longitude)\\s*(?:[:=]\\s*|\\s+)(.*?)\\s*$", Pattern.CASE_INSENSITIVE);
+            "^\\s*(latitude|longitude|radius)\\s*(?:[:=]\\s*|\\s+)(.*?)\\s*$", Pattern.CASE_INSENSITIVE);
     private static final Pattern NUMBER = Pattern.compile("[+-]?(?:\\d+(?:[.,]\\d+)?|[.,]\\d+)");
 
     public static String kind(String description) {
@@ -30,7 +30,15 @@ public final class ContextTopic {
                 ? number.stripTrailingZeros().toPlainString() : null;
     }
 
+    public record Place(String latitude, String longitude, Integer radius) {}
+
     public static String mapsUrl(String description) {
+        Place p = place(description);
+        return p == null ? null : "https://www.google.com/maps/search/?api=1&query=" + p.latitude + "%2C" + p.longitude;
+    }
+
+    public static Place place(String description) {
+        Integer radius = null;
         if (!"place".equals(kind(description))) return null;
         String latitude = null, longitude = null;
         var lines = description.lines().skip(1).iterator();
@@ -39,11 +47,17 @@ public final class ContextTopic {
             if (line.isBlank()) break;
             var field = FIELD.matcher(line);
             if (!field.matches()) continue;
-            if ("latitude".equalsIgnoreCase(field.group(1))) {
+            if ("radius".equalsIgnoreCase(field.group(1))) {
+                String meters = field.group(2);
+                if (meters.matches("[0-9]{1,5}")) {
+                    int n = Integer.parseInt(meters);
+                    if (n >= 10 && n <= 50000) radius = n;
+                }
+            } else if ("latitude".equalsIgnoreCase(field.group(1))) {
                 if (latitude != null || (latitude = coordinate(field.group(2), 90)) == null) return null;
             } else if (longitude != null || (longitude = coordinate(field.group(2), 180)) == null) return null;
         }
         if (latitude == null || longitude == null) return null;
-        return "https://www.google.com/maps/search/?api=1&query=" + latitude + "%2C" + longitude;
+        return new Place(latitude, longitude, radius);
     }
 }

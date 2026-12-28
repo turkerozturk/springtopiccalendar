@@ -133,6 +133,13 @@ final class Journal {
                 exists = false;
                 continue;
             }
+            if ("VISIT".equals(kind)) {
+                String previous = value.optString("note");
+                set(value, "status", 1);
+                set(value, "note", edit.optString("note") + (previous.isEmpty() ? "" : "\n" + previous));
+                exists = true;
+                continue;
+            }
             if ("FOOD".equals(kind)) {
                 if (!exists) set(value, "status", 1);
                 set(value, "note", Food.append(value.optString("note"), edit.optString("note")));
@@ -407,6 +414,7 @@ final class Journal {
         for (int i = 0; i < queue.length(); i++) {
             JSONObject edit = queue.optJSONObject(i);
             if ("ADD".equals(edit.optString("kind"))) continue;
+            if ("VISIT".equals(edit.optString("kind"))) continue;
             if (!"FOOD".equals(edit.optString("kind"))) return false;
             try {
                 Food.check(note, edit.optString("note"));

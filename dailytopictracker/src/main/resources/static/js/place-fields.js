@@ -12,7 +12,7 @@
         const slots = {}, values = {};
         let duplicate = false;
         for (let i = 1; i < lines.length && lines[i].trim(); i++) {
-            const match = lines[i].match(/^(\s*(latitude|longitude)(?:\s*[:=]\s*|\s+))(.*?)(\s*)$/i);
+            const match = lines[i].match(/^(\s*(latitude|longitude|radius)(?:\s*[:=]\s*|\s+))(.*?)(\s*)$/i);
             if (!match) continue;
             const key = match[2].toLowerCase();
             if (slots[key]) duplicate = true;
@@ -96,7 +96,7 @@
         return view ? result(point(view[1], view[2]), true) : null;
     }
 
-    function apply(text, lat, lng) {
+    function apply(text, lat, lng, radius) {
         const state = read(text);
         if (!state || state.duplicate) throw new Error("duplicate");
         const pair = point(lat, lng);
@@ -110,6 +110,13 @@
                     state.lines[slot.index] = slot.prefix + pair[index] + slot.suffix;
                 }
             } else if (pair) extra.push(key + ": " + pair[index]);
+        }
+        if (radius !== undefined) {
+            const slot = state.slots.radius;
+            if (radius && (!/^\d{1,5}$/.test(radius) || Number(radius) < 10 || Number(radius) > 50000))
+                throw new Error("invalid");
+            if (slot) state.lines[slot.index] = radius ? slot.prefix + radius + slot.suffix : null;
+            else if (radius) extra.push("radius: " + radius);
         }
         state.lines.splice(1, 0, ...extra);
         return state.lines.filter(line => line !== null).join(state.newline);
@@ -151,7 +158,9 @@
     refresh();
     contact.onclick = () => replace(mark(current(), "contact"));
 
-    let original, source, map, pin;
+    let original, source, map, pin, circle;
+    const radius = form.elements.namedItem("radius");
+    radius.oninput = preview;
     function preview() {
         const pair = point(lat.value, lng.value);
         if (error.textContent === dialog.dataset.invalid) error.textContent = "";
@@ -160,6 +169,10 @@
         else maps.removeAttribute("href");
         if (!map) return;
         if (pin) pin.remove();
+        circle?.remove();
+        circle = pair && radius.validity.valid ? L.circle(pair.map(Number), {
+            radius: Number(radius.value || 100), weight: 2, fillOpacity: 0.12
+        }).addTo(map) : null;
         pin = pair ? L.circleMarker(pair.map(Number), {
             radius: 9, weight: 3, color: "#fff", fillColor: "#bd2925", fillOpacity: 1
         }).addTo(map) : null;
@@ -218,6 +231,7 @@
         status.textContent = "";
         load.hidden = false;
         mapBox.hidden = center.hidden = true;
+        radius.value = state.values.radius ?? "";
         fill(keys.map(key => state.values[key] ?? ""));
         dialog.showModal();
         lat.select();
@@ -226,10 +240,10 @@
     form.querySelector("[data-map-clear]").onclick = () => fill(["", ""]);
     dialog.addEventListener("close", () => {
         map?.remove();
-        pin = map = null;
+        circle = pin = map = null;
     });
     center.onclick = () => {
-        if (pin) map.setView(pin.getLatLng(), 16);
+        if (circle) map.fitBounds(circle.getBounds(), {padding:[12,12], maxZoom:18});
     };
     // No map services are contacted before this explicit action.
     load.onclick = () => {
@@ -248,12 +262,13 @@
             fill([p.lat.toFixed(6), p.lng.toFixed(6)]);
         });
         preview();
+        if (circle) center.onclick();
     };
     form.onsubmit = event => {
         event.preventDefault();
         if (original !== current()) { error.textContent = dialog.dataset.changed; return; }
         let updated;
-        try { updated = apply(source, lat.value, lng.value); }
+        try { updated = apply(source, lat.value, lng.value, radius.value); }
         catch (e) {
             error.textContent = dialog.dataset[e.message];
             return;

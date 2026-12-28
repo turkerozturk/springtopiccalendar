@@ -74,3 +74,11 @@ test("coordinate formats, provider-specific axis order, incomplete or invalid li
         "javascript:foo?ll=12,34", "https://example.org/?lat=41","https://example.org/%zz","not a link"])
         assert.equal(locate(input), null);
 });
+
+test("radius can be set and cleared without changing prose or existing coordinates", () => {
+    const s = "#place\nlatitude: 41\nlongitude: 29\n\nradius: 3";
+    const saved = apply(s, "41", "29", "50");
+    assert.equal(read(saved).values.radius, "50");
+    assert.equal(apply(saved, "41", "29", ""), s);
+    assert.throws(() => apply(s, "41", "29", "50001"));
+});

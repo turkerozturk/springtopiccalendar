@@ -518,4 +518,27 @@
     <string name="watch_discard">Bu yerel kronometre değişikliği silinsin mi? Sunucu kendi kaydını korur.</string>
     <string name="watch_upgrade">Kronometre eşitlemesi için DTT sunucusunu güncelle. Bekleyen kronometreler telefonda kalır.</string>
     <string name="watch_finished">Kronometre sunucuda zaten kapatılmış. Süre ikinci kez eklenmedi.</string>
+    <string name="geo_title">Mekân ziyaretleri · Geofencing</string>
+    <string name="geo_failed">Mekân takibi durdu. Konum hizmetlerini ve izinleri kontrol edin.</string>
+    <string name="geo_permission">Uygulamayı kullanırken hassas konuma izin ver</string>
+    <string name="geo_location">Cihazın konum ayarlarını kontrol et</string>
+    <string name="geo_tracking">Seçilen mekânlar izleniyor</string>
+    <string name="geo_wait">Etkin · Konum hizmeti bekleniyor</string>
+    <string name="geo_stop">Takibi durdur</string>
+    <string name="geo_options">Mekânlar ve takip ayarları</string>
+    <string name="geo_hint">İsteğe bağlı. Giriş ve çıkış saatleri senkronizasyonda Tamamlandı durumundaki kaydın notuna yazılır. Rota tutulmaz. İçerideki ilk güvenilir ölçüm giriş sayılır. Kesintilerde ziyaretler kaçabilir. Telefonu yeniden başlattığınızda veya konumu açtığınızda DTT’yi tekrar açın.</string>
+    <string name="geo_empty">Güncel sunucudan konuları yenileyin. #place için latitude ve longitude girin.</string>
+    <string name="geo_enable">Bu telefonda bu sunucu için etkinleştir</string>
+    <string name="geo_background">DTT görünmediğinde bildirimle izlemeyi sürdür</string>
+    <string name="geo_battery">Pil tasarrufu · Yalnızca ağ konumu, küçük alanları kaçırabilir</string>
+    <string name="geo_interval">İstenen aralık, saniye (5–3600)</string>
+    <string name="geo_radius">Varsayılan yarıçap, metre (10–50000)</string>
+    <string name="geo_accuracy">En yüksek konum hatası, metre (5–1000)</string>
+    <string name="geo_places">İzlenecek mekânları seçin. Webde mekâna girilen yarıçap varsayılanı geçersiz kılar. Ziyaretler boşta geçen süreyi veya etkinlik süresini değiştirmez.</string>
+    <string name="geo_last">Çıkışı kaydedilmemiş son giriş</string>
+    <string name="geo_select">En az bir mekân seçin.</string>
+    <string name="geo_filter">Mekânları filtrele</string>
+    <string name="geo_wait_fix">İzleniyor · İlk konum bekleniyor</string>
+    <string name="geo_fix">Son ölçüm ±%1$d m · %2$d sn önce</string>
+    <string name="geo_poor">Atlanan ölçüm ±%1$d m · %2$d sn önce</string>
 </resources>

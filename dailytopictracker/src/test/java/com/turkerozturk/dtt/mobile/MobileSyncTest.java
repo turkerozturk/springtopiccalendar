@@ -285,6 +285,26 @@ class MobileSyncTest {
                 null, expression, null, null, null);
     }
 
+    @Test void placeVisitPrependsOnceWithoutActivityCredit() {
+        var previous = submit(new Change(UUID.randomUUID().toString(), 1, DAY, "new", Kind.SET,
+                0, "old", 60L, null, null), null);
+        var visit = new Change(UUID.randomUUID().toString(), 1, DAY, previous.revision(), Kind.VISIT,
+                null, "went Taksim", null, null, null);
+        assertTrue(service.places().isEmpty());
+        assertThrows(ResponseStatusException.class, () -> submit(visit, null));
+        db.update("UPDATE topics SET description=? WHERE id=1", "#place\nlatitude=41,02\nlongitude: 29\nradius 50\n\nprivate");
+        var p = service.places().get("1");
+        assertEquals(50, p.radius());
+        assertEquals("41.02", p.latitude());
+        assertEquals("29", p.longitude());
+        var saved = submit(visit, null);
+        assertEquals(saved, submit(visit, null));
+        assertEquals("went Taksim\nold", saved.current().note());
+        assertEquals(1, saved.current().status());
+        assertEquals(60, saved.current().seconds());
+        assertEquals(0, db.queryForObject("SELECT count(*) FROM entry_time_intervals", Integer.class));
+    }
+
     @Test void offlineTilesReceiveUnicodeOnlyForSupportedTopicIcons() {
         assertTrue(service.topicEmoji().isEmpty());
         db.update("UPDATE topics SET icon_key='twemoji:1f34e' WHERE id=1");
