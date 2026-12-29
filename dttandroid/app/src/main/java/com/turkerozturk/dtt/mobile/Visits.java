@@ -4,6 +4,8 @@ import org.json.JSONObject;
 import java.time.Instant;
 import java.time.format.DateTimeFormatter;
 import java.util.Locale;
+import java.util.HashSet;
+import java.util.Set;
 import static com.turkerozturk.dtt.mobile.Json.*;
 
 /** Store transitions, never a GPS trail. State and its outgoing edit commit together. */
@@ -32,6 +34,14 @@ final class Visits {
     private final JSONObject prefs;
     private final String stateKey;
     private long lastFix;
+    // Only the IDs inferred from the most recent usable fix, never persisted.
+    private Set<String> context;
+
+    Set<String> places(long elapsed) {
+        long age = elapsed - lastFix;
+        return lastFix > 0 && age >= 0 && age <= Math.max(90000L, prefs.optInt("seconds",60)*2000L)
+                ? context : null;
+    }
     private final String session = java.util.UUID.randomUUID().toString();
 
     Visits(Journal journal, Catalog catalog, JSONObject prefs) {
@@ -41,7 +51,7 @@ final class Visits {
         stateKey = "visits/" + journal.profile;
     }
 
-    void refresh(Catalog latest) { catalog = latest; }
+    void refresh(Catalog latest) { catalog = latest; context = null; }
 
     static void disable(Journal journal) {
         journal.vault.atomic(() -> {
@@ -60,22 +70,26 @@ final class Visits {
         if (catalog.places == null || selected == null || !prefs.optBoolean("on")) return false;
         boolean continuous = lastFix > 0 && elapsed - lastFix <= Math.max(300000L, prefs.optInt("seconds", 60) * 3000L);
         boolean[] changed = {false};
+        Set<String> here = new HashSet<>();
+        context = null;
         Vault vault = journal.vault;
         vault.atomic(() -> {
             if (!journal.profile.equals(Journal.active(vault)) || !settings(journal).optBoolean("on")) return;
             JSONObject states = vault.get(stateKey);
             boolean dirty = false;
+            boolean known = false, uncertain = false;
             var time = Instant.ofEpochMilli(now).atZone(journal.zone());
             String date = time.toLocalDate().toString();
             for (String id : Journal.keys(selected)) {
                 JSONObject p = catalog.places.optJSONObject(id);
                 Catalog.Topic topic = catalog.topics.get(id);
-                if (p == null || topic == null || !selected.optBoolean(id)) continue;
+                if (!selected.optBoolean(id)) continue;
+                if (p == null || topic == null) { uncertain = true; continue; }
                 int radius = radius(p, prefs);
                 double lat = p.optDouble("latitude"), lon = p.optDouble("longitude");
-                if (!(Math.abs(lat) <= 90 && Math.abs(lon) <= 180)) continue;
+                if (!(Math.abs(lat) <= 90 && Math.abs(lon) <= 180)) { uncertain = true; continue; }
                 double meters = distance.meters(lat, lon);
-                if (!Double.isFinite(meters)) continue;
+                if (!Double.isFinite(meters)) { uncertain = true; continue; }
                 String boundary = lat + "/" + lon + "/" + radius;
                 JSONObject old = states.optJSONObject(id);
                 if (old != null && !boundary.equals(old.optString("boundary"))) {
@@ -84,6 +98,9 @@ final class Visits {
                     dirty = true;
                 }
                 boolean within = inside(old != null, meters, radius, accuracy);
+                known = true;
+                if (within) here.add(id);
+                else if (inside(true, meters, radius, accuracy)) uncertain = true;
                 boolean timed = old != null && continuous && session.equals(old.optString("session"));
                 if (within && old != null && !timed && old.has("session")) {
                     old.remove("session");
@@ -104,6 +121,7 @@ final class Visits {
                 dirty = changed[0] = true;
             }
             if (dirty) vault.put(stateKey, states);
+            if (!here.isEmpty() || (known && !uncertain)) context = here;
         });
         lastFix = elapsed;
         return changed[0];

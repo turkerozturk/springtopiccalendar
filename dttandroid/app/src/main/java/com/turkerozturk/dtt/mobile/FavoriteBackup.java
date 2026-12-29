@@ -33,7 +33,7 @@ final class FavoriteBackup {
         return obj("format", FORMAT, "version", 1, "layout", data);
     }
 
-    private static String key(String value) {
+    static String key(String value) {
         return Normalizer.normalize(value.trim(), Normalizer.Form.NFC).toLowerCase(Locale.ROOT);
     }
 
@@ -48,7 +48,15 @@ final class FavoriteBackup {
         return s;
     }
 
-    FavoriteBackup(JSONObject input, Catalog catalog) {
+    static Map<String,List<Catalog.Topic>> index(Catalog catalog) {
+        Map<String,List<Catalog.Topic>> result = new HashMap<>();
+        for (var t : catalog.topics.values()) result.computeIfAbsent(key(t.title), k -> new ArrayList<>()).add(t);
+        return result;
+    }
+
+    FavoriteBackup(JSONObject input, Catalog catalog) { this(input,index(catalog)); }
+
+    FavoriteBackup(JSONObject input, Map<String,List<Catalog.Topic>> index) {
         layout = input.optJSONObject("layout");
         if (!FORMAT.equals(input.optString("format")) || layout == null || !(layout.opt("icons") instanceof Boolean))
             throw Issue.LAYOUT_INVALID.invalid();
@@ -59,8 +67,6 @@ final class FavoriteBackup {
         check(layout, "background", -16777216, -1);
         JSONArray rows = layout.optJSONArray("tiles");
         if (rows == null || rows.length() > 10000) throw Issue.LAYOUT_INVALID.invalid();
-        Map<String, List<Catalog.Topic>> index = new HashMap<>();
-        for (var t : catalog.topics.values()) index.computeIfAbsent(key(t.title), k -> new ArrayList<>()).add(t);
         for (int i = 0; i < rows.length(); i++) {
             JSONObject row = rows.optJSONObject(i);
             if (row == null || !(row.opt("icon") instanceof Boolean)) throw Issue.LAYOUT_INVALID.invalid();
@@ -92,6 +98,11 @@ final class FavoriteBackup {
     }
 
     int count() { return mapped.length(); }
+
+    Favorites asNew() {
+        if (count() == 0 && layout.optJSONArray("tiles").length() == 0) return Favorites.restored(layout);
+        return restore(null, false);
+    }
 
     Favorites restore(Favorites current, boolean keepOther) {
         if (count() == 0) throw Issue.LAYOUT_INVALID.invalid();

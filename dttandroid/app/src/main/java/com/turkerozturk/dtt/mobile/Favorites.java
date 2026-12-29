@@ -61,8 +61,12 @@ final class Favorites {
 
     static Favorites load(Journal j) {
         synchronized (j.vault) {
-            return new Favorites(storage(j.vault, j.profile).read(), j.vault.get("aliases/" + j.profile));
+            return read(j, storage(j.vault, j.profile));
         }
+    }
+
+    static Favorites read(Journal j, ProfileDocument document) {
+        return new Favorites(document.read(), j.vault.get("aliases/" + j.profile));
     }
 
     private static int bounded(int n, int min, int max) { return Math.min(max, Math.max(min, n)); }

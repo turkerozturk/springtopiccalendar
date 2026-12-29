@@ -32,6 +32,9 @@ final class PreferencesPage {
         turkish.setSelected(tr);
         a.pair(language, english, turkish);
         a.info(language, a.getString(R.string.language_hint));
+        var start = a.check(language, a.getString(R.string.r_home), a.homePage() == MainActivity.FAVORITES);
+        start.setOnCheckedChangeListener((view, on) ->
+                a.getSharedPreferences("display",0).edit().putBoolean("startFavorites",on).apply());
         LinearLayout servers = a.card(a.content);
         a.title(servers, a.getString(R.string.servers));
         if (!a.paired()) {
@@ -53,7 +56,7 @@ final class PreferencesPage {
                 else {
                     a.vault.put("active", obj("profile", id));
                     a.bind();
-                    a.show(MainActivity.TODAY);
+                    a.show(a.homePage());
                     if (server.optBoolean("auto")) a.sync(false, false);
                 }
             }), a.soft(a.getString(R.string.edit), () -> form(id, server)));
@@ -134,7 +137,7 @@ final class PreferencesPage {
                         if (a.isDestroyed()) return;
                         d.dismiss();
                         a.bind();
-                        a.show(MainActivity.TODAY);
+                        a.show(a.homePage());
                         a.sync(true, true);
                     });
                 } catch (Exception failure) {
@@ -160,6 +163,7 @@ final class PreferencesPage {
                     if (j.pendingCount() > 0 || new TimerBook(j).waiting() > 0) return;
                     new CatalogCache(a.vault, id).clear();
                     Favorites.storage(a.vault, id).clear();
+                    Routines.clear(j);
                     for (String prefix : new String[]{"server/", "clock/", "sync/", "drafts/", "aliases/", "health/", "measurements/", "handoff/", "watches/", "last-clock/", "picker/", "food-plan/", "geo/", "visits/"}) a.vault.put(prefix + id, null);
                     for (String row : a.vault.keys("day/" + id + "/")) a.vault.put(row, null);
                     if (Journal.active(a.vault).equals(id)) {

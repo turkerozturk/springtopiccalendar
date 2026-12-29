@@ -310,12 +310,23 @@ Favoriler ve düzen ayarları telefondaki şifreli veritabanında her sunucu pro
 
 Güncel sunucu konu listesinde Twemoji simgelerinin Unicode karşılığını gönderir. Web’deki simgeyi değiştirdiğinizde **Konular → Listeleri yenile** ile güncelleyin. Kutuda elle girdiğiniz emoji önceliklidir. Özel dosyalarda, diğer simge paketlerinde veya eski sunucuda baş harf kullanılabilir. Görünüm cihazın emoji desteğine bağlıdır.
 
+### Rutinler ve açılış sayfası
+
+Eski favoriler **Varsayılan** sayfasında korunur. **Ayarlar → Açılışta Bugün yerine Favorileri göster** seçeneği bu telefonda kalıcıdır. İlk bağlantı kurulana kadar Ayarlar açılır. Günlük liste için alttaki **Bugün**, rutinler için **★** düğmesini kullanın.
+
+1. **★ → ☰ Varsayılan → Yeni rutin** ile boş bir sayfa açın ya da **Bu sayfayı kopyala** ile görünen kutulardan başlayın. Kopyadaki renk, boyut ve diziliş değişiklikleri asıl sayfayı etkilemez. Aynı konu hangi sayfada olursa olsun o günün tek kaydına gider.
+2. **＋** ile konuları belirleyin. Rutin adının yanındaki oklarla sayfalar arasında gezebilir, adına dokunarak bütün rutinleri görebilirsiniz. Listedeki **✎** ile bir rutinin adını veya koşullarını değiştirin, gerekirse silin. Silmek konuları ve kayıtları etkilemez. Varsayılan silinemez.
+3. İsterseniz **Rutini otomatik seç** seçeneğini açın. Başlangıçta kapalıdır. Koşulsuz rutinler yalnızca elle açılır. Otomatik modda okla veya listeden seçtiğiniz sayfa sabitlenir. Örneğin gece evde çalışıyorsanız Ofis sayfasını seçin. İşiniz bittiğinde **☰ → Otomatik seçime dön** düğmesini kullanın.
+4. Saatler etkin sunucu profilinin saat dilimini izler. Cuma 22.00–02.00 aralığı cumartesi 01.59'u da kapsar. Mekân ve saat birlikte seçildiğinde ikisi de sağlanmalıdır. Önce mekânlı, ardından saatli, sonra belirli günlerle sınırlı kurallar öncelik alır. Eşitlikte listedeki ilk kural kazanır. **Eşitlikte öncelik için başa al** ile sıralamayı değiştirebilirsiniz. Eşleşme yoksa Varsayılan görünür.
+5. Konum isteğe bağlıdır. Ayarlardaki ziyaret takibinde izlediğiniz koordinatlı **#place** konularını seçebilirsiniz. Bu takip kendi giriş ve çıkış kayıtlarını oluşturmaya devam eder. Rutinler yeni bir takip başlatmaz. **İzlenen mekânların dışında** yalnızca güncel ve yeterince kesin bir ölçümle seçilir. Ölçüm yoksa saat ve gün kuralları yine çalışır.
+
 ### Favori düzenini taşıma
 
-1. Düzen değişikliklerini kaydedin. **Bugün → ★ → ⚙ → Dışa aktar** ile telefona JSON dosyası kaydedin. Dosyada sütun sayısı, yazı boyutu, sıralama, zemin, kutu boyutları, renkler, simge ayarları, kısa adlar, konu adları ve kategori yolları bulunur. Dosya **şifresizdir**. Sunucu anahtarı, konu numaraları, notlar ve günlük kayıtlar dosyaya girmez.
+1. Düzen değişikliklerini kaydedin. **Bugün → ★ → ⚙ → Dışa aktar** ile telefona JSON dosyası kaydedin. Dosyada sütun sayısı, yazı boyutu, sıralama, zemin, kutu boyutları, renkler, simge ayarları, kısa adlar, konu adları ve kategori yolları bulunur. **☰ → Tümünü dışa aktar** ile Varsayılan dahil tüm sayfaları tek dosyaya kaydedebilirsiniz. Dosya **şifresizdir**. Rutin adı, gün, saat ve varsa mekân adı ile kategori yolu da bulunur. Sunucu anahtarı, konu numaraları, koordinat alanları, notlar ve günlük kayıtlar dosyaya girmez. Dosya sınırı 4 MiB, profil başına rutin sınırı 100'dür.
 2. İsterseniz **Not → Dosya gönder** ile dosyayı sunucuya gönderin. Diğer telefonda **Not → Paylaşımları göster veya yenile → Farklı kaydet** ile indirin. Sadece cihazda saklanan dosya da kullanılabilir.
 3. Hedef profilde konuları yenileyin. **Bugün → ★ → ⚙ → Geri yükle** ile dosyayı seçin. İsim tekse kategori değişmiş olsa bile eşleşir ve değişen yol önizlemede gösterilir. Birden fazla aday varsa grup ve kategori yolu da aynı olmalıdır. Belirsiz veya bulunamayan konular ve tekrarlar atlanır. Konu oluşturulmaz.
-4. Önizlemeyi kontrol edin. Diğer kutuları koruma seçeneği başlangıçta açıktır. Kapatırsanız yalnızca içe aktarılan kutular kalır. Hiç eşleşme yoksa mevcut düzen korunur.
+4. Önizlemede eşleşen ve atlanan kutuları kontrol edin. Tek dosya varsayılan olarak **Yeni rutin olarak ekle** seçeneğiyle açılır. Eski dosyalar da kabul edilir. İsterseniz seçeneği kapatıp geçerli sayfaya birleştirin veya yalnızca aktarılan kutuları bırakın. Mevcut sayfaya aktarım onun otomatik seçim koşullarını değiştirmez.
+5. Toplu aktarım eski sayfaların üzerine yazmaz. Aynı isim varsa yeni ada sıra numarası eklenir. Hiçbir kutusu eşleşmeyen dolu sayfalar atlanır. Bilerek boş bırakılmış sayfalar korunur. Mekân adı ve kategori yolu tek bir koordinatlı konuyla eşleştirilemezse rutin yalnızca elle seçilebilir. Hedef telefonda ziyaret takibini, otomatik seçimi ve açılış sayfasını ayrıca ayarlayın.
 
 ### ♫ Ses araçları
 

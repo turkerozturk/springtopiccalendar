@@ -18,11 +18,13 @@ import static com.turkerozturk.dtt.mobile.Screen.*;
 final class FavoriteSettings {
     private final MainActivity a;
     private final Favorites board;
+    private final String page;
     private final Consumer<Favorites> save;
 
-    FavoriteSettings(MainActivity a, Favorites board, Consumer<Favorites> save) {
+    FavoriteSettings(MainActivity a, Favorites board, String page, Consumer<Favorites> save) {
         this.a = a;
         this.board = board;
+        this.page = page;
         this.save = save;
     }
 
@@ -59,6 +61,7 @@ final class FavoriteSettings {
         Button restore = a.soft(a.getString(R.string.layout_restore), () -> {});
         a.pair(panel, export, restore);
         a.info(panel, a.getString(R.string.layout_hint));
+        a.info(panel, a.getString(R.string.r_plain));
         var form = a.dialog(a.getString(R.string.fav_settings), panel, a.getString(R.string.save), dialog -> {
             board.background = readColor(color);
             board.columns = 1 + columns.getSelectedItemPosition();
@@ -68,8 +71,8 @@ final class FavoriteSettings {
             save.accept(board);
             dialog.dismiss();
         });
-        export.setOnClickListener(v -> { form.dismiss(); a.layouts.choose(true); });
-        restore.setOnClickListener(v -> { form.dismiss(); a.layouts.choose(false); });
+        export.setOnClickListener(v -> { form.dismiss(); a.layouts.choose(true,page); });
+        restore.setOnClickListener(v -> { form.dismiss(); a.layouts.choose(false,page); });
     }
 
     void edit(Favorites.Tile tile) {

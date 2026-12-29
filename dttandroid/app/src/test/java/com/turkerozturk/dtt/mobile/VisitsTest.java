@@ -26,6 +26,23 @@ public class VisitsTest {
         return visits.accept(now + seconds * 1000L, 1000L + seconds * 1000L, 5, (lat, lon) -> distance);
     }
 
+    @Test public void outdoorsRequiresAFreshUnambiguousSampleAndNoStoredVisitIsAssumedCurrent() {
+        assertNull(visits.places(1000));
+        assertFalse(sample(0,51));
+        assertNull(visits.places(1000));
+        assertFalse(sample(1,90));
+        assertTrue(visits.places(2000).isEmpty());
+        assertNull(visits.places(122001));
+        assertTrue(sample(124,10));
+        assertTrue(visits.places(125000).contains("1"));
+        assertNull(new Visits(j,catalog,prefs).places(125000));
+        visits.gap();
+        assertNull(visits.places(125000));
+        assertFalse(sample(125,20));
+        visits.refresh(catalog);
+        assertNull(visits.places(126000));
+    }
+
     @Test public void offlineOverMidnightWithNoActivityTime() {
         assertFalse(sample(0, 90));
         assertFalse(visits.accept(now,1500,90,(a,b)->0));

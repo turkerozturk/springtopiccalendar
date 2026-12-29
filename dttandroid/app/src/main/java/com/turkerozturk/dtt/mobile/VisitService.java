@@ -45,6 +45,16 @@ public final class VisitService extends Service implements LocationListener {
         return c.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED;
     }
 
+    // null means unknown. Only a fresh, definite outside fix may select an outdoor routine.
+    static java.util.Set<String> places(MainActivity a) {
+        VisitService s = current;
+        if (!running(a.journal) || s.visits == null || s.generation != Visits.catalogGeneration) return null;
+        try {
+            if (!permission(a) || !available(a, s.prefs.optBoolean("battery"))) return null;
+            return s.visits.places(SystemClock.elapsedRealtime());
+        } catch (RuntimeException unavailable) { return null; }
+    }
+
     static boolean running(Journal j) {
         return current != null && current.journal.profile.equals(j.profile);
     }

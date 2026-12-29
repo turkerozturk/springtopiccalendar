@@ -63,7 +63,7 @@ public final class MainActivity extends Screen {
         settings = new PreferencesPage(this);
         try {
             bind();
-            tab = state == null ? (paired() ? TODAY : SETTINGS) : state.getInt("tab");
+            tab = state == null ? (paired() ? homePage() : SETTINGS) : state.getInt("tab");
             show(tab);
             handle(getIntent());
         } catch (RuntimeException problem) {
@@ -109,6 +109,10 @@ public final class MainActivity extends Screen {
     }
 
     boolean sharedIdle() { return clockPanel != null && clockPanel.shared(); }
+
+    int homePage() {
+        return getSharedPreferences("display",0).getBoolean("startFavorites", false) ? FAVORITES : TODAY;
+    }
 
     boolean onClockPage() { return tab == TODAY || tab == FAVORITES; }
 
@@ -225,6 +229,7 @@ public final class MainActivity extends Screen {
                         show(TODAY);
                     }
                 }
+                if (favorites != null && hasWindowFocus()) favorites.tick(activeZone);
                 if (counter != null) updateCounter(System.currentTimeMillis());
             }
             if (clockPanel != null) clockPanel.tick(since);
@@ -319,7 +324,7 @@ public final class MainActivity extends Screen {
             sounds.setTextSize(23);
             bar.addView(sounds, dp(48), dp(48));
         }
-        if (page == TODAY && paired()) {
+        if (page != FAVORITES && paired()) {
             Button star = button("★", DEEP, AMBER, () -> show(FAVORITES));
             star.setTextSize(25);
             star.setContentDescription(getString(R.string.favorites));
@@ -602,7 +607,7 @@ public final class MainActivity extends Screen {
 
     @Override public void onBackPressed() {
         if (favorites != null && favorites.cancelSwap()) return;
-        if (tab != TODAY && paired()) show(TODAY);
+        if (tab != homePage() && paired()) show(homePage());
         else finish();
     }
 }

@@ -491,12 +491,111 @@ public class OfflineUiTest {
                 find(body(), b.getString(R.string.layout_keep)));
         assertFalse(Favorites.load(journal).contains("51"));
         ok();
-        Favorites restored = Favorites.load(journal);
+        assertFalse(Favorites.load(journal).contains("51"));
+        Routines pages = new Routines(journal);
+        assertEquals(2, pages.pages().size());
+        Favorites restored = pages.load(pages.active(java.time.LocalDateTime.now(),null).id);
         assertEquals(24, restored.font);
         assertTrue(restored.contains("51"));
         assertFalse(restored.contains("1"));
         assertTrue(journal.pending().isEmpty());
         reopened.pause().stop().destroy();
+    }
+
+    private void routineMenu(MainActivity a) {
+        var buttons = new java.util.ArrayList<Button>();
+        collect(a.root,Button.class,buttons);
+        for (var b : buttons) if (b.getText().toString().startsWith("☰")) { b.performClick(); return; }
+        fail("Routine selector missing");
+    }
+
+    @Test @Config(sdk={26,27,35}) public void routinesAndHomeChoiceSurviveRestart() throws Exception {
+        setupFavorites();
+        var controller = Robolectric.buildActivity(MainActivity.class).setup();
+        MainActivity a = controller.get();
+        var board = Favorites.load(a.journal);
+        board.add("1");
+        board.save(a.journal);
+        click(a.root,"★");
+        routineMenu(a);
+        click(body(),a.getString(R.string.r_copy));
+        editor(body()).setText("Office");
+        click(body(),a.getString(R.string.r_week));
+        ok();
+        assertEquals(2,new Routines(a.journal).pages().size());
+        assertNotNull(tile(a,"Yürüyüş"));
+        routineMenu(a);
+        click(body(),a.getString(R.string.r_new));
+        editor(body()).setText("Gym");
+        ok();
+        assertNotNull(tile(a,a.getString(R.string.fav_add)));
+        click(a.root,"‹");
+        assertNotNull(tile(a,"Yürüyüş"));
+        click(a.root,"›");
+        click(a.root,a.getString(R.string.tab_settings));
+        click(a.root,a.getString(R.string.r_home));
+        controller.pause().stop().destroy();
+        var reopened = Robolectric.buildActivity(MainActivity.class).setup();
+        MainActivity b = reopened.get();
+        assertEquals(MainActivity.FAVORITES,b.homePage());
+        assertNotNull(tile(b,b.getString(R.string.fav_add)));
+        routineMenu(b);
+        click(body(),b.getString(R.string.r_auto));
+        assertTrue(new Routines(b.journal).following());
+        click(b.root,"›");
+        assertFalse(new Routines(b.journal).following());
+        routineMenu(b);
+        click(body(),b.getString(R.string.r_resume));
+        assertTrue(new Routines(b.journal).following());
+        click(b.root,b.getString(R.string.tab_today));
+        assertNotNull(find(b.root,"★"));
+        click(b.root,b.getString(R.string.tab_settings));
+        click(b.root,b.getString(R.string.r_home));
+        assertEquals(MainActivity.TODAY,b.homePage());
+        reopened.pause().stop().destroy();
+    }
+
+    @Test public void allPagesRoundTripThroughDocumentPickerAddsCopies() throws Exception {
+        setupFavorites();
+        var controller = Robolectric.buildActivity(MainActivity.class).setup();
+        MainActivity a = controller.get();
+        var f = Favorites.load(a.journal);
+        f.add("1");
+        String id = new Routines(a.journal).add("Walk",new Routines.Rule(31,300,420,""),f);
+        var file = android.net.Uri.parse("content://documents/routines.json");
+        var resolver = org.robolectric.Shadows.shadowOf(a.getContentResolver());
+        var out = new java.io.ByteArrayOutputStream();
+        resolver.registerOutputStream(file,out);
+        click(a.root,"★");
+        routineMenu(a);
+        click(body(),a.getString(R.string.r_export_all));
+        var shadow = org.robolectric.Shadows.shadowOf(a);
+        var save = shadow.getNextStartedActivityForResult();
+        a.onActivityResult(save.requestCode, android.app.Activity.RESULT_OK, new android.content.Intent().setData(file));
+        var main = org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper());
+        Sync.worker.submit(()->{}).get(10,java.util.concurrent.TimeUnit.SECONDS);
+        main.idleFor(100,java.util.concurrent.TimeUnit.MILLISECONDS);
+        assertTrue(out.toString("UTF-8").contains("dtt-routines"));
+        resolver.registerInputStream(file,new java.io.ByteArrayInputStream(out.toByteArray()));
+        routineMenu(a);
+        click(body(),a.getString(R.string.layout_restore));
+        var open = shadow.getNextStartedActivityForResult();
+        assertEquals(android.content.Intent.ACTION_OPEN_DOCUMENT,open.intent.getAction());
+        a.onActivityResult(open.requestCode,android.app.Activity.RESULT_OK,new android.content.Intent().setData(file));
+        Sync.worker.submit(()->{}).get(10,java.util.concurrent.TimeUnit.SECONDS);
+        main.idleFor(100,java.util.concurrent.TimeUnit.MILLISECONDS);
+        assertTrue(dialog().isShowing());
+        assertNotNull(find(body(),a.getString(R.string.r_added)));
+        ok();
+        Sync.worker.submit(()->{}).get(10,java.util.concurrent.TimeUnit.SECONDS);
+        main.idleFor(100,java.util.concurrent.TimeUnit.MILLISECONDS);
+        var after = new Routines(a.journal);
+        assertEquals(4,after.pages().size());
+        assertFalse(after.load("").contains("1"));
+        assertTrue(after.load(id).contains("1"));
+        assertEquals("Walk (2)",after.pages().get(3).name);
+        assertEquals(300,after.pages().get(3).rule.start);
+        controller.pause().stop().destroy();
     }
 
     @Test public void favoritesPickerNotesStatusAndIdleStayOnFavorites() throws Exception {

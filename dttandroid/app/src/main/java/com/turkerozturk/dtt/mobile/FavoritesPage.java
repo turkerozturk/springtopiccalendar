@@ -25,6 +25,10 @@ final class FavoritesPage {
     private final ScrollView scroll;
     private final TextView hint;
     private final Button swap, add, settings;
+    private final Button previous, routine, next;
+    private Routines pages;
+    private String current;
+    private long nextCheck;
     private Favorites board;
     private List<Favorites.Tile> displayed;
     private String date, first;
@@ -44,6 +48,21 @@ final class FavoritesPage {
         });
         settings = tool(tools, "⚙", R.string.fav_settings, () -> controls().settings());
         a.content.addView(tools);
+        var nav = a.row();
+        nav.setPadding(gap,gap,gap,0);
+        previous = a.soft("‹", () -> menu().step(-1));
+        previous.setContentDescription(a.getString(R.string.r_prev));
+        next = a.soft("›", () -> menu().step(1));
+        next.setContentDescription(a.getString(R.string.r_next));
+        previous.setTextSize(24);
+        next.setTextSize(24);
+        routine = a.soft("", () -> menu().open(pages));
+        routine.setMaxLines(2);
+        routine.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        nav.addView(previous,a.dp(48),a.dp(48));
+        a.grow(nav, routine);
+        nav.addView(next,a.dp(48),a.dp(48));
+        a.content.addView(nav);
         hint = a.info(a.content, "");
         hint.setGravity(Gravity.CENTER);
         grid = new FavoriteGrid(a);
@@ -61,14 +80,48 @@ final class FavoritesPage {
         return button;
     }
 
+    private RoutineMenu menu() {
+        return new RoutineMenu(a,current,() -> refresh(journal.today()));
+    }
+
+    private Routines.Page active(java.time.ZoneId zone) {
+        if (moving && pages.find(current) != null) return pages.find(current);
+        return pages.active(java.time.LocalDateTime.now(zone), pages.following() ? VisitService.places(a) : null);
+    }
+
+    // Consult the clock and live geofence state only. No storage reads or grid rebuild on an unchanged tick.
+    void tick(java.time.ZoneId zone) {
+        long now = android.os.SystemClock.elapsedRealtime();
+        if (moving || pages == null || !pages.following() || now < nextCheck) return;
+        nextCheck = now + 5000;
+        if (!active(zone).id.equals(current)) refresh(date);
+    }
+
     void refresh(String day) {
         date = day;
         try {
-            board = Favorites.load(journal);
+            pages = new Routines(journal);
+            var page = active(journal.zone());
+            if (!page.id.equals(current)) {
+                current = page.id;
+                limit = BATCH;
+                first = null;
+                scroll.scrollTo(0,0);
+            }
+            String title = current.isEmpty() ? a.getString(R.string.r_default) : page.name;
+            String mode = !pages.enabled() ? "" : " · " + a.getString(pages.following() ? R.string.r_auto_short : R.string.r_pin);
+            routine.setText("☰  " + title + mode);
+            routine.setContentDescription(a.getString(R.string.r_title) + " · " + title + mode);
+            board = pages.load(current);
         } catch (RuntimeException failure) {
             // Keep the journal usable and never overwrite a layout we could not read.
             moving = false;
             first = null;
+            pages = null;
+            routine.setText(R.string.r_title);
+            routine.setEnabled(false);
+            previous.setEnabled(false);
+            next.setEnabled(false);
             grid.removeAllViews();
             hint.setText(R.string.fav_unavailable);
             add.setEnabled(false);
@@ -80,10 +133,10 @@ final class FavoritesPage {
         render();
     }
 
-    private void save(Favorites edited) {
+    private void save(String target, Favorites edited) {
         if (journal != a.journal || !journal.profile.equals(Journal.active(a.vault))) throw Issue.EDIT_CHANGED.state();
         try {
-            edited.save(journal);
+            new Routines(journal).save(target,edited);
         } catch (RuntimeException failure) {
             refresh(date);
             throw Issue.STORAGE_ACCESS.state(failure);
@@ -92,7 +145,8 @@ final class FavoritesPage {
     }
 
     private FavoriteSettings controls() {
-        return new FavoriteSettings(a, board, this::save);
+        String target = current;
+        return new FavoriteSettings(a, board, target, edited -> save(target,edited));
     }
 
     private void choose() {
@@ -100,6 +154,7 @@ final class FavoritesPage {
             a.sync(true, true);
             return;
         }
+        String target = current;
         Favorites editing = board;
         LinkedHashSet<String> selected = new LinkedHashSet<>();
         for (var tile : displayed) selected.add(tile.id);
@@ -107,7 +162,7 @@ final class FavoritesPage {
         a.editor.chooseFavorites(selected, () -> {
             for (String id : before) if (!selected.contains(id)) editing.remove(id);
             for (String id : selected) editing.add(id);
-            save(editing);
+            save(target,editing);
         });
     }
 
@@ -128,7 +183,7 @@ final class FavoritesPage {
         for (var other : displayed) if (other.id.equals(first)) {
             board.swap(displayed, other, tile);
             first = null;
-            try { save(board); }
+            try { save(current,board); }
             catch (IllegalStateException failure) { a.toast(a.message(failure)); }
             return;
         }
@@ -143,6 +198,9 @@ final class FavoritesPage {
         swap.setText(moving ? "✓" : "⇅");
         swap.setContentDescription(a.getString(moving ? R.string.fav_end_swap : R.string.fav_swap));
         swap.setTooltipText(swap.getContentDescription());
+        routine.setEnabled(!moving);
+        previous.setEnabled(!moving && pages.pages().size()>1);
+        next.setEnabled(previous.isEnabled());
         settings.setEnabled(!moving);
         add.setEnabled(!moving);
         hint.setText(moving ? (first == null ? R.string.fav_pair : R.string.fav_second)
@@ -198,6 +256,7 @@ final class FavoritesPage {
     }
 
     private void quick(Favorites.Tile tile) {
+        String target = current;
         String id = tile.id, name = a.editor.name(id), today = journal.today();
         JSONObject slot = journal.day(today).optJSONObject(id);
         JSONObject value = Journal.view(slot);
@@ -244,7 +303,7 @@ final class FavoritesPage {
         });
         tileSettings.setOnClickListener(v -> {
             dialog.dismiss();
-            for (var current : displayed) if (current.id.equals(id)) { controls().edit(current); return; }
+            if (target.equals(current)) for (var t : displayed) if (t.id.equals(id)) { controls().edit(t); return; }
             a.toast(a.getString(R.string.edit_changed));
         });
         status.setOnClickListener(v -> {
