@@ -1,5 +1,6 @@
 package com.turkerozturk.dtt.goals;
 
+import com.fasterxml.jackson.annotation.JsonFormat;
 import com.turkerozturk.dtt.helper.DurationDisplay;
 
 import java.math.BigInteger;
@@ -9,7 +10,8 @@ import java.util.List;
 
 public record DailyGoal(Long id, String name, Scope scope, Long target, List<String> tags, Rule rule,
                         Integer done, Integer minutes, Integer additions, int points, String badge,
-                        LocalDate starts, LocalDate ends) {
+                        @JsonFormat(shape = JsonFormat.Shape.STRING) LocalDate starts,
+                        @JsonFormat(shape = JsonFormat.Shape.STRING) LocalDate ends) {
     public enum Scope { TOPIC, TAGS, CATEGORY, GROUP }
     public enum Rule { ANY, ALL, LIMIT }
     public enum State {

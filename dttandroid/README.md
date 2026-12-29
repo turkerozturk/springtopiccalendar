@@ -4,6 +4,18 @@ Android 8.0 ve üzeri telefon ve tabletler için çevrimdışı DailyTopicTracke
 Uygulamayı kullanmak için önce bir DTT sunucusundan konu listesini alın.
 Daha sonra internet ve bilgisayar kapalıyken de çalışabilirsiniz. **Not** sekmesini ilk bağlantıdan önce de kullanabilirsiniz.
 
+### İstatistikler
+
+**Bugün** ve **Favoriler** sayfalarının üstündeki renkli pasta simgesi üç yerel raporu açar. Sunucu ve telefonu güncelledikten sonra **Konular → Listeleri yenile** ile etiketleri ve hedef tanımlarını bir kez alın. Sunucuda etiket veya hedef değiştirdiğinizde listeyi yine bu şekilde yenileyin. Normal **Eşitle** günün kayıtlarını ve kayıtlı zaman aralıklarını alır. Raporları açmak, yenilemek veya filtrelemek ağ isteği ya da yeni bir eşitleme işlemi oluşturmaz.
+
+- **Günlük hedefler** etkin hedefleri, ilgili kayıtları ve puanları gösterir. Birden çok etiketi eşleşen bir konu aynı hedefte bir kez sayılır. Üst sınır için devam eden günde henüz puan verilmez.
+- **Etiketlere göre süre** her konunun süresini seçili etiketleri arasında eşit paylaştırır. Etikete dokunarak konu paylarını görebilirsiniz. Filtre yalnızca raporu etkiler. Konunun etiketlerini değiştirmek için mevcut konu düzenleyiciyi kullanın.
+- **Zaman kapsamı** sunucu saat diliminde gece yarısından raporun açıldığı veya yenilendiği ana kadar kayıtlı aralıkları ve boşlukları gösterir. Aynı dakikayı kaplayan iki etkinlik toplam kapsamı bir kez artırır. Saati bilinmeyen sürelerden aralık üretilmez. Henüz kayda geçmemiş sayaç süreleri ve webdeki özel gün başlangıcı bu görünüme dahil edilmez.
+
+Hesaplar seçili sunucu profilindeki kayıtları bekleyen değişikliklerle birlikte kullanır. Başka cihazdaki değişiklikleri görmek için eşitleyin. Önceki günlere oklarla geçebilirsiniz. Yalnızca cihazda kalan veriler görünür. Eşitleme sonrasında geçmiş günler kısmen veya tamamen kaldırılabildiği için o günler eksik olarak işaretlenir ve toplam puan gösterilmez.
+
+Yeni mobil istemci mevcut katalog isteğiyle etiket adlarını, hedef adlarını, rozetlerini ve kurallarını da alır. Günlük kayıtlara başlangıç ve bitiş zamanları eklenir. Raporlar için konu açıklamalarının tamamı gönderilmez. Şifresiz HTTP kullanıyorsanız bu bilgiler de ağda açık iletilir.
+
 ### Konum satırları, konu düzenleme ve konu ekleri
 
 **+ GPS** açık kaydın notunun sonuna tek ölçüm ekler. Ziyaret takibini açmanız gerekmez. Saat, ölçümü yapan cihazın yerel saatidir. Biçim yıl-gün-ay ve 24 saat düzenindedir.

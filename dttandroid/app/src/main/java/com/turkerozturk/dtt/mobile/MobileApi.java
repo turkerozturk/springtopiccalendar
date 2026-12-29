@@ -144,7 +144,7 @@ final class MobileApi {
     }
 
     JSONObject catalog() throws IOException {
-        JSONObject result = parse(request("catalog", null, null));
+        JSONObject result = parse(request("catalog?reports=true", null, null));
         for (String key : new String[]{"topics", "categories", "groups"}) {
             JSONArray rows = result.optJSONArray(key);
             if (rows == null) throw new Failure(0, Issue.CATALOG_INCOMPLETE);

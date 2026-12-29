@@ -139,6 +139,57 @@ class MobileSyncTest {
         });
     }
 
+    @Test void reportDataTravelsWithoutChangingTheEntryRevision() throws Exception {
+        var result = submit(add("new", START+4000),null);
+        var mapper = new ObjectMapper().findAndRegisterModules();
+        var item = mapper.readTree(mapper.writeValueAsString(service.day(DAY))).get(0);
+        assertEquals(result.revision(),item.path("revision").asText());
+        assertEquals(START+4000,item.path("intervals").get(0).get(0).asLong());
+        assertEquals(START+94000,item.path("intervals").get(0).get(1).asLong());
+        var tags = new com.turkerozturk.dtt.service.TopicTagService(
+                new org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate(db),"en");
+        var goals = new com.turkerozturk.dtt.goals.DailyGoals(db,null,mapper);
+        db.update("INSERT INTO topic_tags(topic_id,tag) VALUES(1,'walk')");
+        db.update("UPDATE topics SET description='private' WHERE id=1");
+        goals.save(new com.turkerozturk.dtt.goals.DailyGoal(null,"Daily walk",
+                com.turkerozturk.dtt.goals.DailyGoal.Scope.TAGS,null,java.util.List.of("walk"),
+                com.turkerozturk.dtt.goals.DailyGoal.Rule.ANY,1,30,null,3,"",DAY,null));
+        var settings = new com.turkerozturk.dtt.helper.SettingHelper(null,null) {
+            @Override public String get(String key,String fallback) { return fallback; }
+        };
+        var controller = new MobileController(service,null,clock,null,
+                new com.turkerozturk.dtt.bridge.TopicCatalogController(db),tags,goals,null,null,mapper,settings);
+        assertNull(controller.catalog(id,false).reports());
+        var catalog = controller.catalog(id,true);
+        assertEquals(java.util.Set.of("Home","walk"),java.util.Set.copyOf(catalog.reports().tags().get(1L)));
+        assertEquals(30,catalog.reports().goals().get(0).minutes());
+        assertEquals(DAY.toString(),mapper.readTree(mapper.writeValueAsString(catalog))
+                .at("/reports/goals/0/starts").asText());
+        assertFalse(mapper.writeValueAsString(catalog).contains("private"));
+        assertThrows(ResponseStatusException.class, () -> controller.catalog("wrong",true));
+    }
+
+    @Test void tagTrendsCarryOddSecondsAcrossDatesWithoutChangingPieShares() {
+        var jdbc = new org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate(db);
+        var stats = new com.turkerozturk.dtt.service.EntryTimeStatistics(jdbc,
+                new AppTimeZoneProvider() { @Override public ZoneId getZoneId() { return ZONE; } },
+                new com.turkerozturk.dtt.service.TopicTagService(jdbc,"en"));
+        db.update("INSERT INTO topic_tags(topic_id,tag) VALUES(1,'a'),(1,'b'),(1,'c')");
+        for(int offset : new int[]{0,2})
+            db.update("INSERT INTO entries(topic_id,date_millis_ymd,status,duration_seconds) VALUES(1,?,1,5)",
+                    DAY.plusDays(offset).atStartOfDay(ZONE).toInstant().toEpochMilli());
+        var report = stats.byTag(DAY,DAY.plusDays(2),java.util.List.of("a","b"),true);
+        assertEquals(10,report.seconds().intValueExact());
+        for (var row : report.rows()) {
+            assertEquals(5,row.seconds().intValueExact());
+            assertEquals(row.seconds(),row.daily().values().stream().reduce(java.math.BigInteger.ZERO,java.math.BigInteger::add));
+        }
+        assertEquals("2022-01-02:3,2022-01-04:2", report.rows().get(0).series());
+        assertEquals("2022-01-02:2,2022-01-04:3", report.rows().get(1).series());
+        assertEquals(4, stats.byTag(DAY,DAY,java.util.List.of(),false).rows().size());
+        assertTrue(stats.byTag(DAY,DAY,java.util.List.of(),true).rows().isEmpty());
+    }
+
     private Change add(String revision, long start) {
         return new Change(UUID.randomUUID().toString(), 1, DAY, revision, Kind.ADD, null, null, 90L, start, null);
     }

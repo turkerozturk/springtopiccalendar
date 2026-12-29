@@ -502,6 +502,46 @@ public class OfflineUiTest {
         reopened.pause().stop().destroy();
     }
 
+    @Test @Config(sdk={26,27,35}) public void localReportsNavigateWithoutAddingOperations() throws Exception {
+        setupFavorites();
+        var vault = DeviceVault.open(org.robolectric.RuntimeEnvironment.getApplication());
+        var journal = new Journal(vault,"home");
+        var catalog = journal.catalog();
+        catalog.put("reports",obj("tags",obj("1",new JSONArray().put("Outdoor")),
+                "goals",new JSONArray().put(obj("name","Go outside","scope","TOPIC","target",1,"rule","ALL","done",1))));
+        new CatalogCache(vault,"home").replace(catalog);
+        journal.edit(journal.today(),"1","new",obj("kind","SET","status",1,"seconds",65));
+        var controller = Robolectric.buildActivity(MainActivity.class).setup();
+        MainActivity a = controller.get();
+        for (int page : new int[]{MainActivity.TODAY, MainActivity.FAVORITES}) {
+            a.show(page);
+            var buttons = new java.util.ArrayList<Button>();
+            collect(a.root,Button.class,buttons);
+            buttons.stream().filter(b->a.getString(R.string.stat_title).equals(b.getContentDescription()))
+                    .findFirst().orElseThrow(AssertionError::new).performClick();
+            for (int title : new int[]{R.string.stat_goals,R.string.stat_tags,R.string.stat_coverage}) {
+                var label = find(a.content,a.getString(title));
+                assertNotNull(label);
+                ((View)label.getParent().getParent()).performClick();
+                if (title == R.string.stat_goals) {
+                    assertNotNull(find(a.content,"Go outside"));
+                    click(a.content,a.getString(R.string.stat_members,1));
+                    assertNotNull(find(dialog().getWindow().getDecorView(),"Yürüyüş"));
+                    dialog().dismiss();
+                } else if (title == R.string.stat_tags) {
+                    assertNotNull(find(a.content,"Outdoor"));
+                    click(a.content,a.getString(R.string.stat_choose)+"  ·  1/1");
+                    click(dialog().getWindow().getDecorView(),a.getString(R.string.stat_none));
+                    ok();
+                    assertNull(find(a.content,"Outdoor"));
+                } else assertNotNull(find(a.content,a.getString(R.string.stat_missing,1)));
+                a.onBackPressed();
+            }
+        }
+        assertEquals(1,journal.pendingCount());
+        controller.pause().stop().destroy();
+    }
+
     private void routineMenu(MainActivity a) {
         var buttons = new java.util.ArrayList<Button>();
         collect(a.root,Button.class,buttons);

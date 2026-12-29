@@ -8,6 +8,9 @@ import com.turkerozturk.dtt.service.IdleClock;
 import com.turkerozturk.dtt.service.SharedStopwatches;
 import com.turkerozturk.dtt.helper.SettingHelper;
 import com.turkerozturk.dtt.service.FoodService;
+import com.turkerozturk.dtt.service.TopicTagService;
+import com.turkerozturk.dtt.goals.DailyGoal;
+import com.turkerozturk.dtt.goals.DailyGoals;
 import com.turkerozturk.dtt.mobile.MobileSync.Change;
 import com.turkerozturk.dtt.mobile.MobileSync.Reply;
 import jakarta.servlet.http.HttpServletRequest;
@@ -52,6 +55,8 @@ public class MobileController {
     }
 
     private final TopicCatalogController catalog;
+    private final TopicTagService tags;
+    private final DailyGoals goals;
     private final AttachmentSettings attachments;
     private final AppTimeZoneProvider zone;
     private final ObjectMapper json;
@@ -70,18 +75,23 @@ public class MobileController {
         return new Info(1, sync.identity(), zone.getZoneId().getId(), LocalDate.now(zone.getZoneId()), limit(), idle.snapshot(), true, true, true, true, true);
     }
 
+    public record Reports(Map<Long,List<String>> tags, List<DailyGoal> goals) {}
+
     public record Catalog(List<TopicCatalogController.Group> groups, List<TopicCatalogController.Category> categories,
                           List<TopicCatalogController.Topic> topics, Map<String, MobileFood> foods,
                           Map<Character, String> mealLabels, Map<String, String> emoji,
-                          Map<String, com.turkerozturk.dtt.helper.ContextTopic.Place> places) {}
+                          Map<String, com.turkerozturk.dtt.helper.ContextTopic.Place> places, Reports reports) {}
 
     @GetMapping("/catalog")
     @Transactional(readOnly = true)
-    public Catalog catalog(@RequestHeader("X-DTT-Database") String database) {
+    public Catalog catalog(@RequestHeader("X-DTT-Database") String database,
+                           @RequestParam(defaultValue = "false") boolean reports) {
         sync.checkIdentity(database);
         var all = catalog.catalog();
+        var viewer = reports ? new Reports(tags.tagsForTopics(all.topics().stream()
+                .map(t -> Long.valueOf(t.id())).toList()), goals.definitions()) : null;
         return new Catalog(all.groups(), all.categories(), all.topics(), sync.foods(),
-                FoodService.parseMealLabels(settings.get("customMealLabels", "")), sync.topicEmoji(), sync.places());
+                FoodService.parseMealLabels(settings.get("customMealLabels", "")), sync.topicEmoji(), sync.places(), viewer);
     }
 
     @GetMapping("/day")

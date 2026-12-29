@@ -144,6 +144,18 @@ final class Journal {
     String today() { return LocalDate.now(zone()).toString(); }
     JSONObject day(String date) { return vault.get(prefix + date); }
 
+    // The journal already prunes clean past days. Browsing never fetches or retains them.
+    List<String> reportDays() {
+        String today = today();
+        var dates = new java.util.TreeSet<String>();
+        dates.add(today);
+        for (String key : vault.keys(prefix)) {
+            String date = key.substring(prefix.length());
+            if (date.compareTo(today) < 0) dates.add(date);
+        }
+        return new ArrayList<>(dates);
+    }
+
     static List<String> keys(JSONObject data) {
         List<String> result = new ArrayList<>();
         for (Iterator<String> it = data.keys(); it.hasNext();) result.add(it.next());

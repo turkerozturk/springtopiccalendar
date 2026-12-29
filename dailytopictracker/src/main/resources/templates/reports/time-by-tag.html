@@ -13,6 +13,7 @@
     <script defer th:src="@{/webjars/bootstrap/js/bootstrap.bundle.min.js}"></script>
     <script defer th:src="@{/webjars/chart.js/4.5.0/dist/chart.umd.js}"></script>
     <script defer th:src="@{/js/time-statistics.js(v=3)}"></script>
+    <script defer th:src="@{/js/tag-trend.js}"></script>
 </head>
 <body class="dtt-edit-page">
 <main class="container time-report py-3">
@@ -45,6 +46,10 @@
         <nav class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3" aria-label="Statistics date range">
             <a th:if="${previous != null}" class="btn btn-sm btn-outline-secondary" th:href="@{${previous}}" rel="prev"
                aria-label="Previous date range">&lt;date</a>
+            <div class="d-flex gap-1" aria-label="Ranges ending on the selected end date">
+                <a th:if="${trend7 != null}" th:href="@{${trend7}}" class="btn btn-sm btn-outline-primary">7 days</a>
+                <a th:if="${trend30 != null}" th:href="@{${trend30}}" class="btn btn-sm btn-outline-primary">30 days</a>
+            </div>
             <strong th:text="|Showing ${@dateDisplay.format(from)} – ${@dateDisplay.format(through)} · ${days} d|"></strong>
             <a th:if="${next != null}" class="btn btn-sm btn-outline-secondary" th:href="@{${next}}" rel="next"
                aria-label="Next date range">date&gt;</a>
@@ -110,6 +115,28 @@
                     </div>
                 </section>
             </div>
+            <section class="border rounded p-3 mb-3" id="tag-trend" hidden
+                     th:data-from="${from}" th:data-through="${through}">
+                <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+                    <h2 class="h6 mb-0">Daily duration by tag</h2>
+                    <div class="align-items-center gap-2" data-pages hidden>
+                        <button class="btn btn-sm btn-outline-secondary" data-older>Earlier</button>
+                        <span class="small" data-dates></span>
+                        <button class="btn btn-sm btn-outline-secondary" data-newer>Later</button>
+                    </div>
+                </div>
+                <p class="small text-body-secondary mb-2">Toggle lines without changing the time split. Days without saved time show zero.</p>
+                <div class="position-relative" style="height:clamp(16rem,40vh,26rem)">
+                    <canvas role="img" aria-label="Daily saved duration per tag"></canvas>
+                </div>
+                <div class="d-flex gap-2 flex-wrap mt-2 mb-2">
+                    <button data-top class="btn btn-sm btn-outline-primary">Top 6</button>
+                    <button data-all class="btn btn-sm btn-outline-secondary">All</button>
+                    <button data-clear class="btn btn-sm btn-outline-secondary">Clear</button>
+                    <input type="search" class="form-control form-control-sm w-auto" placeholder="Find a line" aria-label="Find a tag line">
+                </div>
+                <div data-lines class="d-flex flex-wrap gap-2 overflow-auto" style="max-height:10rem"></div>
+            </section>
             <div class="table-responsive">
                 <table class="table table-sm align-middle caption-top" id="time-tag-table" data-report-sort>
                     <caption>Saved duration by tag</caption>
@@ -119,7 +146,7 @@
                         <th scope="col" class="text-end report-topic-count"><button class="report-table-heading" type="button" data-report-column="2" data-numeric>Topics</button></th>
                     </tr></thead>
                     <tbody>
-                    <tr th:each="row, stat : ${tagReport.rows()}" th:data-seconds="${row.seconds()}" th:data-time-label="${row.name()}">
+                    <tr th:each="row, stat : ${tagReport.rows()}" th:data-seconds="${row.seconds()}" th:data-time-label="${row.name()}" th:data-days="${row.series()}">
                         <th scope="row" th:data-sort-value="${row.name()}">
                             <button type="button" class="report-action" aria-haspopup="dialog"
                                     th:data-tag-members="|tag-members-${stat.index}|" th:text="${row.name()}"></button>

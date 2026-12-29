@@ -53,7 +53,8 @@ public class MobileSync {
     public record Change(String operation, long topicId, LocalDate date, String revision, Kind kind,
                          Integer status, String note, Long seconds, Long start, String filename) {}
     public record Item(long topicId, long id, int status, String note, long seconds, long count,
-                       int attachments, String revision) {}
+                       int attachments, String revision,
+                       @com.fasterxml.jackson.annotation.JsonRawValue String intervals) {}
     public record Reply(boolean applied, String revision, Item current, boolean overlap) {
         public Reply(boolean applied, String revision, Item current) { this(applied, revision, current, false); }
     }
@@ -128,7 +129,9 @@ public class MobileSync {
                     (SELECT count(*) FROM attachments WHERE owner_kind='entry' AND owner_id=e.id),
                     (SELECT group_concat(storage_key) FROM attachments WHERE owner_kind='entry' AND owner_id=e.id),
                     (SELECT max(id) FROM entries_audit WHERE entry_id=e.id),
-                    (SELECT max(id) FROM entry_time_intervals WHERE entry_id=e.id)
+                    (SELECT max(id) FROM entry_time_intervals WHERE entry_id=e.id),
+                    (SELECT json_group_array(json_array(CAST(started_at AS INTEGER),CAST(ended_at AS INTEGER)))
+                     FROM entry_time_intervals WHERE entry_id=e.id)
                 FROM entries e LEFT JOIN notes n ON e.id=n.entry_id
                 WHERE e.date_millis_ymd >= ? AND e.date_millis_ymd < ?
                 AND (? IS NULL OR e.topic_id=?) ORDER BY e.topic_id, e.id
@@ -136,14 +139,14 @@ public class MobileSync {
             String revision = hash(new Object[]{rs.getLong(1), rs.getLong(2), rs.getInt(3), rs.getString(4),
                     rs.getObject(5), rs.getLong(6), rs.getString(8), rs.getObject(9), rs.getObject(10)}, null);
             return new Item(rs.getLong(1), rs.getLong(2), rs.getInt(3), rs.getString(4), rs.getLong(5),
-                    rs.getLong(6), rs.getInt(7), revision);
+                    rs.getLong(6), rs.getInt(7), revision, rs.getString(11));
         }, from, until, topicId, topicId);
     }
 
     private Item current(Change change) {
         var values = select(change.date(), change.topicId());
         if (values.size() > 1) throw error(CONFLICT);
-        return values.isEmpty() ? new Item(change.topicId(), 0, 0, "", 0, 0, 0, "new") : values.get(0);
+        return values.isEmpty() ? new Item(change.topicId(), 0, 0, "", 0, 0, 0, "new", "[]") : values.get(0);
     }
 
     @Transactional(rollbackFor = IOException.class)

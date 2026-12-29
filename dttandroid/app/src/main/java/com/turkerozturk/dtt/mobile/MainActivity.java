@@ -21,7 +21,8 @@ import java.util.Locale;
 import static com.turkerozturk.dtt.mobile.Json.*;
 
 public final class MainActivity extends Screen {
-    static final int TODAY = 0, TOPICS = 1, NOTE = 2, WEB = 3, SETTINGS = 4, QUEUE = 5, FOOD = 6, FAVORITES = 7;
+    static final int TODAY = 0, TOPICS = 1, NOTE = 2, WEB = 3, SETTINGS = 4, QUEUE = 5, FOOD = 6, FAVORITES = 7, STATS = 8;
+    private ReportsPage reports;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private static final int[] TABS = {R.string.tab_today, R.string.tab_topics, R.string.tab_note,
             R.string.tab_web, R.string.tab_settings};
@@ -182,6 +183,7 @@ public final class MainActivity extends Screen {
             if (tab == TODAY || tab == SETTINGS || tab == QUEUE) show(tab);
             else if (tab == FOOD && paired()) refreshFood();
             else if (tab == FAVORITES) refreshFavorites();
+            else if (tab == STATS && paired()) refreshReports();
             handler.post(tick);
             if (paired() && journal.config().optBoolean("auto")) sync(false, false);
         } catch (RuntimeException problem) {
@@ -236,6 +238,8 @@ public final class MainActivity extends Screen {
             if (watches != null) watches.tick();
             if (tab == FOOD && paired() && (generation != Sync.generation || !shownDay.equals(LocalDate.now(activeZone).toString())))
                 refreshFood();
+            if (reports != null && (generation != Sync.generation || !shownDay.equals(LocalDate.now(activeZone).toString())))
+                refreshReports();
             handler.postDelayed(this, 1000);
         }
     };
@@ -283,7 +287,17 @@ public final class MainActivity extends Screen {
         favorites.refresh(shownDay);
     }
 
+    private void refreshReports() {
+        if (generation != Sync.generation) catalog = new Catalog(journal.catalog());
+        generation = Sync.generation;
+        activeZone = journal.zone();
+        shownDay = journal.today();
+        if (reports == null || reports.journal != journal) reports = new ReportsPage(this);
+        reports.refresh();
+    }
+
     private int label(int page) {
+        if (page == STATS) return R.string.stat_title;
         if (page == FAVORITES) return R.string.favorites;
         return page == QUEUE ? R.string.queue : page == FOOD ? R.string.food_tab : TABS[page];
     }
@@ -299,6 +313,7 @@ public final class MainActivity extends Screen {
         saveScratch();
         steps.detach();
         favorites = null;
+        reports = null;
         scratch = null;
         counter = null;
         if (clockPanel != null) clockPanel.bind(null);
@@ -310,32 +325,46 @@ public final class MainActivity extends Screen {
         LinearLayout bar = row();
         bar.setPadding(dp(15), dp(6), dp(10), dp(6));
         LinearLayout labels = column();
-        String prefix = page == FAVORITES ? "" : "DTT / ";
-        labels.addView(text(prefix + getString(label(page)), 19, PAPER, true));
+        boolean narrow = page == TODAY && paired() && getResources().getConfiguration().screenWidthDp < 400;
+        if (narrow) bar.setPadding(dp(8),dp(6),dp(3),dp(6));
+        int iconWidth = dp(narrow ? 42 : 48);
+        String prefix = page == FAVORITES || page == STATS ? "" : "DTT / ";
+        TextView heading = text(prefix + getString(label(page)), narrow ? 16 : 19, PAPER, true);
+        heading.setSingleLine();
+        heading.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        labels.addView(heading);
         String name = paired() ? journal.config().optString("name") : getString(R.string.no_server);
         summary = text(name, 13, LIGHT, false);
         summary.setSingleLine();
         labels.addView(summary);
         grow(bar, labels);
+        if (paired() && onClockPage()) {
+            Button stats = button("", DEEP, PAPER, () -> show(STATS));
+            stats.setContentDescription(getString(R.string.stat_title));
+            stats.setTooltipText(getString(R.string.stat_title));
+            stats.setCompoundDrawablesWithIntrinsicBounds(0, R.drawable.ic_reports, 0, 0);
+            stats.setPadding(0, dp(10), 0, dp(10));
+            bar.addView(stats, iconWidth, dp(48));
+        }
         if (page == TODAY) {
             Button sounds = button("♫", DEEP, LIGHT, () -> startActivity(new Intent(this, SoundActivity.class)));
             sounds.setContentDescription(getString(R.string.sound_tools));
             sounds.setTooltipText(getString(R.string.sound_tools));
             sounds.setTextSize(23);
-            bar.addView(sounds, dp(48), dp(48));
+            bar.addView(sounds, iconWidth, dp(48));
         }
         if (page != FAVORITES && paired()) {
             Button star = button("★", DEEP, AMBER, () -> show(FAVORITES));
             star.setTextSize(25);
             star.setContentDescription(getString(R.string.favorites));
             star.setTooltipText(getString(R.string.favorites));
-            bar.addView(star, dp(48), dp(48));
+            bar.addView(star, iconWidth, dp(48));
         }
         if ((page == TODAY || page == FAVORITES) && clockPanel != null) {
             Button handoff = button("⇄", DEEP, PAPER, clockPanel::open);
             handoff.setPadding(0, 0, 0, 0);
             clockPanel.bind(handoff);
-            bar.addView(handoff, dp(48), dp(48));
+            bar.addView(handoff, iconWidth, dp(48));
         }
         if (paired()) bar.addView(button(getString(syncing ? R.string.syncing : R.string.sync), DEEP, PAPER, () -> sync(false, true)));
         root.addView(bar);
@@ -365,6 +394,7 @@ public final class MainActivity extends Screen {
         if (page == NOTE) notes();
         else if (page == SETTINGS || !paired()) settings.render();
         else if (page == QUEUE) editor.pending();
+        else if (page == STATS) refreshReports();
         else if (page == FAVORITES) {
             compact = true;
             counter = button("", AMBER, INK, editor::split);
@@ -600,12 +630,14 @@ public final class MainActivity extends Screen {
                     if (summary != null) summary.setText(target.config().optString("name"));
                     if (tab == FOOD) refreshFood();
                     else if (tab == FAVORITES) refreshFavorites();
+                    else if (tab == STATS) refreshReports();
                 }
             });
         });
     }
 
     @Override public void onBackPressed() {
+        if (reports != null && reports.back()) return;
         if (favorites != null && favorites.cancelSwap()) return;
         if (tab != homePage() && paired()) show(homePage());
         else finish();

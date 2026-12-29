@@ -66,6 +66,12 @@ public class DailyGoals {
     private static LocalDate date(String value) { return value == null ? null : LocalDate.parse(value); }
     private static String iso(LocalDate date) { return date == null ? null : date.toString(); }
 
+    /** Definitions only. The phone evaluates them against its local journal, including pending edits. */
+    @Transactional(readOnly = true)
+    public List<DailyGoal> definitions() {
+        return db.query("SELECT * FROM daily_goals ORDER BY id", (row, i) -> read(row));
+    }
+
     public DailyGoal find(long id) {
         return db.query("SELECT * FROM daily_goals WHERE id=?", (row, i) -> read(row), id)
                 .stream().findFirst().orElseThrow(DailyGoals::missing);

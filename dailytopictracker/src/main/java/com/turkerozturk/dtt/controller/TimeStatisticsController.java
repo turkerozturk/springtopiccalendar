@@ -76,6 +76,11 @@ public class TimeStatisticsController {
             model.addAttribute("tagOptions", tagOptions);
             model.addAttribute("selectedTags", result.selected());
             model.addAttribute("tagReport", result);
+            for (int span : new int[]{7,30}) {
+                if (!end.minusDays(span-1).isBefore(EARLIEST))
+                    model.addAttribute("trend" + span, link(path,end.minusDays(span-1),end,tags,explicit,
+                            profile == null ? null : profile.id()));
+            }
         } else {
             var tagOptions = new LinkedHashSet<>(topicTags.allTags());
             tagOptions.addAll(tags);
