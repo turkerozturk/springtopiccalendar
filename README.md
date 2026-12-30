@@ -9,6 +9,18 @@ Open [dttandroid](dttandroid/README.md) in Android Studio to build the optional 
 The mobile API is disabled until you configure a separate `DTT_MOBILE_TOKEN`.
 The linked Turkish guide covers USB setup, local networking, synchronisation and backups.
 
+## Food topic sheet
+
+Open `/food-topics` from Reports or the calorie tracker to search and edit all topics with `#food` on the first line. Click a column heading to sort. Click a nutrition cell to edit it. Enter saves, Escape cancels, and Tab or Shift+Tab saves and moves to the next or previous value. The sliders button opens the full nutrition editor beside the package photo. Uploads and confirmed removals take effect immediately.
+
+On a topic form, **+ #food** keeps the previous description below the first blank line as editable notes. Apply the dialog, then save the topic. On the sheet, the nutrition dialog saves directly. Energy and sodium stay in kcal and grams per 100 g. The unit buttons allow entry in kJ and grams of salt.
+
+### Optional local OCR
+
+Install Tesseract on the computer running the DTT server, with the Turkish (`tur`) and/or English (`eng`) language data. DTT looks for `Tesseract-OCR/tesseract.exe` under Program Files on Windows or `/usr/bin/tesseract` elsewhere. For a different location set `dtt.food.tesseract` in application.properties to the absolute executable path, e.g. `dtt.food.tesseract=D:/Tools/Tesseract-OCR/tesseract.exe`, then restart DTT. An explicit value of `off` disables OCR. The server process must have access to the executable and language files.
+
+Select a photo, rotate or zoom if needed, then drag a rectangle over one block of text. Choose the language and press **Read selection**. The browser sends just the selected grayscale pixels to your DTT server for recognition. It does not send them to an external OCR service. Review the text before appending it to notes. The original photo stays unchanged. Check decimal separators and units against the label before saving.
+
 ## HOW TO DOWNLOAD
 
 Current version is 1.0.3.

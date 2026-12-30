@@ -1,0 +1,88 @@
+<th:block xmlns:th="http://www.thymeleaf.org" th:fragment="editor">
+<link rel="stylesheet" th:href="@{/css/food-editor.css}">
+<dialog id="food-fields" class="food-dialog" aria-labelledby="food-fields-heading" hx-disable
+        th:data-invalid="#{food.fields.invalid}" th:data-changed="#{food.fields.changed}"
+        th:data-discard="#{food.sheet.discard}" th:data-unused="#{food.fields.unused}" th:data-failed="#{food.sheet.failed}" th:data-wait="#{food.sheet.wait}"
+        th:data-base="@{/food-topics}" th:data-attachments="@{/attachments}">
+    <form autocomplete="off">
+        <header>
+            <h2 id="food-fields-heading" class="h5 m-0" th:text="#{food.fields.title}"></h2>
+            <strong data-title></strong>
+        </header>
+        <div class="food-panels">
+            <section data-nutrition>
+                <p class="small text-body-secondary mb-2" data-help th:text="#{food.fields.help}"></p>
+                <div class="food-values">
+                    <label th:each="key : ${ {'kcal','fat','carbohydrate','protein','fiber','sodium','fat_saturated','sugar','default','price','price-date','barcode'} }">
+                        <span th:text="#{${'food.fields.' + key}}"></span>
+                        <input type="text" class="form-control" th:name="${key}"
+                               th:inputmode="${key == 'price-date' or key == 'barcode'} ? 'text' : 'decimal'"
+                               th:placeholder="${key == 'price-date'} ? 'YYYY-MM-DD' : (${key == 'barcode'} ? '' : '0')">
+                    </label>
+                </div>
+                <div class="d-flex flex-wrap align-items-center gap-2 my-2">
+                    <button type="button" class="btn btn-sm btn-outline-primary" data-unit="kcal" th:data-other="#{food.fields.kj}">kcal ⇄ kJ</button>
+                    <button type="button" class="btn btn-sm btn-outline-primary" data-unit="sodium" th:data-other="#{food.fields.salt}"
+                            th:text="|#{food.fields.sodium} ⇄ #{food.fields.salt}|"></button>
+                    <small th:text="#{food.fields.units}"></small>
+                </div>
+                <div class="food-steps">
+                    <small th:text="#{food.fields.step}"></small> · <strong data-active></strong>
+                    <div th:each="sign : ${ {'+', '-'} }">
+                        <button type="button" class="btn btn-sm btn-light border" th:each="n : ${ {'0.01','0.1','1','10','100'} }"
+                                th:data-step="${sign+n}" th:text="${sign+n}"></button>
+                    </div>
+                </div>
+                <label class="mt-2 w-100"><span th:text="#{food.fields.note}"></span>
+                    <textarea class="form-control" name="notes" rows="5"></textarea>
+                </label>
+            </section>
+            <section data-photos th:data-delete="#{food.fields.confirm}" th:data-empty="#{food.fields.empty}"
+                     th:data-no-ocr="#{food.fields.noOcr}" th:data-no-text="#{food.fields.noText}">
+                <div class="d-flex align-items-center gap-2 mb-2">
+                    <strong th:text="#{food.fields.files}"></strong>
+                    <button type="button" class="btn btn-sm btn-outline-primary ms-auto" data-add th:text="#{food.fields.add}"></button>
+                    <input type="file" multiple hidden>
+                </div>
+                <small class="text-body-secondary" th:text="#{food.fields.fileHint}"></small>
+                <select class="form-select my-2" data-files th:aria-label="#{food.fields.files}"></select>
+                <div data-file-actions hidden>
+                    <a class="btn btn-sm btn-outline-secondary" data-download th:text="#{food.fields.download}"></a>
+                    <button type="button" class="btn btn-sm btn-outline-danger" data-remove th:text="#{food.fields.remove}"></button>
+                </div>
+                <div class="small my-1" data-file-status role="status"></div>
+                <div data-photo hidden>
+                    <div class="d-flex gap-2 align-items-center mb-2">
+                        <input type="range" min="100" max="400" step="25" value="100" class="form-range" th:aria-label="#{food.fields.zoom}">
+                        <button type="button" data-rotate class="btn btn-sm btn-light border" th:title="#{food.fields.rotate}">↻</button>
+                    </div>
+                    <div class="food-viewport"><div data-frame>
+                        <canvas th:aria-label="#{food.fields.preview}"></canvas>
+                        <div data-selection hidden></div>
+                    </div></div>
+                    <small th:text="#{food.fields.ocrTip}"></small>
+                    <div class="d-flex gap-2 mt-2">
+                        <select data-language class="form-select form-select-sm w-auto" th:aria-label="#{food.fields.language}">
+                            <option value="tur">Türkçe</option><option value="eng">English</option><option value="tur+eng">TR + EN</option>
+                        </select>
+                        <button type="button" class="btn btn-sm btn-outline-primary" data-ocr disabled th:text="#{food.fields.ocr}"></button>
+                    </div>
+                </div>
+                <div data-review hidden>
+                    <label class="w-100"><span th:text="#{food.fields.review}"></span>
+                        <textarea rows="4" class="form-control"></textarea>
+                    </label>
+                    <button type="button" data-append class="btn btn-sm btn-outline-primary" th:text="#{food.fields.append}"></button>
+                </div>
+            </section>
+        </div>
+        <footer>
+            <div class="small text-danger me-auto" role="alert"></div>
+            <button type="button" data-cancel class="btn btn-outline-secondary" th:text="#{plan.cancel}"></button>
+            <button type="submit" class="btn btn-primary" th:text="#{food.fields.apply}"></button>
+        </footer>
+    </form>
+</dialog>
+<script defer th:src="@{/js/food-photos.js}"></script>
+<script defer th:src="@{/js/food-fields.js(v=3)}"></script>
+</th:block>

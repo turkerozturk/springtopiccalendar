@@ -40,3 +40,35 @@ test("barcode is optional text and preserves legacy values and notes", () => {
     assert.equal(apply(updated, { barcode: "" }), source);
     assert.throws(() => apply(source, { barcode: "x\nfat 9" }), /barcode/);
 });
+
+const { start, update, note, adjust, convert } = require("../../main/resources/static/js/food-fields.js");
+
+test("start food without treating the existing topic text as nutrients", () => {
+    const old = "protein 40\n\n# Recipe";
+    const draft = start(old);
+    assert.equal(start(draft), draft);
+    assert.equal(note(draft), old);
+    assert.equal(update(draft, {kcal:"100",notes:old}), "#food\nkcal 100\n\n"+old);
+    assert.equal(start(""), "#food");
+    for (const type of ["#place", "#CONTACT\nphone 123"]) assert.throws(() => start(type));
+});
+
+test("note editing keeps unknown metadata and legacy CRLF values, including leading barcode zeros", () => {
+    const before = "#food\r\n100\r\n5\r\nother 77\r\nbarcode 00120\r\n\r\n**milk**\r\n2";
+    assert.equal(update(before, {notes: "**milk**\n2"}), before);
+    const after = update(before, {notes:"New\nsugar 99",fat:"3,5"});
+    assert.equal(after,"#food\r\n100\r\n3,5\r\nother 77\r\nbarcode 00120\r\n\r\nNew\r\nsugar 99");
+    assert.equal(read(after).values.sugar,undefined);
+    assert.equal(note(update(after,{notes:""})),"");
+});
+
+test("one decimal control and reversible energy and salt conversions", () => {
+    assert.equal(adjust("0,2","0.1"),"0,3");
+    assert.equal(adjust("1","-100"),"0");
+    assert.equal(adjust("","+0.01"),"0.01");
+    assert.equal(convert("sodium","0,4",false),"1");
+    assert.equal(convert("sodium","1",true),"0.4");
+    assert.equal(convert("kcal","418,4",true),"100");
+    assert.equal(convert("kcal","100",false),"418.4");
+    assert.throws(() => convert("sodium","-1",true));
+});

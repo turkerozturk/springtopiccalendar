@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:lang="${#locale.language}">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title th:text="#{food.sheet}"></title>
+    <link rel="stylesheet" th:href="@{/webjars/bootstrap/css/bootstrap.min.css}">
+    <link rel="stylesheet" th:href="@{/webjars/font-awesome/css/all.min.css}">
+    <link rel="stylesheet" th:href="@{/css/topic-overview.css(v=3)}">
+    <link rel="stylesheet" th:href="@{/css/food-sheet.css}">
+</head>
+<body>
+<th:block th:replace="~{fragments/application-tools :: tools}"></th:block>
+<main id="sheet" th:data-url="@{/food-topics}" th:data-topics="@{/topics}" th:data-save="#{food.sheet.save}"
+      th:data-hint="#{food.sheet.hint}" th:data-edit="#{food.sheet.edit}" th:data-saved="#{food.sheet.saved}"
+      th:data-conflict="#{food.sheet.conflict}" th:data-tags="#{food.sheet.manage}" th:data-cancel="#{plan.cancel}"
+      th:data-nutrition="#{food.fields.open}" th:data-files="#{food.fields.files}">
+    <nav class="d-flex gap-3 align-items-center flex-wrap">
+        <a th:href="@{/}">DailyTopicTracker</a>
+        <a th:href="@{/food}" th:text="#{plan.actual}"></a>
+        <a th:href="@{/food-plan}" th:text="#{plan.title}"></a>
+    </nav>
+    <div class="sheet-toolbar">
+        <h1 class="h4 m-0" th:text="#{food.sheet}"></h1>
+        <span data-count></span>
+        <input type="search" class="form-control" autocomplete="off" th:placeholder="#{food.sheet.search}" th:aria-label="#{food.sheet.search}">
+        <select class="form-select w-auto" th:aria-label="#{food.sheet}">
+            <option value="" th:text="#{food.sheet.all}"></option>
+            <option value="energy" th:text="#{food.sheet.energy}"></option>
+            <option value="barcode" th:text="#{food.sheet.barcode}"></option>
+            <option value="files" th:text="#{food.sheet.files}"></option>
+        </select>
+    </div>
+    <div class="d-flex gap-2 justify-content-between flex-wrap small">
+        <span class="text-body-secondary" th:text="#{food.sheet.help}"></span>
+        <span role="status" data-status th:text="#{food.sheet.wait}"></span>
+    </div>
+    <div class="sheet-scroll" tabindex="0">
+        <table th:aria-label="#{food.sheet}">
+            <thead><tr>
+                <th data-key="name" th:text="#{food.sheet.name}"></th>
+                <th data-key="files" th:text="#{food.fields.files}"></th>
+                <th data-key="category" th:text="#{food.sheet.category}"></th>
+                <th data-key="tags" th:text="#{food.sheet.tags}"></th>
+                <th th:each="key : ${ {'kcal','fat','carbohydrate','protein','fiber','sodium','fat_saturated','sugar','default','barcode','price','price-date'} }"
+                    th:data-key="${key}" th:text="#{${'food.fields.' + key}}"></th>
+            </tr></thead>
+            <tbody></tbody>
+        </table>
+    </div>
+</main>
+<dialog id="sheet-topic" class="food-dialog single" hx-disable>
+    <form class="p-3">
+        <h2 class="h5" th:text="#{food.sheet.edit}"></h2>
+        <label class="w-100"><span th:text="#{food.sheet.name}"></span>
+            <input class="form-control my-2" name="title" required maxlength="255">
+        </label>
+        <div class="small text-danger" role="alert"></div>
+        <div class="d-flex justify-content-end gap-2">
+            <button type="button" class="btn btn-light" th:text="#{plan.cancel}"></button>
+            <button class="btn btn-primary" th:text="#{food.sheet.save}"></button>
+        </div>
+    </form>
+</dialog>
+<dialog id="sheet-category" class="food-dialog single p-3" hx-disable>
+    <header class="p-0 pb-2">
+        <h2 class="h5 m-0" th:text="#{food.sheet.category}"></h2>
+        <strong></strong>
+        <button class="btn-close" th:aria-label="#{plan.cancel}"></button>
+    </header>
+    <input type="search" class="form-control my-2" th:placeholder="#{food.sheet.find}" th:aria-label="#{food.sheet.find}">
+    <div role="alert" class="small text-danger"></div>
+    <div class="list-group" style="max-height:56vh;overflow:auto"></div>
+</dialog>
+<th:block th:replace="~{fragments/topic-action-dialog :: dialog}"></th:block>
+<th:block th:replace="~{fragments/food-fields :: editor}"></th:block>
+<script defer th:src="@{/js/food-sheet.js}"></script>
+</body>
+</html>

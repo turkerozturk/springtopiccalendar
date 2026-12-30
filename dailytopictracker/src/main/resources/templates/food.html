@@ -172,6 +172,7 @@
 <p>
     <a th:unless="${planning}" th:href="@{/food-plan(dateMillisYmd=${dateMillisYmd})}" th:text="#{plan.title}"></a>
     <a th:if="${planning}" th:href="@{/food(dateMillisYmd=${dateMillisYmd})}" th:text="#{plan.actual}"></a>&nbsp;|&nbsp;
+    <a th:href="@{/food-topics}" th:text="#{food.sheet}"></a>&nbsp;|&nbsp;
     <a href="/food-parser" target="_blank">Food Parser</a>&nbsp;|&nbsp;
     <a href="/food-date-range" >
         Date Range Calorie Summary</a>

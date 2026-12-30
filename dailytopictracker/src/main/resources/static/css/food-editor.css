@@ -1,0 +1,28 @@
+.food-dialog { color:var(--bs-body-color); background:var(--bs-body-bg); padding:0; border:1px solid var(--bs-border-color); border-radius:1rem; width:min(76rem,97vw); max-width:97vw; max-height:94dvh; box-shadow:0 1rem 4rem #001e3430 }
+.food-dialog::backdrop { background:#10233985 }
+.food-dialog header,.food-dialog footer { display:flex; align-items:center; gap:.75rem; position:sticky; padding:.75rem 1rem; background:var(--bs-body-bg); z-index:2 }
+.food-dialog header { top:0; border-bottom:1px solid var(--bs-border-color); justify-content:space-between }
+.food-dialog header strong { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:#087762; max-width:55% }
+.food-dialog footer { bottom:0; border-top:1px solid var(--bs-border-color); justify-content:flex-end }
+.food-panels { display:grid; grid-template-columns:1fr 1fr; align-items:start; gap:1rem; padding:1rem }
+.food-panels section { min-width:0 }
+.food-dialog.single { width:min(41rem,97vw) }
+.food-dialog.single .food-panels { grid-template-columns:1fr }
+.food-values { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:.45rem }
+.food-values label { display:flex; flex-direction:column; justify-content:end; font-size:.86rem; font-weight:500 }
+.food-values input { padding:.3rem .5rem; font-variant-numeric:tabular-nums }
+.food-values input.active-number { border-color:#007663; box-shadow:0 0 0 2px #00766333 }
+.food-steps { background:#008d7510; border-radius:.6rem; padding:.5rem }
+.food-steps div { display:grid; grid-template-columns:repeat(5,1fr); gap:.3rem; margin-top:.3rem }
+.food-steps button { padding-inline:.1rem; font-size:.95rem }
+.food-viewport { overflow:auto; max-height:48vh; background:#f2f4f6; border-radius:.5rem }
+.food-viewport [data-frame] { position:relative }
+.food-viewport canvas { width:100%; display:block; touch-action:none; cursor:crosshair }
+.food-viewport [data-selection] { position:absolute; pointer-events:none; background:#7acaff33; border:2px solid #0097ff; outline:1px solid white }
+#food-fields [data-photos] { position:sticky; top:4.2rem }
+@media(max-width:850px) {
+    .food-panels { grid-template-columns:1fr }
+    #food-fields [data-photos] { position:static }
+    .food-dialog footer { flex-wrap:wrap }
+}
+@media(max-width:500px) { .food-values { grid-template-columns:repeat(2,minmax(0,1fr)) } }
