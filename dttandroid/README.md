@@ -16,6 +16,19 @@ Hesaplar seçili sunucu profilindeki kayıtları bekleyen değişikliklerle birl
 
 Yeni mobil istemci mevcut katalog isteğiyle etiket adlarını, hedef adlarını, rozetlerini ve kurallarını da alır. Günlük kayıtlara başlangıç ve bitiş zamanları eklenir. Raporlar için konu açıklamalarının tamamı gönderilmez. Şifresiz HTTP kullanıyorsanız bu bilgiler de ağda açık iletilir.
 
+#### Zaman çizelgesini düzeltme
+
+**İstatistikler → Zaman kapsamı** sayfasında bugünkü bir satıra dokunun. Vurgulu satıra süre eklemek için **+**, komşusuna vermek için **−** kullanın. Önce üst veya alt komşuyu seçin. Örneğin 12 dakika banyo ve hemen ardından 1 dakika diş fırçalama kaydınız varsa banyo satırını açın, diş fırçalamayı seçin ve **−1 dk** düğmesine basın. Önizlemede 11 ve 2 dakika görünce kaydedin. Her kayıtta bir ortak sınır değişir.
+
+- **Yukarı taşı** veya **Aşağı taşı** komşu aralıkların sırasını değiştirir. İki süre de korunur. Komşu bir boşluk da olabilir.
+- **Boşluğun tamamını kullan** komşu kaydı boşluğa genişletir. Boşluğun yalnızca bir kısmını kullanmak için süre düğmelerini kullanın.
+- **Bir konuya ekle** boş bir aralığın, **Başka konuya süre ayır** mevcut bir kaydın başından veya sonundan seçili konunun günlük kaydına süre ekler. Konu sunucudaki listeden seçilir. Her seferinde bir konuya aktarabilirsiniz. Aynı gün o konuda kayıt varsa süresi artar. Yoksa yeni bir kayıt açılır.
+- **Kaydın tüm süresini sıfırla** onayla birlikte o kayda ait bütün zaman aralıklarını, elle eklenmiş süreleri ve süre ekleme sayısını temizler. Kayıt, durumu, notları ve ekleri korunur. Başka bir kayıtla çakışmayan zaman boşalır. Önceden sıfırlanan idle saati geri alınmaz.
+
+Görünüm ve önizleme cihazda çalışır. Kaydetmek için güncel sunucuya bağlantı gerekir. Aynı gün bekleyen kayıt varsa önce **Eşitle** ile gönderin. Çalışan ilgili sayaçları durdurun. Çakışan aralıklar arasında aktarım yapılamaz. Mobil rapor gece yarısını kullanır. Özel gün başlangıcının dışında kalan aralıkları webden düzenleyin. Önceki günler telefonda kısmi ve salt okunur kalır.
+
+Kaydetme, iki tarafı aynı sunucu işleminde günceller. Değişiklik çevrimdışı kuyruğa alınmaz. Bağlantı koparsa yeniden denemeden önce **Eşitle** ile sonucu kontrol edin. Webde **/reports/time/coverage → Adjust** ile aynı işlemleri yapabilirsiniz. Webdeki çoklu bölme ve boşluğa kayıt ekleme düğmeleri korunmuştur.
+
 ### Konum satırları, konu düzenleme ve konu ekleri
 
 **+ GPS** açık kaydın notunun sonuna tek ölçüm ekler. Ziyaret takibini açmanız gerekmez. Saat, ölçümü yapan cihazın yerel saatidir. Biçim yıl-gün-ay ve 24 saat düzenindedir.

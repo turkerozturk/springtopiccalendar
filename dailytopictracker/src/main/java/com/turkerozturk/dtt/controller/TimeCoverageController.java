@@ -2,6 +2,7 @@ package com.turkerozturk.dtt.controller;
 
 import com.turkerozturk.dtt.helper.TimerDaySettings;
 import com.turkerozturk.dtt.service.TimeCoverage;
+import com.turkerozturk.dtt.service.TimelineEdits;
 import lombok.RequiredArgsConstructor;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.stereotype.Controller;
@@ -17,7 +18,9 @@ import java.time.LocalDate;
 public class TimeCoverageController {
     private final TimerDaySettings time;
     private final TimeCoverage coverage;
+    private final TimelineEdits edits;
 
+    @org.springframework.transaction.annotation.Transactional(readOnly = true)
     @GetMapping("/reports/time/coverage")
     public String report(@RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
                          Model model) {
@@ -35,6 +38,7 @@ public class TimeCoverageController {
         var rules = boundary.zone().getRules();
         var transition = rules.nextTransition(start);
         long last = boundary.start(day.plusDays(1));
+        model.addAttribute("snapshots", edits.snapshots(start.toEpochMilli(), last));
         model.addAttribute("offsetMs", rules.getOffset(start).getTotalSeconds() * 1000);
         model.addAttribute("transitionMs", transition == null ? last + 1 : transition.getInstant().toEpochMilli());
         model.addAttribute("endOffsetMs", rules.getOffset(Instant.ofEpochMilli(last)).getTotalSeconds() * 1000);

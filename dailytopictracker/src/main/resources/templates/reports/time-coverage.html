@@ -12,7 +12,14 @@
         .coverage-bar > * { background: var(--bs-secondary-bg); }
         .coverage-bar > button { border: 0; padding: 0; min-width: 0; }
         [data-gap-start]:hover { background: var(--bs-primary-bg-subtle); }
-        tr[data-gap-start] { cursor: pointer; }
+        tr[data-gap-start], tr[data-coverage-id] { cursor: pointer; }
+        tr[data-coverage-id]:hover > td { background-color: var(--bs-tertiary-bg); }
+        #time-adjust { width:min(32rem,96vw); color:var(--bs-body-color); background:var(--bs-body-bg); }
+        #time-adjust::backdrop { background:#061c2780; }
+        #time-adjust [data-choice] { text-align:left; white-space:normal; overflow-wrap:anywhere; }
+        #time-adjust [data-readout] { font-variant-numeric:tabular-nums; }
+        #time-adjust [data-steps] { display:grid; grid-template-columns:repeat(4,1fr); gap:.35rem; }
+        #time-adjust .btn { min-height:2.5rem; }
         tr[data-gap-start]:hover > td { background-color: var(--bs-primary-bg-subtle); }
         tr:target > td { background-color: var(--bs-success-bg-subtle); }
         #coverage-editor input { min-width: 0; }
@@ -57,11 +64,12 @@
     <p class="small text-body-secondary">Overlapping timers count once in the chart. The table shows each entry's recorded intervals.
         Manual totals, older timer records and time split among topics may lack a recorded interval.</p>
     <p class="small">Select a past “No record” interval to add all or part of it. The last interval stops at the report time.</p>
+    <p class="small">Select a recorded row to adjust time. Choose a neighbour, preview the change and save. Topic links still open the entry.</p>
     <p class="alert alert-success py-2" id="coverage-result" role="status" hidden></p>
     <div class="table-responsive">
         <table class="table table-sm align-middle">
             <thead><tr><th scope="col">Start</th><th scope="col">End</th><th scope="col">Duration</th><th scope="col">Entry</th></tr></thead>
-            <tbody>
+            <tbody id="timeline-rows">
             <tr th:each="row : ${report.rows()}" th:classappend="${row.entryId() == null ? 'table-secondary' : ''}"
                 th:with="available=${row.entryId() == null and row.startMs() + 1000 <= availableThrough and row.endMs() - row.startMs() >= 1000}"
                 th:data-gap-start="${available ? row.startMs() : null}" th:data-gap-end="${available ? row.endMs() : null}"
@@ -70,6 +78,8 @@
                 <td class="font-monospace" th:text="${row.end()}"></td>
                 <td class="font-monospace" th:text="${@durationDisplay.format(row.seconds())}"></td>
                 <td><a th:if="${row.entryId() != null}" th:href="@{/entries/edit/{id}(id=${row.entryId()})}" th:text="${row.topic()}"></a>
+                    <button type="button" th:if="${row.entryId() != null or available}" class="btn btn-sm btn-outline-primary ms-1"
+                            data-adjust aria-haspopup="dialog">Adjust</button>
                     <button type="button" th:if="${row.entryId() != null}" class="btn btn-sm btn-outline-secondary ms-1"
                             th:data-split-entry="${row.entryId()}" th:data-run-start="${row.startMs()}"
                             aria-haspopup="dialog" data-reload-split>Split entry</button>
@@ -101,6 +111,36 @@
         <p class="small text-body-secondary mb-0">Time is added to this day’s entry. Existing notes and status are kept.</p>
     </fieldset>
 </main>
-<script defer th:src="@{/js/time-coverage.js}"></script>
+<dialog id="time-adjust" class="border rounded-3 shadow p-3" aria-labelledby="adjust-title"
+        th:data-url="@{/reports/time/coverage/change}" th:data-zone="${zone}">
+    <div class="d-flex justify-content-between align-items-center">
+        <h2 class="h5 mb-0" id="adjust-title">Adjust timeline</h2>
+        <button type="button" class="btn-close" data-cancel aria-label="Close"></button>
+    </div>
+    <p class="small text-body-secondary mb-2">Choose the row above or below. + gives time to the highlighted row. − gives it back.</p>
+    <div class="d-grid gap-2" data-readout>
+        <button type="button" class="btn" data-choice="-1"></button>
+        <div class="bg-success-subtle text-success-emphasis rounded p-2 text-break fw-semibold" data-current></div>
+        <button type="button" class="btn" data-choice="1"></button>
+    </div>
+    <div data-pair>
+        <div class="my-2" data-steps></div>
+        <div class="d-flex flex-wrap gap-2">
+            <button type="button" class="btn btn-outline-success" data-fill>Use full gap</button>
+            <button type="button" class="btn btn-outline-primary" data-swap></button>
+            <button type="button" class="btn btn-outline-secondary" data-undo>Undo preview</button>
+        </div>
+    </div>
+    <p class="small mt-2 mb-0" data-info aria-live="polite"></p>
+    <p class="text-danger small mt-2 mb-0" role="alert" data-error></p>
+    <div class="d-flex flex-wrap gap-2 mt-3">
+        <button type="button" class="btn btn-outline-danger me-auto" data-reset>Reset all entry time</button>
+        <button type="button" class="btn btn-outline-secondary" data-cancel>Cancel</button>
+        <button type="button" class="btn btn-primary" data-save>Save</button>
+    </div>
+</dialog>
+<script id="timeline-data" type="application/json" th:inline="javascript">[[${snapshots}]]</script>
+<script defer th:src="@{/js/time-coverage.js(v=2)}"></script>
+<script defer th:src="@{/js/timeline.js}"></script>
 </body>
 </html>

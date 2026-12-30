@@ -139,6 +139,10 @@ final class MobileApi {
         return parse(request("idle/publish", Json.obj("since", since, "now", now, "zone", zone, "webSince", expected), null));
     }
 
+    JSONObject adjust(JSONObject command) throws IOException {
+        return parse(request("coverage",command,null));
+    }
+
     JSONObject timers(JSONObject command) throws IOException {
         return parse(request("timers", command, null));
     }

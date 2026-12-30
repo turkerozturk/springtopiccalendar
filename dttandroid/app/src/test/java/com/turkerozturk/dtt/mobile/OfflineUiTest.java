@@ -542,6 +542,44 @@ public class OfflineUiTest {
         controller.pause().stop().destroy();
     }
 
+    @Test @Config(sdk={26,27,35}) public void timelinePreviewAndCancelLeaveEntriesAndQueueAlone() throws Exception {
+        setupFavorites();
+        var vault = DeviceVault.open(org.robolectric.RuntimeEnvironment.getApplication());
+        var journal = new Journal(vault,"home");
+        long t=System.currentTimeMillis()-900000;
+        var rows=new JSONArray();
+        for (int topic=1;topic<=2;topic++) {
+            long from=topic==1 ? t : t+720000;
+            long seconds=topic==1 ? 720 : 60;
+            rows.put(obj("topicId",topic,"id",topic+20,"revision","base","seconds",seconds,"count",1,
+                    "intervals",new JSONArray().put(new JSONArray().put(from).put(from+seconds*1000))));
+        }
+        journal.acceptDay(journal.today(),rows);
+        var controller=Robolectric.buildActivity(MainActivity.class).setup();
+        MainActivity a=controller.get();
+        a.show(MainActivity.STATS);
+        ((View)find(a.content,a.getString(R.string.stat_coverage)).getParent().getParent()).performClick();
+        ((View)find(a.content,"Yürüyüş").getParent().getParent()).performClick();
+        var popup=dialog();
+        View root=popup.getWindow().getDecorView();
+        click(root,"−"+a.getString(R.string.line_step_m,1));
+        var labels=new java.util.ArrayList<TextView>();
+        collect(root,TextView.class,labels);
+        assertTrue(labels.stream().anyMatch(v->v.getText().toString().startsWith("Yürüyüş · 00:11:00")));
+        assertTrue(labels.stream().anyMatch(v->v.getText().toString().contains("İş · 00:02:00")));
+        assertTrue(popup.getButton(AlertDialog.BUTTON_POSITIVE).isEnabled());
+        click(root,a.getString(R.string.line_undo));
+        click(root,a.getString(R.string.line_down));
+        assertNotNull(find(root,a.getString(R.string.line_swap)));
+        click(root,a.getString(R.string.line_undo));
+        click(root,a.getString(R.string.line_reset));
+        dialog().getButton(AlertDialog.BUTTON_NEGATIVE).performClick();
+        popup.dismiss();
+        assertEquals(720,Journal.view(journal.day(journal.today()).optJSONObject("1")).optLong("seconds"));
+        assertTrue(journal.pending().isEmpty());
+        controller.pause().stop().destroy();
+    }
+
     private void routineMenu(MainActivity a) {
         var buttons = new java.util.ArrayList<Button>();
         collect(a.root,Button.class,buttons);

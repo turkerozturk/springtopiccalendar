@@ -15,7 +15,7 @@ import java.util.function.Consumer;
 import static com.turkerozturk.dtt.mobile.Screen.*;
 import static com.turkerozturk.dtt.mobile.Times.hms;
 
-/** Reads only the active profile's local snapshot. No server or queue operations. */
+/** Viewing is local. Only an explicit timeline save contacts the server. */
 final class ReportsPage {
     private final MainActivity a;
     final Journal journal;
@@ -232,12 +232,25 @@ final class ReportsPage {
         panel.addView(band,-1,a.dp(24));
         a.info(panel,s(R.string.stat_window,r.until==r.end?"24:00":format.format(Instant.ofEpochMilli(r.until)),r.zone.getId()));
         if (r.missingTimes>0) a.info(panel,s(R.string.stat_missing,r.missingTimes)).setTextColor(RED);
+        boolean editable=!r.past && r.pending==0 && r.conflicts==0;
+        if (!r.past) a.info(panel,s(editable ? R.string.line_intro : R.string.line_pending));
         var rows = a.card(body);
         batches(rows,r.timeline.size(),0,i->{
             var span = r.timeline.get(i);
             boolean gap = span.id==null;
-            rows.addView(a.text(gap ? s(R.string.stat_gap) : a.editor.name(span.id),16,gap ? RED : GREEN,true));
-            a.info(rows,format.format(Instant.ofEpochMilli(span.from))+" – "+
+            var line=a.row();
+            var labels=a.column();
+            a.grow(line,labels);
+            rows.addView(line);
+            labels.addView(a.text(gap ? s(R.string.stat_gap) : a.editor.name(span.id),16,gap ? RED : GREEN,true));
+            if (editable) {
+                Runnable open=()->new TimelineDialog(a,r,i,format,this::refresh).open();
+                Button button=a.soft(gap ? "＋" : "⇅",open);
+                button.setContentDescription(s(R.string.line_title));
+                line.addView(button,a.dp(48),-2);
+                line.setOnClickListener(v->open.run());
+            }
+            a.info(labels,format.format(Instant.ofEpochMilli(span.from))+" – "+
                     (span.to==r.end?"24:00:00":format.format(Instant.ofEpochMilli(span.to)))
                     +"  ·  "+hms((span.to-span.from)/1000));
         });

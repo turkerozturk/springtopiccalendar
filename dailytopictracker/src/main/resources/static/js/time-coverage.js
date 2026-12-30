@@ -75,7 +75,8 @@
         next.hash = "";
         location.assign(next);
     }
-    document.querySelectorAll("[data-gap-start]").forEach(target => target.addEventListener("click", () => {
+    document.querySelectorAll("[data-gap-start]").forEach(target => target.addEventListener("click", event => {
+        if (event.target.closest("[data-adjust]")) return;
         low = Number(target.dataset.gapStart);
         high = Math.min(Number(target.dataset.gapEnd), Number(through));
         editor.querySelector("[data-available-range]").textContent =
