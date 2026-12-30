@@ -32,17 +32,30 @@ final class GpsNote implements LocationListener {
                 String before = note.getText().toString();
                 String next = append(before, LocalDateTime.now(), fix.getLatitude(), fix.getLongitude());
                 if (next.length() > 65536) { a.toast(a.getString(R.string.note_limit)); return; }
-                note.append(next.substring(before.length()));
+                note.append(next.substring(before.length()) + (next.length() < 65536 ? "\n" : ""));
+                note.requestFocus();
+                note.setSelection(note.length());
             });
         }), a.soft(a.getString(R.string.gps_list), () -> list(note.getText().toString())));
         cancelOnDetach(note);
     }
 
-    void capture(EditText note, Consumer<Location> callback) {
+    private boolean silent;
+
+    private boolean allowed() {
+        return VisitService.permission(a) ||
+                a.checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED;
+    }
+
+    void capture(EditText note, Consumer<Location> callback) { capture(note, callback, false); }
+
+    void capture(EditText note, Consumer<Location> callback, boolean automatic) {
         stop(false);
+        if (automatic && !allowed()) return;
+        silent = automatic;
         target = note;
         receiver = callback;
-        if (VisitService.permission(a)) start();
+        if (allowed()) start();
         else a.requestPermissions(new String[]{Manifest.permission.ACCESS_COARSE_LOCATION,
                 Manifest.permission.ACCESS_FINE_LOCATION}, REQUEST);
     }
@@ -56,7 +69,7 @@ final class GpsNote implements LocationListener {
 
     void permission(int code) {
         if (code != REQUEST || target == null) return;
-        if (VisitService.permission(a)) start();
+        if (allowed()) start();
         else stop(true);
     }
 
@@ -65,13 +78,30 @@ final class GpsNote implements LocationListener {
             manager = a.getSystemService(LocationManager.class);
             started = SystemClock.elapsedRealtimeNanos();
             boolean listening = false;
+            Location recent = null;
             for (String id : new String[]{LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER}) {
-                if (!manager.isProviderEnabled(id)) continue;
-                manager.requestLocationUpdates(id, 0, 0, this);
-                listening = true;
+                if (LocationManager.GPS_PROVIDER.equals(id) && !VisitService.permission(a)) continue;
+                try {
+                    if (!manager.isProviderEnabled(id)) continue;
+                    if (silent) {
+                        // A quick camera launch may hide the activity before the next fix.
+                        Location last = manager.getLastKnownLocation(id);
+                        if (last != null && last.hasAccuracy() && last.getElapsedRealtimeNanos() > 0 &&
+                                started - last.getElapsedRealtimeNanos() <= 10_000_000_000L &&
+                                (recent == null || last.getAccuracy() < recent.getAccuracy())) recent = last;
+                    }
+                    manager.requestLocationUpdates(id, 0, 0, this);
+                    listening = true;
+                } catch (SecurityException | IllegalArgumentException unavailable) { /* Try the other provider. */ }
+            }
+            if (recent != null) {
+                Consumer<Location> callback = receiver;
+                stop(false);
+                callback.accept(recent);
+                return;
             }
             if (!listening) { stop(true); return; }
-            a.toast(a.getString(R.string.gps_wait));
+            if (!silent) a.toast(a.getString(R.string.gps_wait));
             handler.postDelayed(timeout, 25000);
         } catch (RuntimeException e) { stop(true); }
     }
@@ -82,7 +112,7 @@ final class GpsNote implements LocationListener {
         manager = null;
         target = null;
         receiver = null;
-        if (error) a.toast(a.getString(R.string.gps_error));
+        if (error && !silent) a.toast(a.getString(R.string.gps_error));
     }
 
     static String append(String text, LocalDateTime now, double lat, double lon) {

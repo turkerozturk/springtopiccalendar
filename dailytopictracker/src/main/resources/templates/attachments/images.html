@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:lang="${#locale.language}">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title th:text="#{images.title}"></title>
+    <link rel="stylesheet" th:href="@{/webjars/bootstrap/css/bootstrap.min.css}">
+    <link rel="stylesheet" th:href="@{/webjars/font-awesome/css/all.min.css}">
+    <link rel="stylesheet" th:href="@{/css/image-studio.css}">
+</head>
+<body>
+<th:block th:replace="~{fragments/application-tools :: tools}"></th:block>
+<main id="studio" th:data-url="@{/attachments/}" th:data-zone="${zone}" th:data-limit="${limitMiB}"
+      th:data-error="#{images.error}" th:data-empty="#{images.empty}" th:data-loading="#{images.loading}"
+      th:data-discard="#{images.discard}" th:data-failed="#{images.failed}" th:data-big="#{images.big}"
+      th:data-wait="#{images.wait}" th:data-saved="#{images.saved}" th:data-bounds="#{images.bounds}"
+      th:data-edit="#{images.edit}" th:data-download="#{images.download}">
+    <nav><a th:href="@{/}">DailyTopicTracker</a> / <a th:href="@{/food-topics}" th:text="#{food.sheet}"></a></nav>
+    <header class="studio-row">
+        <h1 class="h4 m-0 me-auto" th:text="#{images.title}"></h1>
+        <input type="search" id="query" class="form-control" autocomplete="off"
+               th:aria-label="#{images.search}" th:placeholder="#{images.search}">
+        <select id="kind" class="form-select w-auto" th:aria-label="#{images.source}">
+            <option value="" th:text="#{images.all}"></option>
+            <option value="topic" th:text="#{images.topic}"></option>
+            <option value="entry" th:text="#{images.entry}"></option>
+            <option value="category" th:text="#{images.category}"></option>
+            <option value="category-group" th:text="#{images.group}"></option>
+            <option value="item" hidden th:text="#{images.owner}"></option>
+        </select>
+        <select id="order" class="form-select w-auto" th:aria-label="#{images.alpha}">
+            <option value="recent" th:text="#{images.recent}"></option>
+            <option value="alpha" th:text="#{images.alpha}"></option>
+        </select>
+    </header>
+    <div class="studio-row">
+        <span class="me-auto" id="count" role="status" th:text="#{images.loading}"></span>
+        <button id="retry" class="btn btn-outline-secondary btn-sm" hidden th:text="#{images.retry}"></button>
+        <button id="prev" class="btn btn-outline-secondary btn-sm" disabled th:text="#{images.prev}"></button>
+        <button id="next" class="btn btn-outline-secondary btn-sm" disabled th:text="#{images.next}"></button>
+    </div>
+    <div class="image-list">
+        <table class="table align-middle mb-0">
+            <thead><tr>
+                <th colspan="2" th:text="#{images.file}"></th>
+                <th th:text="#{images.source}"></th>
+                <th th:text="#{images.size}"></th>
+                <th th:text="#{images.date}"></th>
+                <th></th>
+            </tr></thead>
+            <tbody id="rows"></tbody>
+        </table>
+    </div>
+
+    <dialog id="editor" aria-labelledby="filename">
+        <div class="studio-row">
+            <strong id="filename"></strong>
+            <span id="pixels" class="me-auto"></span>
+            <button class="btn-close" th:aria-label="#{images.close}"></button>
+        </div>
+        <fieldset disabled id="tools">
+            <section>
+                <div class="studio-row">
+                    <button id="left" th:title="#{images.left}" th:aria-label="#{images.left}">↶ 90°</button>
+                    <button id="right" th:title="#{images.right}" th:aria-label="#{images.right}">↷ 90°</button>
+                    <button id="undo" th:text="#{images.undo}"></button>
+                    <button id="reset" th:text="#{images.reset}"></button>
+                    <button id="fit" class="ms-auto" th:text="#{images.fit}"></button>
+                    <button id="minus">−</button>
+                    <button id="plus">+</button>
+                </div>
+                <div id="stage"><canvas id="surface"></canvas></div>
+                <div class="studio-row">
+                    <button data-mode="crop" th:text="#{images.crop}"></button>
+                    <button data-mode="line" th:text="#{images.line}"></button>
+                    <button data-mode="arrow" th:text="#{images.arrow}"></button>
+                    <button data-mode="box" th:text="#{images.box}"></button>
+                    <button data-mode="text" th:text="#{images.text}"></button>
+                    <input type="color" id="ink" value="#ee3434" th:aria-label="#{images.ink}">
+                    <input type="number" id="stroke" min="1" max="200" th:aria-label="#{images.stroke}" th:title="#{images.stroke}">
+                    <button id="apply" class="accent" th:text="#{images.apply}"></button>
+                </div>
+                <input id="caption" class="form-control" maxlength="256" th:placeholder="#{images.type}" th:aria-label="#{images.text}">
+                <small id="hint" th:text="#{images.hint}"></small>
+                <small id="draw" th:text="#{images.draw}"></small>
+            </section>
+            <aside>
+                <h2 class="h6" th:text="#{images.output}"></h2>
+                <div class="d-flex gap-2">
+                    <label><span th:text="#{images.width}"></span><input type="number" id="width" min="1" max="12000" required></label>
+                    <label><span th:text="#{images.height}"></span><input type="number" id="height" min="1" max="12000" required></label>
+                </div>
+                <label><input id="lock" type="checkbox" checked> <span th:text="#{images.ratio}"></span></label>
+                <div class="d-flex gap-2">
+                    <label>DPI<input id="dpi" type="number" min="1" max="65535" value="96" required></label>
+                    <label><span th:text="#{images.format}"></span>
+                        <select id="format"><option>JPEG</option><option>PNG</option></select>
+                    </label>
+                </div>
+                <output id="printSize"></output>
+                <button class="accent" id="save" th:text="#{images.copy}"></button>
+                <button id="download" th:text="#{images.local}"></button>
+                <small th:text="#{images.help}"></small>
+                <small th:text="|#{images.max} · ${limitMiB} MiB|"></small>
+            </aside>
+        </fieldset>
+        <div id="message" role="status"></div>
+    </dialog>
+</main>
+<script defer th:src="@{/js/image-export.js}"></script>
+<script defer th:src="@{/js/image-studio.js}"></script>
+</body>
+</html>

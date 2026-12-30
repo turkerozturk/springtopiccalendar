@@ -34,6 +34,56 @@ public class JournalTest {
     private final Memory vault = new Memory();
     private final Journal journal = new Journal(vault, "home");
 
+    @Test public void privateDraftMovesOnceAndRebasesNoteAndFilesOnAnUncachedDay() {
+        vault.put("server/home", obj("zone", "Europe/Istanbul"));
+        var captures = new Captures(journal);
+        var id = captures.create(START);
+        captures.update(id, "text", "first");
+        captures.add(id, "voice.m4a", new byte[]{1,2});
+        captures.add(id, "photo.jpg", new byte[]{3,4});
+        captures.update(id, "text", "changed");
+        assertFalse(new Captures(new Journal(vault, "other")).any());
+        assertEquals(0, journal.pendingCount());
+        journal.acceptDay("2026-12-25", new JSONArray());
+        captures.assign(id,"1");
+        assertFalse(captures.any());
+        assertThrows(IllegalStateException.class, () -> captures.assign(id,"1"));
+        var first = journal.prepare(DATE,"1");
+        assertEquals("APPEND",first.optString("kind"));
+        assertEquals("2026-12-21 00:01:00\nchanged",first.optString("note"));
+        journal.acknowledge(first,reply(false,"already",120));
+        var retry = journal.prepare(DATE,"1");
+        assertEquals("already",retry.optString("revision"));
+        var current = Journal.view(journal.day(DATE).optJSONObject("1"));
+        assertEquals("Sunucuda\n2026-12-21 00:01:00\nchanged",current.optString("note"));
+        assertEquals(120,current.optLong("seconds"));
+        assertEquals(2,current.optInt("attachments"));
+        journal.acknowledge(retry,reply(true,"appended",120));
+        for (int i=0;i<2;i++) {
+            var file = journal.prepare(DATE,"1");
+            assertEquals("FILE",file.optString("kind"));
+            assertFalse(file.has("captureFile"));
+            String key = "file/" + file.optString("operation");
+            assertNotNull(vault.read(key));
+            journal.acknowledge(file,reply(true,"file"+i,120));
+            assertNull(vault.read(key));
+        }
+        assertEquals(0,journal.pendingCount());
+    }
+
+    @Test public void cannotLoseCaptureToAnOversizeNote() {
+        vault.put("server/home", obj("zone", "Europe/Istanbul"));
+        var drafts = new Captures(journal);
+        String id = drafts.create(START);
+        drafts.add(id,"file",new byte[]{1});
+        drafts.update(id,"text","x".repeat(65536));
+        assertThrows(IllegalArgumentException.class, () -> drafts.assign(id,"1"));
+        assertTrue(drafts.any());
+        assertEquals(0,journal.pendingCount());
+        drafts.remove(id,null);
+        assertTrue(vault.keys("file/").isEmpty());
+    }
+
     private void idle(long amount) {
         vault.put("server/home", obj("zone", "Europe/Istanbul"));
         vault.put("clock/home", obj("since", START));

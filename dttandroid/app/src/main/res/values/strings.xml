@@ -732,4 +732,25 @@
     <string name="qf_no_tags">No related topics found. Refresh the catalog to update tags.</string>
     <string name="qf_choose">Choose a food</string>
     <string name="qf_example">chocolate 40\ntomato 120\nbread</string>
+    <string name="cap_title">Quick capture</string>
+    <string name="cap_list">Local drafts</string>
+    <string name="cap_new">＋ New capture</string>
+    <string name="cap_private">Only on this device until you choose a topic. Long press the lightning bolt to open drafts.</string>
+    <string name="cap_empty">No local drafts in this profile.</string>
+    <string name="cap_assign">Move to a topic…</string>
+    <string name="cap_confirm">Append this note and its files to %1$s on %2$s and queue for sync?</string>
+    <string name="cap_block">Assign or delete the quick captures in this profile first.</string>
+    <string name="cap_delete">Delete this local draft and its files?</string>
+    <string name="cap_remove">Remove this file from the draft?</string>
+    <string name="cap_record">● Record</string>
+    <string name="cap_stop">■ Stop recording</string>
+    <string name="cap_mic">Could not record. Check microphone access and record for at least one second.</string>
+    <string name="cap_wait">Saving attachment…</string>
+    <string name="cap_location">No location yet</string>
+    <string name="cap_play">Listen</string>
+    <string name="cap_audio">Voice memo</string>
+    <string name="crop_apply">Apply crop</string>
+    <string name="crop_reset">Reset frame</string>
+    <string name="crop_help">Drag to select. Move the frame from inside or adjust its corners and edges.</string>
+    <string name="cap_edit">Edit a copy</string>
 </resources>

@@ -732,4 +732,25 @@
     <string name="qf_no_tags">İlgili konu bulunamadı. Etiketleri güncellemek için konu listesini yenileyin.</string>
     <string name="qf_choose">Gıda seçin</string>
     <string name="qf_example">çikolata 40\ndomates 120\nekmek</string>
+    <string name="cap_title">Hızlı kayıt</string>
+    <string name="cap_list">Taslaklar</string>
+    <string name="cap_new">＋ Yeni kayıt</string>
+    <string name="cap_private">Konu seçene kadar yalnız bu cihazda kalır. Taslakları açmak için şimşeğe basılı tut.</string>
+    <string name="cap_empty">Bu profilde taslak yok.</string>
+    <string name="cap_assign">Konuya aktar…</string>
+    <string name="cap_confirm">%2$s tarihinde %1$s konusuna not ve dosyalar eklenip eşitleme sırasına alınsın mı?</string>
+    <string name="cap_block">Önce bu profildeki hızlı kayıtları bir konuya aktar veya sil.</string>
+    <string name="cap_delete">Bu taslak ve dosyaları cihazdan silinsin mi?</string>
+    <string name="cap_remove">Bu dosya taslaktan kaldırılsın mı?</string>
+    <string name="cap_record">● Ses kaydı</string>
+    <string name="cap_stop">■ Kaydı bitir</string>
+    <string name="cap_mic">Ses kaydedilemedi. Mikrofon iznini kontrol et ve en az bir saniye kaydet.</string>
+    <string name="cap_wait">Dosya kaydediliyor…</string>
+    <string name="cap_location">Henüz konum yok</string>
+    <string name="cap_play">Dinle</string>
+    <string name="cap_audio">Sesli not</string>
+    <string name="crop_apply">Kırpmayı uygula</string>
+    <string name="crop_reset">Çerçeveyi sıfırla</string>
+    <string name="crop_help">Seçmek için sürükle. Çerçeveyi içinden taşı veya köşe ve kenarlarından ayarla.</string>
+    <string name="cap_edit">Kopyayı düzenle</string>
 </resources>

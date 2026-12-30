@@ -69,6 +69,20 @@ class MobileSyncTest {
         id = service.identity();
     }
 
+    @Test void appendIsIdempotentAndPreservesTheExistingEntry() {
+        var first = submit(new Change(UUID.randomUUID().toString(), 1, DAY, "new", Kind.SET,
+                2, "a20\n", 120L, null, null), null);
+        var append = new Change(UUID.randomUUID().toString(),1,DAY,first.revision(),Kind.APPEND,
+                null,"2026-12-29 19:35:00\nmemo",null,null,null);
+        assertTrue(submit(append,null).applied());
+        var result = submit(append,null).current();
+        assertEquals(2,result.status());
+        assertEquals(120,result.seconds());
+        assertEquals("a20\n2026-12-29 19:35:00\nmemo",result.note());
+        assertFalse(submit(new Change(UUID.randomUUID().toString(),1,DAY,"new",Kind.APPEND,
+                null,"more",null,null,null),null).applied());
+    }
+
     @Test void mobileTopicWritesAreDisabledByDefaultAndBoundToDatabase() {
         var disabled = new com.turkerozturk.dtt.helper.SettingHelper(null, null) {
             @Override public Boolean getBoolean(String key, Boolean fallback) { return fallback; }

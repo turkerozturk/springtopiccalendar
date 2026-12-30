@@ -23,6 +23,32 @@ class AttachmentStorageTest {
     @TempDir
     Path directory;
 
+    @Test void imageIndexResolvesAllOwnersAndExcludesOtherFiles() throws Exception {
+        var source = new SQLiteDataSource();
+        source.setUrl("jdbc:sqlite:" + directory.resolve("images.db"));
+        Flyway.configure().dataSource(source).load().migrate();
+        var db = new JdbcTemplate(source);
+        db.update("INSERT INTO category_groups(id,name,priority,background_color) VALUES (1,'Group',0,'#ffffff')");
+        db.update("INSERT INTO categories(id,name,category_group_number) VALUES (1,'Category',1)");
+        db.update("INSERT INTO topics(id,name,category_id) VALUES (1,'Topic',1)");
+        db.update("INSERT INTO entries(id,topic_id,date_millis_ymd,status) VALUES (1,1,1000,0)");
+        var storage = new AttachmentStorage(db, new AttachmentSettings(null,null) {
+            @Override public String directory() { return directory.resolve("photos").toString(); }
+            @Override public int limitMiB() { return 1; }
+        }, new DataSourceTransactionManager(source));
+        var photo = new byte[]{(byte)255,(byte)216,(byte)255,1};
+        for (var kind : AttachmentOwner.values()) {
+            storage.upload(kind,1,"a.jpg",null,4,new ByteArrayInputStream(photo));
+        }
+        storage.upload(AttachmentOwner.TOPIC,1,"text.jpg",null,4,new ByteArrayInputStream(new byte[4]));
+        var images = storage.images();
+        assertEquals(4,images.size());
+        assertEquals(java.util.List.of("Group","Category","Topic","Topic"),
+                images.stream().map(AttachmentStorage.ImageRow::title).toList());
+        assertEquals(1000L,images.get(3).day());
+        assertNull(images.get(2).day());
+    }
+
     @Test
     void storesOnlyMetadataAndQueuesCleanupWhenTheOwnerDeletionCommits() throws Exception {
         var dataSource = new SQLiteDataSource();

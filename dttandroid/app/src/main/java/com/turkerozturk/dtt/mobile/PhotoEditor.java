@@ -60,6 +60,10 @@ final class PhotoEditor extends View {
     private String text = "";
     private int color = 0xffff3030;
     private Mark drag;
+    private RectF selection, original;
+    private float startX, startY;
+    private int edges;
+    private static final int LEFT=1, TOP=2, RIGHT=4, BOTTOM=8, MOVE=16;
     private float scale, dx, dy;
 
     PhotoEditor(android.content.Context context, Bitmap image) {
@@ -78,8 +82,17 @@ final class PhotoEditor extends View {
         body.addView(actions);
         var status = a.info(body, "");
         int[] labels = {R.string.pic_line, R.string.pic_arrow, R.string.pic_box, R.string.pic_text, R.string.pic_crop};
-        Runnable refresh = () -> status.setText(a.getString(labels[editor.tool.ordinal()]) + " · "
-                + (int) editor.bounds.width() + " × " + (int) editor.bounds.height() + " px");
+        var cropTools = a.column();
+        var apply = a.primary(a.getString(R.string.crop_apply), editor::commit);
+        a.pair(cropTools, apply, a.soft(a.getString(R.string.crop_reset), editor::reset));
+        a.info(cropTools, a.getString(R.string.crop_help));
+        Runnable refresh = () -> {
+            RectF area = editor.selection == null ? editor.bounds : editor.selection;
+            cropTools.setVisibility(editor.tool == Tool.CROP ? VISIBLE : GONE);
+            apply.setEnabled(editor.selection != null);
+            status.setText(a.getString(labels[editor.tool.ordinal()]) + " · "
+                    + (int) area.width() + " × " + (int) area.height() + " px");
+        };
         for (Tool tool : Tool.values()) {
             a.grow(tool.ordinal() < 3 ? tools : actions, a.soft(a.getString(labels[tool.ordinal()]), () -> {
                 if (tool == Tool.TEXT) {
@@ -88,12 +101,12 @@ final class PhotoEditor extends View {
                     a.dialog(a.getString(R.string.pic_text), panel, a.getString(R.string.save), d -> {
                         if (input.length() == 0) return;
                         editor.text = input.getText().toString();
-                        editor.tool = tool;
+                        editor.select(tool);
                         refresh.run();
                         d.dismiss();
                     });
                 } else {
-                    editor.tool = tool;
+                    editor.select(tool);
                     refresh.run();
                 }
             }));
@@ -111,8 +124,10 @@ final class PhotoEditor extends View {
         }
         colors.getChildAt(0).performClick();
         body.addView(colors);
+        body.addView(cropTools);
+        int height = a.getResources().getConfiguration().screenHeightDp;
+        body.addView(editor, -1, a.dp(Math.max(245, Math.min(height * 48 / 100, 560))));
         a.info(body, a.getString(R.string.pic_hint));
-        body.addView(editor, -1, a.dp(300));
         editor.changed = refresh;
         refresh.run();
         int[] limits = {2048, 1600, 1280, 800, 480};
@@ -130,7 +145,30 @@ final class PhotoEditor extends View {
     }
 
     private Runnable changed = () -> {};
+    private void select(Tool next) {
+        if (next != Tool.CROP) commit();
+        tool = next;
+        invalidate();
+    }
+
+    private void reset() {
+        selection = null;
+        original = null;
+        invalidate();
+        changed.run();
+    }
+
+    private void commit() {
+        if (selection == null) return;
+        Mark mark = new Mark(Tool.CROP, "", 0, 0);
+        mark.points.set(selection);
+        bounds.set(selection);
+        history.add(mark);
+        reset();
+    }
+
     private void undo() {
+        if (selection != null) { reset(); return; }
         if (history.isEmpty()) return;
         history.remove(history.size()-1);
         bounds.set(0, 0, source.getWidth(), source.getHeight());
@@ -141,6 +179,7 @@ final class PhotoEditor extends View {
     @Override public boolean onTouchEvent(MotionEvent event) {
         if (scale <= 0) return false;
         float x = (event.getX()-dx)/scale, y = (event.getY()-dy)/scale;
+        if (tool == Tool.CROP) return crop(event.getActionMasked(), x, y);
         if (event.getActionMasked() == MotionEvent.ACTION_DOWN) {
             if (!bounds.contains(x, y)) return false;
             if (getParent()!=null) getParent().requestDisallowInterceptTouchEvent(true);
@@ -152,19 +191,91 @@ final class PhotoEditor extends View {
         r.right = Math.max(bounds.left, Math.min(bounds.right, x));
         r.bottom = Math.max(bounds.top, Math.min(bounds.bottom, y));
         if (event.getActionMasked() == MotionEvent.ACTION_UP) {
-            if (tool == Tool.CROP) {
-                r.sort();
-                r.set(Math.round(r.left), Math.round(r.top), Math.round(r.right), Math.round(r.bottom));
-                if (r.width() >= 8 && r.height() >= 8) {
-                    bounds.set(r);
-                    history.add(drag);
-                }
-            } else history.add(drag);
+            history.add(drag);
             drag = null;
             changed.run();
         } else if (event.getActionMasked() == MotionEvent.ACTION_CANCEL) drag = null;
         invalidate();
         return true;
+    }
+
+    private static float clamp(float v, float lo, float hi) {
+        return Math.max(lo, Math.min(hi, v));
+    }
+
+    private boolean crop(int action, float x, float y) {
+        if (action == MotionEvent.ACTION_DOWN) {
+            float reach = 20 * getResources().getDisplayMetrics().density / scale;
+            RectF hit = new RectF(bounds);
+            hit.inset(-reach, -reach);
+            if (!hit.contains(x,y)) return false;
+            if (getParent()!=null) getParent().requestDisallowInterceptTouchEvent(true);
+            startX = clamp(x, bounds.left, bounds.right);
+            startY = clamp(y, bounds.top, bounds.bottom);
+            original = selection;
+            edges = 0;
+            if (original != null) {
+                hit.set(original);
+                hit.inset(-reach, -reach);
+                if (hit.contains(x,y)) {
+                    float rx = Math.min(reach, original.width()/3);
+                    float ry = Math.min(reach, original.height()/3);
+                    if (x <= original.left+rx) edges |= LEFT;
+                    else if (x >= original.right-rx) edges |= RIGHT;
+                    if (y <= original.top+ry) edges |= TOP;
+                    else if (y >= original.bottom-ry) edges |= BOTTOM;
+                    if (edges == 0) edges = MOVE;
+                }
+            }
+            return true;
+        }
+        if (action == MotionEvent.ACTION_CANCEL) selection = original;
+        else {
+            float mx = Math.round(x-startX), my = Math.round(y-startY);
+            if (edges == 0) {
+                RectF r = new RectF(Math.round(startX), Math.round(startY),
+                        Math.round(clamp(x,bounds.left,bounds.right)), Math.round(clamp(y,bounds.top,bounds.bottom)));
+                r.sort();
+                selection = r.width() >= 8 && r.height() >= 8 ? r : original;
+            } else {
+                RectF r = new RectF(original);
+                if (edges == MOVE) r.offset(clamp(mx,bounds.left-r.left,bounds.right-r.right),
+                        clamp(my,bounds.top-r.top,bounds.bottom-r.bottom));
+                if ((edges & LEFT)!=0) r.left = clamp(r.left+mx,bounds.left,r.right-8);
+                if ((edges & RIGHT)!=0) r.right = clamp(r.right+mx,r.left+8,bounds.right);
+                if ((edges & TOP)!=0) r.top = clamp(r.top+my,bounds.top,r.bottom-8);
+                if ((edges & BOTTOM)!=0) r.bottom = clamp(r.bottom+my,r.top+8,bounds.bottom);
+                selection = r;
+            }
+        }
+        changed.run();
+        invalidate();
+        return true;
+    }
+
+    private void frame(Canvas c) {
+        RectF r = selection;
+        float unit = getResources().getDisplayMetrics().density / scale;
+        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        c.save();
+        c.clipOutRect(r);
+        c.drawColor(0x99000000);
+        c.restore();
+        p.setColor(0xbbffffff);
+        p.setStrokeWidth(unit);
+        for (int i=1; i<3; i++) {
+            float x = r.left + r.width()*i/3, y = r.top + r.height()*i/3;
+            c.drawLine(x,r.top,x,r.bottom,p);
+            c.drawLine(r.left,y,r.right,y,p);
+        }
+        p.setStyle(Paint.Style.STROKE);
+        p.setColor(Screen.AMBER);
+        p.setStrokeWidth(2*unit);
+        c.drawRect(r,p);
+        p.setStyle(Paint.Style.FILL);
+        for (int i=0; i<=2; i++) for (int k=0; k<=2; k++) {
+            if (i!=1 || k!=1) c.drawCircle(r.left+r.width()*i/2,r.top+r.height()*k/2,5*unit,p);
+        }
     }
 
     @Override protected void onDraw(Canvas canvas) {
@@ -176,11 +287,13 @@ final class PhotoEditor extends View {
         canvas.translate(dx,dy);
         canvas.scale(scale, scale);
         paint(canvas);
+        if (selection != null) frame(canvas);
         if (drag != null) drawMark(canvas, drag);
         canvas.restore();
     }
 
     Bitmap render(int limit) {
+        RectF bounds = selection == null ? this.bounds : selection;
         float ratio = Math.min(1f, limit / Math.max(bounds.width(), bounds.height()));
         int w = Math.max(1, Math.round(bounds.width()*ratio)), h = Math.max(1, Math.round(bounds.height()*ratio));
         Bitmap output = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
@@ -193,6 +306,7 @@ final class PhotoEditor extends View {
     }
 
     private void paint(Canvas canvas) {
+        pen.setAlpha(255);
         canvas.clipRect(bounds);
         canvas.drawBitmap(source, 0, 0, pen);
         for (Mark m : history) if (m.tool != Tool.CROP) drawMark(canvas, m);

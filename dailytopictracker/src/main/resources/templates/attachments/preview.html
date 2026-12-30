@@ -14,6 +14,8 @@
        th:href="@{/attachments/{kind}/{id}(kind=${file.owner.key()},id=${file.ownerId},editReturn=${editReturn})}">All attachments</a>
     <h1 class="h4 text-break" th:text="${file.filename}">Attachment</h1>
     <nav class="d-flex flex-wrap gap-2 mb-3" aria-label="Attachment preview modes">
+        <a th:if="${file.image()}" class="btn btn-sm btn-outline-primary"
+           th:href="@{/attachments/images(id=${file.id})}" th:text="#{images.title}"></a>
         <a class="btn btn-sm btn-primary" th:href="@{/attachments/file/{id}/download(id=${file.id})}">Download</a>
         <a class="btn btn-sm btn-outline-secondary" th:href="@{/attachments/file/{id}(id=${file.id},editReturn=${editReturn})}">Preview</a>
         <a class="btn btn-sm btn-outline-secondary" th:href="@{/attachments/file/{id}(id=${file.id},mode='text',editReturn=${editReturn})}">Text</a>

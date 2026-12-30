@@ -186,6 +186,12 @@ final class Journal {
                 exists = false;
                 continue;
             }
+            if ("APPEND".equals(kind)) {
+                if (!exists) set(value, "status", 1);
+                set(value, "note", Captures.join(value.optString("note"), edit.optString("note")));
+                exists = true;
+                continue;
+            }
             if ("VISIT".equals(kind)) {
                 String previous = value.optString("note");
                 set(value, "status", 1);
@@ -354,6 +360,25 @@ final class Journal {
         vault.put(prefix + date, day);
     }
 
+    // Capture files already have immutable operation IDs in the encrypted vault.
+    // Transfer their ownership without copying or decrypting large photos.
+    void enqueueCapture(String date, String selected, String note, JSONObject files) {
+        vault.atomic(() -> {
+            String topic = canonical(selected);
+            JSONObject day = day(date), row = day.optJSONObject(topic);
+            if (row != null && (row.has("conflict") || row.has("rejected"))) throw Issue.CONFLICT.state();
+            JSONObject current = view(row);
+            if (Captures.join(current == null ? "" : current.optString("note"), note).length() > 65536)
+                throw Issue.FOOD_LENGTH.invalid();
+            row = append(day, topic, obj("kind", "APPEND", "note", note));
+            for (String id : keys(files)) {
+                row.optJSONArray("queue").put(obj("kind", "FILE", "operation", id, "captureFile", true,
+                        "filename", files.optJSONObject(id).optString("name")));
+            }
+            vault.put(prefix + date, day);
+        });
+    }
+
     void attach(String date, String selected, String filename, byte[] bytes) {
         vault.atomic(() -> {
             String topic = canonical(selected);
@@ -480,6 +505,7 @@ final class Journal {
             // Do not send, skip over or mark unrelated edits as sent.
             if (idleOnly && (row.has("rejected") || !"ADD".equals(first.optString("kind")))) return;
             for (String key : keys(first)) set(request, key, first.opt(key));
+            request.remove("captureFile");
             request.remove("measurement"); // Local ownership metadata only.
             set(request, "revision", base(row).optString("revision"));
             set(request, "topicId", Long.parseLong(topic));
@@ -534,6 +560,12 @@ final class Journal {
             JSONObject edit = queue.optJSONObject(i);
             if ("ADD".equals(edit.optString("kind"))) continue;
             if ("VISIT".equals(edit.optString("kind"))) continue;
+            if ("FILE".equals(edit.optString("kind")) && edit.optBoolean("captureFile")) continue;
+            if ("APPEND".equals(edit.optString("kind"))) {
+                note = Captures.join(note, edit.optString("note"));
+                if (note.length() > 65536) return false;
+                continue;
+            }
             if (!"FOOD".equals(edit.optString("kind"))) return false;
             try {
                 Food.check(note, edit.optString("note"));

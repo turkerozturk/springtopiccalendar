@@ -64,6 +64,26 @@ public class AttachmentStorage {
                 ? owner.label() + " #" + ownerId : titles.get(0);
     }
 
+    public record ImageRow(long id, String kind, long owner, String title, String filename,
+                           long size, String mime, long uploaded, Long day) {}
+
+    /** Index metadata only. The editor fetches image bytes through the normal media endpoint. */
+    public List<ImageRow> images() {
+        return jdbc.query("""
+                SELECT a.id,a.owner_kind,a.owner_id,coalesce(t.name,c.name,g.name,'') AS title,
+                       a.filename,a.size_bytes,a.mime_type,a.uploaded_at_ms,e.date_millis_ymd
+                FROM attachments a
+                LEFT JOIN entries e ON a.owner_kind='entry' AND a.owner_id=e.id
+                LEFT JOIN topics t ON t.id=CASE WHEN a.owner_kind='topic' THEN a.owner_id ELSE e.topic_id END
+                LEFT JOIN categories c ON a.owner_kind='category' AND c.id=a.owner_id
+                LEFT JOIN category_groups g ON a.owner_kind='category-group' AND g.id=a.owner_id
+                WHERE a.mime_type LIKE 'image/%'
+                ORDER BY a.id DESC
+                """, (rs,i) -> new ImageRow(rs.getLong(1), rs.getString(2), rs.getLong(3), rs.getString(4),
+                rs.getString(5), rs.getLong(6), rs.getString(7), rs.getLong(8),
+                rs.getObject(9) == null ? null : rs.getLong(9)));
+    }
+
     public List<Attachment> list(AttachmentOwner owner, long ownerId, long before) {
         return jdbc.query("""
                 SELECT * FROM attachments WHERE owner_kind = ? AND owner_id = ? AND id < ?

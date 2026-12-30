@@ -33,6 +33,19 @@ public class AttachmentController {
     private final AttachmentSettings settings;
     private final AppTimeZoneProvider clock;
 
+    @GetMapping("/images")
+    public String images(Model model) {
+        model.addAttribute("limitMiB", settings.limitMiB());
+        model.addAttribute("zone", clock.getZoneId().getId());
+        return "attachments/images";
+    }
+
+    @GetMapping("/images/catalog")
+    @ResponseBody
+    public java.util.List<AttachmentStorage.ImageRow> imageCatalog() {
+        return storage.images();
+    }
+
     @GetMapping("/{kind}/{ownerId}")
     public String list(@PathVariable String kind, @PathVariable long ownerId,
                        @RequestParam(defaultValue = "9223372036854775807") long before,

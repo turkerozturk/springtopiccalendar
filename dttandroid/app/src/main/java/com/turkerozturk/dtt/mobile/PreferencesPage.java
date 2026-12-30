@@ -153,6 +153,7 @@ final class PreferencesPage {
         });
         remove.setOnClickListener(v -> a.confirm(a.getString(R.string.delete_profile_question), () -> {
             Journal j = new Journal(a.vault, id);
+            if (new Captures(j).any()) { a.toast(a.getString(R.string.cap_block)); return; }
             if (j.pendingCount() > 0 || new TimerBook(j).waiting() > 0) { a.toast(a.getString(R.string.sync_first)); return; }
             remove.setEnabled(false);
             dialog.setCancelable(false);

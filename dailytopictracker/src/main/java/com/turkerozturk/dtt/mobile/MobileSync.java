@@ -39,7 +39,7 @@ public class MobileSync {
     private final ObjectMapper json;
     private final IdleClock idle;
 
-    public enum Kind { ADD, SET, DELETE, FILE, FOOD, VISIT }
+    public enum Kind { ADD, SET, DELETE, FILE, FOOD, VISIT, APPEND }
 
     @Transactional(readOnly = true)
     public Map<String, com.turkerozturk.dtt.helper.ContextTopic.Place> places() {
@@ -244,6 +244,13 @@ public class MobileSync {
             return new Reply(false, old.revision(), old, true);
         }
         String note = c.note();
+        if (c.kind() == Kind.APPEND) {
+            if (note == null || note.isBlank() || c.seconds() != null || c.start() != null ||
+                    c.filename() != null || c.status() != null) throw error(BAD_REQUEST);
+            String before = old.note();
+            if (before != null && !before.isEmpty()) note = before + (before.endsWith("\n") ? "" : "\n") + note;
+            if (note.length() > 65536) throw error(BAD_REQUEST);
+        }
         if (c.kind() == Kind.VISIT) {
             if (note == null || note.isBlank() || note.length() > 2048 || c.seconds() != null ||
                     c.start() != null || c.filename() != null || c.status() != null ||
@@ -280,7 +287,7 @@ public class MobileSync {
                 db.update("INSERT INTO entry_time_intervals(entry_id,started_at,ended_at) VALUES (?,?,?)",
                         id, c.start(), intervalEnd);
             } else {
-                if (c.kind() == Kind.VISIT || (c.kind() == Kind.FOOD && old.id() == 0)) db.update("UPDATE entries SET status=1 WHERE id=?", id);
+                if (c.kind() == Kind.VISIT || ((c.kind() == Kind.FOOD || c.kind() == Kind.APPEND) && old.id() == 0)) db.update("UPDATE entries SET status=1 WHERE id=?", id);
                 if (c.status() != null) {
                     if (c.status() < 0 || c.status() > 2) throw error(BAD_REQUEST);
                     db.update("UPDATE entries SET status=? WHERE id=?", c.status(), id);

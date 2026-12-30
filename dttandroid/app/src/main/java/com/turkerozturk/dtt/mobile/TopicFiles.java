@@ -125,7 +125,10 @@ final class TopicFiles {
         File photo = capture;
         capture = null;
         clear();
-        Sync.worker.execute(() -> {
+        boolean local = id != null && id.startsWith("capture:");
+        if (local) a.captures.beginFile();
+        (local ? CapturePage.io : Sync.worker).execute(() -> {
+            boolean saved = false;
             try {
                 String filename = "photo-" + System.currentTimeMillis() + ".jpg";
                 Uri source = data == null ? null : data.getData();
@@ -142,6 +145,11 @@ final class TopicFiles {
                     if (in == null || filename.isEmpty() || filename.length() > 255) throw new IOException();
                     bytes = MobileApi.read(in, 20 * 1024 * 1024);
                     if (bytes.length == 0) throw new IOException();
+                }
+                if (local && bytes.length <= new Captures(j).limit()) {
+                    new Captures(j).add(id.substring(8), filename, bytes);
+                    saved = true;
+                    return;
                 }
                 Bitmap image = PhotoEditor.decode(bytes, 2048);
                 if (field != null) {
@@ -160,6 +168,7 @@ final class TopicFiles {
             } catch (Exception | OutOfMemoryError e) {
                 error(e instanceof MobileApi.Failure ? R.string.pic_read_size : field != null ? R.string.scan_fail : R.string.file_failed);
             } finally {
+                if (local) a.captures.finishFile(j, id.substring(8), saved, false);
                 if (photo != null) photo.delete();
             }
         });
@@ -211,15 +220,20 @@ final class TopicFiles {
 
     private void preview(Journal j, String id, String date, String name, byte[] bytes, Bitmap bitmap) {
         var body = a.inset(12);
-        a.info(body, a.editor.name(a.catalog.topics.containsKey(id) ? id : j.canonical(id)) + (date == null ? "" : " · " + date)
+        boolean local = id.startsWith("capture:");
+        a.info(body, (local ? a.getString(R.string.cap_title) : a.editor.name(a.catalog.topics.containsKey(id) ? id : j.canonical(id)) + (date == null ? "" : " · " + date))
                 + "\n" + name + " · " + ((bytes.length+1023)/1024) + " KiB");
-        if (date == null) a.info(body, a.getString(R.string.pic_permission));
+        if (!local && date == null) a.info(body, a.getString(R.string.pic_permission));
         if (bitmap != null) a.info(body, a.getString(R.string.pic_original));
         boolean fits = bytes.length <= Math.min(8, j.config().optInt("limit",8))*1024*1024;
         if (!fits) a.info(body, a.getString(R.string.te_size));
-        String label = a.getString(date == null ? R.string.pic_topic : R.string.pic_entry);
-        var dialog = a.dialog(label, body, fits ? a.getString(R.string.pic_queue) : null, d -> {
+        String label = a.getString(local ? R.string.cap_title : date == null ? R.string.pic_topic : R.string.pic_entry);
+        var dialog = a.dialog(label, body, fits ? a.getString(local ? R.string.save : R.string.pic_queue) : null, d -> {
             d.dismiss();
+            if (local) {
+                a.captures.add(j, id.substring(8), name, bytes);
+                return;
+            }
             Sync.worker.execute(() -> {
                 try {
                     if (date == null) j.photos().add(id, name, bytes);
@@ -237,7 +251,7 @@ final class TopicFiles {
         if (bitmap != null) {
             body.addView(a.soft(a.getString(R.string.pic_edit), () -> PhotoEditor.open(a, bitmap, edited -> {
                 dialog.dismiss();
-                Sync.worker.execute(() -> {
+                (local ? CapturePage.io : Sync.worker).execute(() -> {
                     try {
                         ByteArrayOutputStream out = new ByteArrayOutputStream();
                         if (!edited.compress(Bitmap.CompressFormat.JPEG, 90, out)) throw new IOException();

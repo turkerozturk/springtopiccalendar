@@ -21,7 +21,8 @@ import java.util.Locale;
 import static com.turkerozturk.dtt.mobile.Json.*;
 
 public final class MainActivity extends Screen {
-    static final int TODAY = 0, TOPICS = 1, NOTE = 2, WEB = 3, SETTINGS = 4, QUEUE = 5, FOOD = 6, FAVORITES = 7, STATS = 8;
+    static final int TODAY = 0, TOPICS = 1, NOTE = 2, WEB = 3, SETTINGS = 4, QUEUE = 5, FOOD = 6, FAVORITES = 7, STATS = 8, CAPTURE = 9;
+    final CapturePage captures = new CapturePage(this);
     private ReportsPage reports;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private static final int[] TABS = {R.string.tab_today, R.string.tab_topics, R.string.tab_note,
@@ -64,6 +65,7 @@ public final class MainActivity extends Screen {
         settings = new PreferencesPage(this);
         try {
             bind();
+            captures.restore(state);
             tab = state == null ? (paired() ? homePage() : SETTINGS) : state.getInt("tab");
             show(tab);
             handle(getIntent());
@@ -159,6 +161,7 @@ public final class MainActivity extends Screen {
         if (food != null) food.flush();
         super.onSaveInstanceState(out);
         out.putInt("tab", tab);
+        captures.save(out);
         topicFiles.save(out);
         transfers.saveState(out);
         layouts.saveState(out);
@@ -194,6 +197,7 @@ public final class MainActivity extends Screen {
     @Override public void onRequestPermissionsResult(int code, String[] permissions, int[] results) {
         super.onRequestPermissionsResult(code, permissions, results);
         gps.permission(code);
+        captures.permission(code);
         if (code == SamsungSteps.REQUEST || code == VisitSettings.REQUEST) {
             if (tab == SETTINGS) show(SETTINGS);
         } else if (code == 77) {
@@ -217,6 +221,7 @@ public final class MainActivity extends Screen {
         steps.detach();
         handler.removeCallbacks(tick);
         saveScratch();
+        captures.pause();
         super.onPause();
     }
 
@@ -297,6 +302,7 @@ public final class MainActivity extends Screen {
     }
 
     private int label(int page) {
+        if (page == CAPTURE) return R.string.cap_title;
         if (page == STATS) return R.string.stat_title;
         if (page == FAVORITES) return R.string.favorites;
         return page == QUEUE ? R.string.queue : page == FOOD ? R.string.food_tab : TABS[page];
@@ -309,6 +315,7 @@ public final class MainActivity extends Screen {
             else startActivity(new Intent(this, BrowserActivity.class));
             return;
         }
+        if (tab == CAPTURE) captures.leave();
         if (food != null) { food.close(); food = null; }
         saveScratch();
         steps.detach();
@@ -339,6 +346,13 @@ public final class MainActivity extends Screen {
         labels.addView(summary);
         grow(bar, labels);
         if (paired() && onClockPage()) {
+            Button capture = button("", DEEP, AMBER, captures::create);
+            capture.setCompoundDrawablesWithIntrinsicBounds(0, R.drawable.ic_capture, 0, 0);
+            capture.setPadding(0, dp(10), 0, dp(10));
+            capture.setContentDescription(getString(R.string.cap_title));
+            capture.setTooltipText(getString(R.string.cap_title));
+            capture.setOnLongClickListener(v -> { captures.list(); return true; });
+            bar.addView(capture, iconWidth, dp(48));
             Button stats = button("", DEEP, PAPER, () -> show(STATS));
             stats.setContentDescription(getString(R.string.stat_title));
             stats.setTooltipText(getString(R.string.stat_title));
@@ -394,6 +408,7 @@ public final class MainActivity extends Screen {
         if (page == NOTE) notes();
         else if (page == SETTINGS || !paired()) settings.render();
         else if (page == QUEUE) editor.pending();
+        else if (page == CAPTURE) captures.render();
         else if (page == STATS) refreshReports();
         else if (page == FAVORITES) {
             compact = true;
@@ -649,6 +664,7 @@ public final class MainActivity extends Screen {
     }
 
     @Override public void onBackPressed() {
+        if (tab == CAPTURE && captures.back()) return;
         if (reports != null && reports.back()) return;
         if (favorites != null && favorites.cancelSwap()) return;
         if (tab != homePage() && paired()) show(homePage());

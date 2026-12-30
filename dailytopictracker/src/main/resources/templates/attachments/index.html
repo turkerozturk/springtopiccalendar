@@ -17,6 +17,8 @@
         </th:block>
         <a class="btn btn-sm btn-outline-secondary" th:href="@{${editReturn == null ? owner.page(ownerId) : editReturn}}"
            th:text="${editReturn == null ? 'Back to ' + owner.label() : 'Back to edit topic'}">Back</a>
+        <a class="btn btn-sm btn-outline-primary" th:href="@{/attachments/images(kind=${owner.key()},owner=${ownerId})}"
+           th:text="#{images.title}"></a>
     </header>
     <form id="attachment-upload" class="border rounded bg-body p-3 mb-3"
           th:data-upload="@{/attachments/{kind}/{id}/file(kind=${owner.key()},id=${ownerId})}"

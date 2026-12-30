@@ -72,10 +72,18 @@
             navigator.geolocation.getCurrentPosition(pos => {
                 if (token !== id) return;
                 if (field.disabled || field.readOnly) return fail();
-                const text = append(read(), new Date(), pos.coords.latitude, pos.coords.longitude);
+                const text = append(read(), new Date(), pos.coords.latitude, pos.coords.longitude) + "\n";
                 const cm = field.dttCodeMirror;
                 if (cm) cm.replaceRange(text.slice(cm.getValue().length), cm.posFromIndex(cm.getValue().length));
                 field.value = text;
+                if (cm) {
+                    cm.focus();
+                    cm.setCursor(cm.posFromIndex(text.length));
+                } else {
+                    field.focus();
+                    field.setSelectionRange(text.length, text.length);
+                    field.scrollTop = field.scrollHeight;
+                }
                 field.dispatchEvent(new Event("input", {bubbles:true}));
                 status.textContent = " ±" + Math.round(pos.coords.accuracy) + " m";
                 add.disabled = false;

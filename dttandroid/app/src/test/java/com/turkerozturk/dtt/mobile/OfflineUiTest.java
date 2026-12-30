@@ -108,6 +108,77 @@ public class OfflineUiTest {
         controller.pause().stop().destroy();
     }
 
+    @Test public void lightningKeepsTextLocalAcrossPauseAndReopen() throws Exception {
+        var vault = TestVault.fresh();
+        vault.put("active", obj("profile","home"));
+        vault.put("server/home",obj("zone","Europe/Istanbul","name","home"));
+        var controller = Robolectric.buildActivity(MainActivity.class).setup();
+        var a = controller.get();
+        var bar = (ViewGroup) a.root.getChildAt(0);
+        assertEquals(a.getString(R.string.cap_title),bar.getChildAt(1).getContentDescription());
+        assertEquals(a.getString(R.string.stat_title),bar.getChildAt(2).getContentDescription());
+        bar.getChildAt(1).performClick();
+        editor(a.content).setText("road");
+        controller.pause().resume();
+        assertEquals("road",editor(a.content).getText().toString());
+        click(a.content,a.getString(R.string.save));
+        var drafts = new Captures(a.journal);
+        assertEquals(1,drafts.list().size());
+        assertEquals(0,a.journal.pendingCount());
+        click(a.content,drafts.list().get(0).optString("stamp")+"   📎 0");
+        editor(a.content).setText("revised");
+        a.onBackPressed();
+        assertEquals("revised",drafts.list().get(0).optString("text"));
+        click(a.content,a.getString(R.string.cap_new));
+        a.onBackPressed();
+        assertEquals(1,drafts.list().size());
+        controller.pause().stop().destroy();
+    }
+
+    @Test public void captureGetsFixAndMovesToAnOfflineTopic() throws Exception {
+        var vault = TestVault.fresh();
+        vault.put("active", obj("profile","home"));
+        vault.put("server/home",obj("zone","Europe/Istanbul","name","home"));
+        var j = new Journal(vault,"home");
+        String topic = j.draft("Road");
+        var controller = Robolectric.buildActivity(MainActivity.class).setup();
+        var a = controller.get();
+        org.robolectric.Shadows.shadowOf(org.robolectric.RuntimeEnvironment.getApplication())
+                .grantPermissions(android.Manifest.permission.ACCESS_FINE_LOCATION, android.Manifest.permission.ACCESS_COARSE_LOCATION);
+        org.robolectric.Shadows.shadowOf(a.getSystemService(android.location.LocationManager.class))
+                .setProviderEnabled("gps", true);
+        a.captures.create();
+        settle();
+        editor(a.content).setText("test memo");
+        var fix = new android.location.Location("gps");
+        fix.setElapsedRealtimeNanos(android.os.SystemClock.elapsedRealtimeNanos());
+        fix.setTime(System.currentTimeMillis());
+        fix.setAccuracy(5);
+        fix.setLatitude(40.125);
+        fix.setLongitude(29.25);
+        a.gps.onLocationChanged(fix);
+        click(a.content,a.getString(R.string.te_camera));
+        java.io.File photo = ReflectionHelpers.getField(a.topicFiles,"capture");
+        assertNotNull(photo);
+        java.nio.file.Files.write(photo.toPath(),new byte[]{(byte)255,(byte)216,(byte)255,4});
+        a.onActivityResult(815,android.app.Activity.RESULT_OK,null);
+        CapturePage.io.submit(() -> {}).get(5,java.util.concurrent.TimeUnit.SECONDS);
+        settle();
+        assertEquals(1,new Captures(j).list().get(0).optJSONObject("files").length());
+        assertEquals(0,j.pendingCount());
+        click(a.content,a.getString(R.string.cap_assign));
+        click(dialog().getWindow().getDecorView(),"＋");
+        ok();
+        settle();
+        var entry = Journal.view(j.day(j.today()).optJSONObject(topic));
+        assertNotNull(entry);
+        assertEquals(1,entry.optInt("attachments"));
+        assertTrue(entry.optString("note").contains("gpscoordinates: "));
+        assertTrue(entry.optString("note").endsWith("40.125000 29.250000\ntest memo"));
+        assertFalse(new Captures(j).any());
+        controller.pause().stop().destroy();
+    }
+
     @Test public void photoCropUndoAndScale() {
         var app = org.robolectric.RuntimeEnvironment.getApplication();
         var source = android.graphics.Bitmap.createBitmap(800,400,android.graphics.Bitmap.Config.ARGB_8888);
@@ -122,6 +193,14 @@ public class OfflineUiTest {
         }
         assertEquals(600, view.render(2048).getWidth());
         assertEquals(100, view.render(300).getHeight());
+        view.onTouchEvent(android.view.MotionEvent.obtain(0,0,0,200,200,0));
+        view.onTouchEvent(android.view.MotionEvent.obtain(0,1,1,220,185,0));
+        assertEquals(600,view.render(2048).getWidth());
+        view.onTouchEvent(android.view.MotionEvent.obtain(0,0,0,70,135,0));
+        view.onTouchEvent(android.view.MotionEvent.obtain(0,1,1,100,145,0));
+        assertEquals(540,view.render(2048).getWidth());
+        assertEquals(180,view.render(2048).getHeight());
+        ReflectionHelpers.callInstanceMethod(view,"commit");
         ReflectionHelpers.callInstanceMethod(view,"undo");
         assertEquals(400, view.render(2048).getHeight());
         assertEquals(800, source.getWidth());
@@ -165,7 +244,8 @@ public class OfflineUiTest {
         fix.setLatitude(40.125);
         fix.setLongitude(29.25);
         a.gps.onLocationChanged(fix);
-        assertTrue(editor(entry).getText().toString(),editor(entry).getText().toString().endsWith("40.125000 29.250000"));
+        assertTrue(editor(entry).getText().toString(),editor(entry).getText().toString().endsWith("40.125000 29.250000\n"));
+        assertEquals(editor(entry).length(),editor(entry).getSelectionStart());
         click(entry, a.getString(R.string.gps_list));
         assertNotNull(find(dialog().getWindow().getDecorView(),"2026-28-12 15:45:00\n41.000000  29.000000"));
         controller.pause().stop().destroy();
