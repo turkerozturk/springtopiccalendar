@@ -169,6 +169,10 @@ final class MobileApi {
         return parse(request(file == null ? "apply" : "file", change, file, sharedIdle));
     }
 
+    JSONObject moveFood(JSONObject command) throws IOException {
+        return parse(request("food/move", command, null));
+    }
+
     JSONObject topic(String path, JSONObject body, byte[] file) throws IOException {
         return parse(request("topic/" + path, body, file));
     }

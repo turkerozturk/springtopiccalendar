@@ -100,6 +100,12 @@ public class MobileController {
         return sync.day(date);
     }
 
+    @PostMapping("/food/move")
+    public MobileSync.Item moveFood(@RequestHeader("X-DTT-Database") String database,
+                                    @RequestBody MobileSync.FoodMove move) {
+        return sync.moveFood(database, move);
+    }
+
     @PostMapping(value = "/apply", consumes = MediaType.APPLICATION_JSON_VALUE)
     public Reply apply(@RequestHeader("X-DTT-Database") String database,
                        @RequestHeader(value = "X-DTT-Check-Overlap", required = false) Boolean checkOverlap,

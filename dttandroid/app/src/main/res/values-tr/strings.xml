@@ -714,4 +714,22 @@
     <string name="line_retry">Kayıt doğrulanamadı. Tekrar denemeden önce eşitleyin.</string>
     <string name="line_step_m">%1$d dk</string>
     <string name="line_step_s">%1$d sn</string>
+    <string name="qf_default">Varsayılan porsiyon (g)</string>
+    <string name="qf_related">Etiketle konu seç</string>
+    <string name="qf_category">Grup ve kategori ara</string>
+    <string name="qf_title">Hızlı gıda listesi</string>
+    <string name="qf_hint">Her satıra bir gıda yazın. Gramı ayarlamak için satıra dokunun. Boş veya sıfır gramda yalnızca eksik konu oluşturulur.</string>
+    <string name="qf_new">Yeni #food</string>
+    <string name="qf_other">Bu isimde gıda olmayan konu var. Konuyu düzenleyin veya adı değiştirin.</string>
+    <string name="qf_only">Kayıt yok</string>
+    <string name="qf_submit">İncele ve kaydet</string>
+    <string name="qf_review">%1$s · Yeni gıda %2$d · Porsiyon %3$d\nYeni konular için sunucuda mobil konu düzenleme izni gerekir.</string>
+    <string name="qf_facts">Gıda konusunu düzenle</string>
+    <string name="qf_reassign">Bugünkü kaydı taşı</string>
+    <string name="qf_confirm">%1$s tarihli kaydın tamamı, notlar ve eklerle birlikte taşınsın mı?\n%2$s → %3$s</string>
+    <string name="qf_taken">Bu gıdanın bugün kaydı var. Üzerine yazmamak için başka bir gıda seçin.</string>
+    <string name="qf_sync">Önce eşitleyin, sonra taşımayı tekrar deneyin.</string>
+    <string name="qf_no_tags">İlgili konu bulunamadı. Etiketleri güncellemek için konu listesini yenileyin.</string>
+    <string name="qf_choose">Gıda seçin</string>
+    <string name="qf_example">çikolata 40\ndomates 120\nekmek</string>
 </resources>

@@ -58,6 +58,9 @@ final class Sync {
             String local = file.optString("topic");
             if (drafts.has(local)) pendingDrafts.putIfAbsent(local, null);
         }
+        // A confirmed quick food with no amount has no entry to trigger creation.
+        for (String local : Journal.keys(drafts))
+            if (drafts.optJSONObject(local).optBoolean("publish")) pendingDrafts.putIfAbsent(local, null);
         for (var pair : pendingDrafts.entrySet()) {
             String local = pair.getKey();
             Journal.Pending item = pair.getValue();

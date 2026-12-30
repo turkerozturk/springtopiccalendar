@@ -109,6 +109,7 @@ final class Entries {
         EditText amount = food ? a.input(body, a.getString(R.string.food_extra), "", false) : null;
         if (food) {
             amount.setHint("50   ·   b50   ·   2x30");
+            FoodSteps.add(a, body, amount, a.catalog.foods.get(id));
             String old = Food.first(before.optString("note"));
             if (!old.isEmpty()) a.info(body, a.getString(R.string.food_previous, old));
         }
@@ -247,18 +248,11 @@ final class Entries {
                 CheckBox only = a.check(body, a.getString(R.string.title_only), titles);
                 CheckBox start = a.check(body, a.getString(R.string.starts_with), prefix);
                 CheckBox include = entryPicker ? a.check(body, a.getString(R.string.include_food), food) : null;
-                List<String> choices = new ArrayList<>(a.catalog.categories.values());
-                if (a.catalog.topics.keySet().stream().anyMatch(id -> id.startsWith("-"))) choices.add("Uncategorized");
-                choices.add(0, a.getString(R.string.category_all));
-                Spinner spinner = new Spinner(a);
-                spinner.setAdapter(new ArrayAdapter<>(a, android.R.layout.simple_spinner_dropdown_item, choices));
-                spinner.setSelection(Math.max(0, choices.indexOf(category)));
-                body.addView(spinner, -1, a.dp(56));
+                var selectedCategory = TopicChoices.category(a, body, category, true);
                 a.dialog(a.getString(R.string.filter_options), body, a.getString(R.string.apply_filters), d -> {
                     titles = only.isChecked();
                     prefix = start.isChecked();
-                    int index = spinner.getSelectedItemPosition();
-                    category = index <= 0 ? "" : choices.get(index);
+                    category = selectedCategory.get();
                     if (include != null) {
                         food = include.isChecked();
                         a.journal.filters(titles, prefix, category, food);

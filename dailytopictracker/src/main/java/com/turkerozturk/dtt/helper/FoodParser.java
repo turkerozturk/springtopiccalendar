@@ -85,6 +85,10 @@ public class FoodParser {
         return extractValue(description, "fat_saturated");
     }
 
+    public static double extractDefaultGrams(String description) {
+        return extractValue(description, "default");
+    }
+
     public static Double extractSugar(String description) {
         return extractValue(description, "sugar");
     }

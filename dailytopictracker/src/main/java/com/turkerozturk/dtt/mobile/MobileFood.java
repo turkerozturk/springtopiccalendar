@@ -6,7 +6,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 /** Send the per-100 g values used by the web report, never the rest of a description. */
 public record MobileFood(double kcal, double fat, double carbohydrate, double protein, double fiber,
-                         double sodium, double fatSaturated, double sugar) {
+                         double sodium, double fatSaturated, double sugar, double defaultGrams) {
     static boolean marked(String description) {
         return FoodParser.marked(description);
     }
@@ -15,7 +15,8 @@ public record MobileFood(double kcal, double fat, double carbohydrate, double pr
         return new MobileFood(value(FoodParser.extractKcalPer100g(text)), value(FoodParser.extractFat(text)),
                 value(FoodParser.extractCarbohydrate(text)), value(FoodParser.extractProtein(text)),
                 value(FoodParser.extractFiber(text)), value(FoodParser.extractSodium(text)),
-                value(FoodParser.extractFatSaturated(text)), value(FoodParser.extractSugar(text)));
+                value(FoodParser.extractFatSaturated(text)), value(FoodParser.extractSugar(text)),
+                value(FoodParser.extractDefaultGrams(text)));
     }
 
     private static double value(double n) { return Double.isFinite(n) && n >= 0 ? n : 0; }

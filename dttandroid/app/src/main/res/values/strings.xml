@@ -714,4 +714,22 @@
     <string name="line_retry">Save could not be confirmed. Sync before retrying.</string>
     <string name="line_step_m">%1$dm</string>
     <string name="line_step_s">%1$ds</string>
+    <string name="qf_default">Default portion (g)</string>
+    <string name="qf_related">Choose by tag</string>
+    <string name="qf_category">Search groups and categories</string>
+    <string name="qf_title">Quick food list</string>
+    <string name="qf_hint">One food per line. Tap a row to adjust grams. Blank or zero creates only the topic if missing.</string>
+    <string name="qf_new">New #food</string>
+    <string name="qf_other">Already exists without #food. Edit the topic or change the name.</string>
+    <string name="qf_only">No entry</string>
+    <string name="qf_submit">Review and save</string>
+    <string name="qf_review">%1$s · New foods %2$d · Portions %3$d\nNew topics need mobile topic editing enabled on the server.</string>
+    <string name="qf_facts">Edit food topic</string>
+    <string name="qf_reassign">Move today’s entry</string>
+    <string name="qf_confirm">Move the entire entry for %1$s, including notes and files?\n%2$s → %3$s</string>
+    <string name="qf_taken">This food already has an entry today. Choose another food to avoid overwriting it.</string>
+    <string name="qf_sync">Sync first, then retry the move.</string>
+    <string name="qf_no_tags">No related topics found. Refresh the catalog to update tags.</string>
+    <string name="qf_choose">Choose a food</string>
+    <string name="qf_example">chocolate 40\ntomato 120\nbread</string>
 </resources>

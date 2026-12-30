@@ -30,7 +30,10 @@ final class TopicWizard {
         }
         food = kind.equals("#food");
         for (String k : food ? FOOD : PLACE) values.put(k, "");
-        if (food) values.put("barcode", "");
+        if (food) {
+            values.put("default", "");
+            values.put("barcode", "");
+        }
         while (end < lines.size() && !lines.get(end).trim().isEmpty()) {
             String line = lines.get(end);
             var match = FIELD.matcher(line);
@@ -49,12 +52,26 @@ final class TopicWizard {
         }
     }
 
+    static org.json.JSONObject facts(String text) {
+        var result = Json.obj();
+        var fields = new TopicWizard(text, "#food").values;
+        for (int i = 0; i <= FOOD.length; i++) {
+            String value = fields.get(i == FOOD.length ? "default" : FOOD[i]);
+            try {
+                double n = Double.parseDouble(value.replace(',', '.'));
+                if (Double.isFinite(n) && n >= 0)
+                    Json.set(result, i == FOOD.length ? "defaultGrams" : Food.FIELDS[i], n);
+            } catch (NumberFormatException ignored) { /* Unset values count as zero. */ }
+        }
+        return result;
+    }
+
     String apply(Map<String,String> input) {
         var output = new ArrayList<>(lines);
         int insert = end;
         if (!food && input.get("latitude").isEmpty() != input.get("longitude").isEmpty()) throw new IllegalArgumentException();
         for (String k : values.keySet()) {
-            String v = input.get(k);
+            String v = input.getOrDefault(k, values.get(k));
             if (values.get(k).equals(v)) continue;
             if (k.equals("barcode")) {
                 if (!v.matches("[A-Za-z0-9._+/-]{0,128}")) throw new IllegalArgumentException();
@@ -94,8 +111,13 @@ final class TopicWizard {
         int[] labels = wizard.food ? NUTRIENTS : new int[]{R.string.te_lat, R.string.te_lon, R.string.te_radius};
         if (wizard.food) a.info(panel, a.getString(R.string.te_food));
         Map<String,EditText> inputs = new LinkedHashMap<>();
-        for (String k : wizard.values.keySet())
-            inputs.put(k, a.input(panel, a.getString(k.equals("barcode") ? R.string.pic_barcode : labels[inputs.size()]), wizard.values.get(k), false));
+        for (String k : wizard.values.keySet()) {
+            String label = a.getString(k.equals("barcode") ? R.string.pic_barcode :
+                    k.equals("default") ? R.string.qf_default : labels[inputs.size()]);
+            EditText field = a.input(panel, label, wizard.values.get(k), false);
+            inputs.put(k, field);
+            if (wizard.food && !k.equals("barcode")) FoodSteps.compact(a, panel, field, label);
+        }
         if (wizard.food) {
             panel.addView(a.soft(a.getString(R.string.scan_code), () -> a.topicFiles.scan(inputs.get("barcode"), true, false)));
         } else {

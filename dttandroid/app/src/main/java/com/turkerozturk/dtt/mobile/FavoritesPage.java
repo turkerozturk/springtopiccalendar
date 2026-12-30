@@ -256,13 +256,22 @@ final class FavoritesPage {
     }
 
     private void quick(Favorites.Tile tile) {
+        quick(tile, tile.id);
+    }
+
+    private void quick(Favorites.Tile tile, String id) {
+        if (journal != a.journal || !a.catalog.topics.containsKey(id)) {
+            a.toast(a.getString(R.string.edit_changed));
+            return;
+        }
         String target = current;
-        String id = tile.id, name = a.editor.name(id), today = journal.today();
+        String name = a.editor.name(id), today = journal.today();
         JSONObject slot = journal.day(today).optJSONObject(id);
         JSONObject value = Journal.view(slot);
         boolean done = value != null && value.optInt("status") == 1;
         LinearLayout body = a.inset(16);
         a.title(body, name);
+        Button related = a.soft(a.getString(R.string.qf_related), () -> {});
         a.info(body, a.catalog.topics.get(id).path + "  ·  #" + id);
         String state = value == null ? a.getString(R.string.missing_entry)
                 : a.editor.state(value.optInt("status")) + "  ·  " + Times.hms(value.optLong("seconds"));
@@ -277,6 +286,8 @@ final class FavoritesPage {
         Button time = a.button(a.getString(R.string.add_time) + "  " + Times.hms((now - start) / 1000), AMBER, INK, () -> {});
         time.setTextSize(18);
         body.addView(time, -1, -2);
+        a.gap(body, 6);
+        body.addView(related, -1, -2);
         a.gap(body, 8);
         Button status = a.primary(a.getString(done ? R.string.fav_reopen : R.string.finish), () -> {});
         Button edit = a.soft(a.getString(R.string.fav_entry), () -> {});
@@ -287,6 +298,11 @@ final class FavoritesPage {
         if (!id.startsWith("-")) a.pair(body, watch, tileSettings);
         else body.addView(tileSettings, -1, -2);
         AlertDialog dialog = a.dialog(a.getString(R.string.tab_today), body, null, null);
+        if (!id.equals(tile.id)) tileSettings.setVisibility(android.view.View.GONE);
+        related.setOnClickListener(v -> TopicChoices.byTag(a, id, false, choice -> {
+            dialog.dismiss();
+            quick(tile, choice);
+        }));
         watch.setOnClickListener(v -> {
             dialog.dismiss();
             if (journal == a.journal) a.watches.choose(id);

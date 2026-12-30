@@ -29,6 +29,7 @@ final class FoodPage {
     private final Button commit;
     private FoodPlan.Index index;
     private FoodPlan plan;
+    private QuickFoodDialog quick;
     private Food.Totals today;
     private String date, saved;
     private int selected;
@@ -51,6 +52,13 @@ final class FoodPage {
         breakdown = a.column();
         board.addView(breakdown);
         LinearLayout editor = a.card(a.content);
+        a.pair(editor, a.primary(a.getString(R.string.qf_title), () -> quick = new QuickFoodDialog(a, () -> quick = null)),
+                a.soft(a.getString(R.string.qf_facts), () -> {
+                    var choices = new java.util.LinkedHashMap<String,String>();
+                    for (String id : a.catalog.foods.keySet())
+                        choices.put(id, a.editor.name(id) + " · #" + id);
+                    TopicChoices.choose(a, a.getString(R.string.qf_facts), choices, id -> new TopicEditor(a, id).open());
+                }));
         saved = journal.foodPlan();
         selected = saved.trim().isEmpty() ? 0 : 1;
         input = a.input(editor, a.getString(R.string.food_input), saved, true);
@@ -83,6 +91,7 @@ final class FoodPage {
     private String kcal(double value) { return n(value) + " kcal"; }
 
     void flush() {
+        if (quick != null) quick.flush();
         handler.removeCallbacks(update);
         String text = input.getText().toString();
         if (!saved.equals(text)) {
@@ -118,6 +127,10 @@ final class FoodPage {
                     () -> a.editor.edit(id, when));
             row.setMaxLines(3);
             list.addView(row, -1, -2);
+            a.pair(list, a.soft(a.getString(R.string.qf_reassign), () ->
+                            TopicChoices.byTag(a, id, true, target -> FoodMove.ask(a, journal, when, id, target,
+                                    Journal.version(day.optJSONObject(id))))),
+                    a.soft(a.getString(R.string.qf_facts), () -> new TopicEditor(a, id).open()));
             a.gap(list, 5);
             count++;
         }
@@ -288,9 +301,15 @@ final class FoodPage {
     }
 
     private void portion(String id, FoodPlan.Line line) {
+        portion(id, line, line == null ? FoodSteps.serving(index.catalog.foods.get(id)) : line.amount);
+    }
+
+    private void portion(String id, FoodPlan.Line line, String initial) {
         if (!index.catalog.foods.containsKey(id)) { a.toast(a.getString(R.string.food_changed)); return; }
         LinearLayout body = a.inset(16);
-        EditText amount = a.input(body, a.getString(R.string.food_amount), line == null ? "" : line.amount, false);
+        EditText amount = a.input(body, a.getString(R.string.food_amount), initial, false);
+        amount.setSelection(amount.length());
+        FoodSteps.add(a, body, amount, index.catalog.foods.get(id));
         amount.setHint("100   ·   a40+b50   ·   b2x30");
         TextView result = a.info(body, "");
         java.util.function.Consumer<String> calculate = value -> {
@@ -300,7 +319,10 @@ final class FoodPage {
         };
         a.watch(amount, calculate);
         calculate.accept(amount.getText().toString());
-        a.dialog(a.editor.name(id), body, a.getString(R.string.food_to_plan), d -> {
+        var related = a.soft(a.getString(R.string.qf_related), () -> {});
+        var edit = a.soft(a.getString(R.string.qf_facts), () -> {});
+        a.pair(body, related, edit);
+        var dialog = a.dialog(a.editor.name(id), body, a.getString(R.string.food_to_plan), d -> {
             var value = Food.input(amount.getText().toString());
             if (value == null) throw Issue.FOOD_AMOUNT.invalid();
             if (!index.catalog.foods.containsKey(id) || closed) throw Issue.FOOD_CHANGED.state();
@@ -313,6 +335,11 @@ final class FoodPage {
             }
             d.dismiss();
         });
+        related.setOnClickListener(v -> TopicChoices.byTag(a, id, true, choice -> {
+            dialog.dismiss();
+            portion(choice, line, amount.getText().toString());
+        }));
+        edit.setOnClickListener(v -> new TopicEditor(a, id).open());
     }
 
     private void replace(String text) {

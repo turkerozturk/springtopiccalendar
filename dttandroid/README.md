@@ -372,6 +372,25 @@ Saat sesleri [morethanpomodoro](https://github.com/turkerozturk/morethanpomodoro
 
 **＋ Kayıt** veya **＋ Süre ekle → Filtreler** altında ilk kullanımda yalnızca konu adlarında arama seçilidir. Başlangıç, kategori ve **#food konularını göster** tercihleriyle birlikte seçiminiz sunucu profilinde saklanır. Gıdaları gizlemek genel kayıt seçicilerini ve tüm konuların kutu görünümünü etkiler. Bugün kaydedilmiş satırları ve Gıda sekmesini kullanmaya devam edebilirsiniz.
 
+Kategori seçimine dokununca grup ve kategori adlarında arama yapabilirsiniz. Liste önce gruba, sonra kategoriye göre sıralanır.
+
+**Favoriler → Etiketle konu seç** ile örneğin Banka kutusundan banka etiketli Para çekme konusunu açın. Süre, durum ve not işlemleri seçtiğiniz konuya uygulanır. Kutunun kendisi değişmez. Konunun kendi etiketlerine dokunarak aynı etiketi taşıyan diğer konulara da ulaşabilirsiniz.
+
+### Hızlı gıda listesi
+
+Sunucu ve telefonu güncelledikten sonra **Konular → Listeleri yenile** seçin. **Gıda → Hızlı gıda listesi** her sunucu profili için normal plandan ayrı saklanır. Her satıra bir ad ve isteğe bağlı miktar yazın.
+
+```text
+çikolata 40
+domates 120
+ekmek
+```
+
+- Bir satıra dokunup düğmelerle gramı ayarlayın. **İncele ve kaydet** ile onayladığınızda eksik konular telefonda `#food` olarak oluşur. Boş veya sıfır gram tüketim kaydı oluşturmaz. Tekrarlanan miktarlar o günün kaydına eklenir. Yeni konuların sunucuya gönderilebilmesi için mobil konu düzenleme izni gerekir.
+- **Gıda konusunu düzenle → konu → #food** ile 100 gramdaki besinleri ve varsayılan porsiyonu girin. Besin bilgileri girilene kadar yeni konu kalori toplamına sıfır katkı yapar. Varsayılan porsiyon web ile aynı `default 40` satırında tutulur. **Gıda seç** formunda hazır gelir. Hızlı listede ve ek gram alanında isterseniz düğmeyle kullanın. Öğün ifadesinde değiştirmek istediğiniz sayıya dokunun. Sihirbazda sayının yanındaki **±** düğmesini kullanın.
+- **Etiketle konu seç** ile listede veya planda bir ürün seçebilirsiniz. Kaydedilmiş bir gıdanın **Bugünkü kaydı taşı** düğmesi günün tüm kaydını, notları ve ekleriyle taşır. Örneğin Çikolata konusundan çikolata etiketli bir ürüne geçin. Başka bir ürün için aynı etikete dokunun.
+- Yalnızca gönderilmemiş gram eklemelerinden oluşan yeni kayıt çevrimdışı taşınabilir. Sunucudaki kaydı taşımak için bağlantı gerekir. Bekleyen başka değişiklikleri önce eşitleyin. Dolu hedefe taşıma yapılmaz.
+
 ### Gıda · çevrimdışı plan ve tüketim
 
 Sunucuyu güncelledikten sonra telefonda **Konular → Listeleri yenile** seçin. İlk normal eşitleme de eski katalogda eksik olan besin verilerini alır. Bir gıdanın tanımını değiştirirseniz listeyi tekrar yenileyin. Sunucuda açıklamasının ilk satırında tek başına `#food` bulunan konular kullanılır. Web raporlarının kullandığı eski sıralı değerler ve etiketli biçim desteklenir. Besin değerleri 100 g içindir. Mobil kataloğa hesaplanmış değerler ve öğün etiketleri eklenir. Açıklamanın kalan metni gönderilmez.

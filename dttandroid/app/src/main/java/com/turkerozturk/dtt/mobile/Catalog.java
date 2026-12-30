@@ -79,6 +79,9 @@ final class Catalog {
                 for (String tag : fields.optString("tags").split("\\r?\\n"))
                     if (!tag.trim().isEmpty()) values.add(tag.trim());
                 tags.put(id,values);
+                String description = fields.optString("description");
+                if ("#food".equalsIgnoreCase(Food.first(description).trim()))
+                    foods.put(id, TopicWizard.facts(description));
             }
             topics.put(id, new Topic(id, draft.optString("name"), path == null ? "Uncategorized" : path));
         }

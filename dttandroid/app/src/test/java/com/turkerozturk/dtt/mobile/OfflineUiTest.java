@@ -61,6 +61,14 @@ public class OfflineUiTest {
     }
 
     private static EditText checkFilter() {
+        EditText filter = dialogInput();
+        filter.setText("yuruyus");
+        assertNotNull(find(body(), "Yürüyüş"));
+        assertNull(find(body(), "İş"));
+        return filter;
+    }
+
+    private static EditText dialogInput() {
         var window = dialog().getWindow();
         assertEquals(0, window.getAttributes().flags & WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM);
         View root = window.getDecorView();
@@ -69,9 +77,6 @@ public class OfflineUiTest {
         assertTrue(filter.onCheckIsTextEditor());
         assertTrue(filter.getShowSoftInputOnFocus());
         assertTrue(filter.requestFocus());
-        filter.setText("yuruyus");
-        assertNotNull(find(root, "Yürüyüş"));
-        assertNull(find(root, "İş"));
         return filter;
     }
 
@@ -354,6 +359,55 @@ public class OfflineUiTest {
         a.show(MainActivity.SETTINGS);
         click(a.root, a.getString(R.string.screenshots));
         assertTrue(protectedWindow(a.getWindow()));
+        controller.pause().stop().destroy();
+    }
+
+    @Test public void quickListReviewsBeforeWritingAndDoesNotTouchThePlan() throws Exception {
+        setupMenu();
+        var controller = Robolectric.buildActivity(MainActivity.class).setup();
+        MainActivity a = controller.get();
+        click(a.root, a.getString(R.string.food_tab));
+        editor(a.root).setText("yoğurt 100");
+        click(a.root, a.getString(R.string.qf_title));
+        var sheet = dialog();
+        dialogInput().setText("Çikolata\nYoğurt 40");
+        settle();
+        click(body(), "Çikolata\n" + a.getString(R.string.qf_new) + " · " + a.getString(R.string.qf_only));
+        click(body(), "+10");
+        click(body(), "+0.1");
+        ok();
+        settle();
+        assertEquals("Çikolata 10.1\nYoğurt 40", a.journal.quickList());
+        sheet.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+        assertTrue(a.journal.pending().isEmpty());
+        ok();
+        settle();
+        assertEquals("",a.journal.quickList());
+        assertEquals("yoğurt 100", a.journal.foodPlan());
+        assertEquals(2,a.journal.pending().size());
+        assertEquals(50.1,FoodPlan.recorded(a.catalog,a.journal.day(a.journal.today())).grams,.001);
+        controller.pause().stop().destroy();
+    }
+
+    @Test public void categorySearchMatchesGroupAndSavesPath() throws Exception {
+        setupMenu();
+        var vault = DeviceVault.open(org.robolectric.RuntimeEnvironment.getApplication());
+        var menu = FoodTest.menu();
+        Json.set(menu,"groups",new JSONArray().put(obj("id",1,"name","İş")).put(obj("id",2,"name","Home")));
+        Json.set(menu,"categories",new JSONArray().put(obj("id",1,"groupId",1,"name","Banka"))
+                .put(obj("id",2,"groupId",2,"name","Kitchen")));
+        vault.put("catalog/home",menu);
+        var controller = Robolectric.buildActivity(MainActivity.class).setup();
+        MainActivity a = controller.get();
+        click(a.root,a.getString(R.string.new_entry));
+        click(body(),a.getString(R.string.filters_active));
+        var settings = dialog();
+        click(body(),a.getString(R.string.category_all));
+        dialogInput().setText("is ba");
+        assertNull(find(body(),"Home  /  Kitchen"));
+        click(body(),"İş  /  Banka");
+        settings.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+        assertEquals("İş  /  Banka",a.journal.filters().optString("category"));
         controller.pause().stop().destroy();
     }
 
@@ -673,6 +727,32 @@ public class OfflineUiTest {
         assertTrue(after.load(id).contains("1"));
         assertEquals("Walk (2)",after.pages().get(3).name);
         assertEquals(300,after.pages().get(3).rule.start);
+        controller.pause().stop().destroy();
+    }
+
+    @Test public void temporaryFavoriteTargetDoesNotChangeTheTile() throws Exception {
+        setupFavorites();
+        var vault = DeviceVault.open(org.robolectric.RuntimeEnvironment.getApplication());
+        var journal = new Journal(vault,"home");
+        var menu = journal.catalog();
+        Json.set(menu,"reports",obj("tags",obj("2",new JSONArray().put("yürüyüş"))));
+        vault.put("catalog/home",menu);
+        var favorites = Favorites.load(journal);
+        favorites.add("1");
+        favorites.save(journal);
+        var controller = Robolectric.buildActivity(MainActivity.class).setup();
+        MainActivity a = controller.get();
+        click(a.root,"★");
+        tile(a,"Yürüyüş").performClick();
+        click(body(), a.getString(R.string.qf_related));
+        click(body(),"İş\n— · #2");
+        click(body(),a.getString(R.string.finish));
+        assertTrue(journal.day(journal.today()).has("2"));
+        assertFalse(journal.day(journal.today()).has("1"));
+        assertTrue(Favorites.load(journal).contains("1"));
+        assertFalse(Favorites.load(journal).contains("2"));
+        tile(a,"Yürüyüş").performClick();
+        assertNotNull(find(body(),a.getString(R.string.finish)));
         controller.pause().stop().destroy();
     }
 

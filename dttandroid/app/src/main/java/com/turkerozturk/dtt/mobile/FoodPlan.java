@@ -12,7 +12,7 @@ import java.util.regex.Pattern;
 /** A plan is local text, never a pending entry. Resolve complete names or explicit IDs only. */
 final class FoodPlan {
     private static final Pattern DIVIDE = Pattern.compile("^(.+?)\\s+((?:[a-zA-Z]?\\s*)?[0-9.,][0-9a-zA-Z.,×+\\s]*)$");
-    private static final Pattern ID = Pattern.compile("^#([0-9]+)(?:\\s+(.*))?$");
+    private static final Pattern ID = Pattern.compile("^#(-?[0-9]+)(?:\\s+(.*))?$");
 
     static final class Index {
         final Catalog catalog;

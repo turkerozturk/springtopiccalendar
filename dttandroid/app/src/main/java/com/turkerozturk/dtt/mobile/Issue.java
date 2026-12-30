@@ -8,6 +8,8 @@ enum Issue {
     STORAGE_ACCESS(R.string.storage_access),
     BAD_JSON(R.string.bad_json),
     BAD_TIME(R.string.bad_time),
+    FOOD_SYNC(R.string.qf_sync),
+    FOOD_TAKEN(R.string.qf_taken),
     FOOD_AMOUNT(R.string.food_amount_error),
     FOOD_NOTE(R.string.food_note_error),
     FOOD_LENGTH(R.string.note_limit),

@@ -579,6 +579,18 @@ public final class MainActivity extends Screen {
         if (clockPanel != null && clockPanel.shared()) clockPanel.refresh();
     }
 
+    void foodMoved(boolean local) {
+        if (tab == FOOD) {
+            if (local) changed();
+            else refreshFood();
+        } else if (local && journal.config().optBoolean("auto")) SyncJob.schedule(this);
+    }
+
+    void topicUpdated() {
+        if (tab == FOOD) refreshFood();
+        else show(TOPICS);
+    }
+
     void changed() {
         queueChanged();
         boolean auto = journal.config().optBoolean("auto");

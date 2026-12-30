@@ -42,6 +42,7 @@ class MobileSyncTest {
     private MobileSync service;
     private IdleClock clock;
     private String id;
+    private final java.util.List<Long> updatedTopics = new java.util.ArrayList<>();
 
     @BeforeEach void setup() {
         var source = new SQLiteDataSource();
@@ -60,7 +61,7 @@ class MobileSyncTest {
         service = new MobileSync(db, new AppTimeZoneProvider() {
             @Override public ZoneId getZoneId() { return ZONE; }
         }, new TopicService() {
-            @Override public void updateTopicStatus(Long topic) { assertEquals(1L, topic); }
+            @Override public void updateTopicStatus(Long topic) { updatedTopics.add(topic); }
         }, null, null, storage, new ObjectMapper().findAndRegisterModules(), clock);
         db.update("INSERT INTO category_groups(id,name,priority,background_color) VALUES(1,'Group',0,'#ffffff')");
         db.update("INSERT INTO categories(id,name,category_group_number) VALUES(1,'Home',1)");
@@ -383,18 +384,51 @@ class MobileSyncTest {
     }
 
     @Test void mobileFoodCatalogUsesBothWebFormatsAndOnlyTheFirstLineMarker() {
-        db.update("UPDATE topics SET description=? WHERE id=1", "#food\r\nkcal 450\r\nfat=2,5\r\nprotein: 15\r\n\r\nprivate note");
+        db.update("UPDATE topics SET description=? WHERE id=1", "#food\r\nkcal 450\r\nfat=2,5\r\nprotein: 15\r\ndefault 40,5\r\n\r\nprivate note");
         db.update("INSERT INTO topics(id,name,category_id,weight,description) VALUES(2,'B',1,1,?)",
                 "#food\n125\n5\n10\n8\n1,5\n0.4\n2\n3");
         db.update("INSERT INTO topics(id,name,category_id,weight,description) VALUES(3,'C',1,1,?)", "#foodie\n92");
         db.update("INSERT INTO topics(id,name,category_id,weight,description) VALUES(4,'D',1,1,?)", "other\n#food\n30");
         var foods = service.foods();
         assertEquals(2, foods.size());
+        assertEquals(40.5, foods.get("1").defaultGrams());
         assertEquals(450, foods.get("1").kcal());
         assertEquals(2.5, foods.get("1").fat());
         assertEquals(15, foods.get("1").protein());
-        assertEquals(new MobileFood(125, 5, 10, 8, 1.5, .4, 2, 3), foods.get("2"));
+        assertEquals(new MobileFood(125, 5, 10, 8, 1.5, .4, 2, 3, 0), foods.get("2"));
         assertFalse(foods.toString().contains("private"));
+    }
+
+    @Test void movingFoodKeepsTheEntryAndNeverOverwritesAnotherDayItem() {
+        db.update("UPDATE topics SET description='#food' WHERE id=1");
+        db.update("INSERT INTO topics(id,name,category_id,weight,description) VALUES(2,'Milk',1,1,'#food')");
+        db.update("INSERT INTO topics(id,name,category_id,weight) VALUES(3,'Home',1,1)");
+        var saved = submit(portion("new", "a40+b20x2"), null).current();
+        var source = submit(new Change(UUID.randomUUID().toString(), 1, DAY, saved.revision(), Kind.SET,
+                2, "a40+b20x2\r\nmy note", 180L, null, null), null).current();
+        var command = new MobileSync.FoodMove(DAY, 1, 2, source.revision());
+        assertEquals(HttpStatus.PRECONDITION_FAILED, assertThrows(ResponseStatusException.class,
+                () -> service.moveFood("other", command)).getStatusCode());
+        assertThrows(ResponseStatusException.class, () -> service.moveFood(id,
+                new MobileSync.FoodMove(DAY, 1, 2, saved.revision())));
+        assertThrows(ResponseStatusException.class, () -> service.moveFood(id,
+                new MobileSync.FoodMove(DAY, 1, 3, source.revision())));
+        db.update("INSERT INTO entries(topic_id,date_millis_ymd,status) VALUES (2,?,1)", START);
+        assertThrows(ResponseStatusException.class, () -> service.moveFood(id, command));
+        assertEquals(2, service.day(DAY).size());
+        db.update("DELETE FROM entries WHERE topic_id=2");
+        updatedTopics.clear();
+        var moved = tx.execute(status -> service.moveFood(id, command));
+        assertNotNull(moved);
+        assertEquals(java.util.List.of(1L, 2L), updatedTopics);
+        assertEquals(2, moved.topicId());
+        assertEquals(source.id(), moved.id());
+        assertEquals(source.note(), moved.note());
+        assertEquals(source.seconds(), moved.seconds());
+        assertEquals(source.status(), moved.status());
+        assertNotEquals(source.revision(), moved.revision());
+        assertThrows(ResponseStatusException.class, () -> service.moveFood(id, command));
+        assertEquals(java.util.List.of(moved), service.day(DAY));
     }
 
     @Test void sameFoodCanBeAddedFromTwoDevicesAndRetriedWithoutLosingTheNote() {

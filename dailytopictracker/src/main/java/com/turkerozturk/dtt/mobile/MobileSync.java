@@ -143,6 +143,31 @@ public class MobileSync {
         }, from, until, topicId, topicId);
     }
 
+    public record FoodMove(LocalDate date, long source, long target, String revision) {}
+
+    /** Keep the entry ID, note, snapshot, files, intervals and links together. */
+    @Transactional
+    public Item moveFood(String database, FoodMove move) {
+        if (move == null || move.source() <= 0 || move.target() <= 0 || move.source() == move.target()
+                || move.date() == null || move.date().isAfter(LocalDate.now(zone.getZoneId())))
+            throw error(BAD_REQUEST);
+        if (db.update("UPDATE mobile_identity SET id=id WHERE database_id=?", database) != 1)
+            throw error(PRECONDITION_FAILED);
+        var foods = db.queryForList("SELECT description FROM topics WHERE id IN (?,?)",
+                String.class, move.source(), move.target());
+        if (foods.size() != 2 || !foods.stream().allMatch(MobileFood::marked)) throw error(CONFLICT);
+        var source = select(move.date(), move.source());
+        if (source.size() != 1 || !source.get(0).revision().equals(move.revision())
+                || !select(move.date(), move.target()).isEmpty()) throw error(CONFLICT);
+        long id = source.get(0).id();
+        checkTimer(id);
+        if (db.update("UPDATE entries SET topic_id=? WHERE id=? AND topic_id=?", move.target(), id, move.source()) != 1)
+            throw error(CONFLICT);
+        topics.updateTopicStatus(move.source());
+        topics.updateTopicStatus(move.target());
+        return select(move.date(), move.target()).get(0);
+    }
+
     private Item current(Change change) {
         var values = select(change.date(), change.topicId());
         if (values.size() > 1) throw error(CONFLICT);

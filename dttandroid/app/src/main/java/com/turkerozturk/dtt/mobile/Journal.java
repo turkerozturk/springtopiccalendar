@@ -44,7 +44,12 @@ final class Journal {
     }
 
     TopicOutbox photos() { return new TopicOutbox(this); }
-    int pendingCount() { return pending().size() + photos().list().size(); }
+    int pendingCount() {
+        int count = pending().size() + photos().list().size();
+        JSONObject drafts = drafts();
+        for (String id : keys(drafts)) if (drafts.optJSONObject(id).optBoolean("publish")) count++;
+        return count;
+    }
 
     JSONObject drafts() { return vault.get("drafts/" + profile); }
 
@@ -82,6 +87,7 @@ final class Journal {
                     name.equalsIgnoreCase(all.optJSONObject(other).optString("name"))) throw Issue.EDIT_CHANGED.state();
             JSONObject draft = obj("name", name, "operation", UUID.randomUUID().toString());
             if (rich) set(draft, "fields", fields);
+            if (old.optBoolean("publish")) set(draft, "publish", true);
             set(all, id, draft);
             vault.put("drafts/" + profile, all);
         });
@@ -257,18 +263,84 @@ final class Journal {
             Map<String, String> portions = plan.portions(line);
             var latest = new FoodPlan(plan.raw, new FoodPlan.Index(new Catalog(catalog())));
             if (!latest.portions(line).equals(portions)) throw Issue.FOOD_CHANGED.state();
-            JSONObject day = day(date);
-            for (var part : portions.entrySet()) {
-                String id = part.getKey();
-                JSONObject row = day.optJSONObject(id);
-                if (row != null && (row.has("conflict") || row.has("rejected"))) throw Issue.CONFLICT.state();
-                JSONObject old = view(row);
-                Food.check(old == null ? "" : old.optString("note"), part.getValue());
-                append(day, id, obj("kind", "FOOD", "note", part.getValue()));
-            }
-            vault.put(prefix + date, day);
+            addPortions(date, portions);
             savePlan(plan.remaining(line));
         });
+    }
+
+    // Never retarget an edit that may already have an operation receipt.
+    // Return true when moved locally, false if the server owns the entry.
+    boolean moveFood(String date, String source, String target, String revision, JSONObject result) {
+        boolean[] local = {false};
+        vault.atomic(() -> {
+            JSONObject day = day(date), row = day.optJSONObject(source);
+            if (!profile.equals(active(vault)) || !today().equals(date) || row == null || source.equals(target)
+                    || !version(row).equals(revision)) throw Issue.FOOD_CHANGED.state();
+            if (day.has(target)) throw Issue.FOOD_TAKEN.state();
+            var foods = new Catalog(catalog()).foods;
+            if (!foods.containsKey(source) || !foods.containsKey(target)) throw Issue.FOOD_CHANGED.state();
+            if (count(row) > 0) {
+                if (result != null || base(row).optLong("id") != 0 || row.optBoolean("sent")
+                        || row.has("conflict") || row.has("rejected")) throw Issue.FOOD_SYNC.state();
+                for (int n = 0; n < count(row); n++) {
+                    var edit = row.optJSONArray("queue").optJSONObject(n);
+                    if (!"FOOD".equals(edit.optString("kind"))) throw Issue.FOOD_SYNC.state();
+                    append(day, target, obj("kind", "FOOD", "note", edit.optString("note")));
+                }
+                local[0] = true;
+            } else {
+                if (target.startsWith("-") || source.startsWith("-")) throw Issue.FOOD_SYNC.state();
+                if (result == null) return;
+                if (!result.optString("topicId").equals(target) || result.optLong("id") != base(row).optLong("id")
+                        || result.optString("revision").isEmpty()) throw Issue.INCOMPLETE.state();
+                set(day, target, slot(result));
+            }
+            day.remove(source);
+            vault.put(prefix + date, day);
+        });
+        return local[0];
+    }
+
+    String quickList() { return vault.get("quick-food/" + profile).optString("text"); }
+
+    void saveQuick(String text) {
+        vault.put("quick-food/" + profile, text.isEmpty() ? null : obj("text", text));
+    }
+
+    void recordQuick(String date, QuickFood list) {
+        vault.atomic(() -> {
+            if (!list.valid || !profile.equals(active(vault)) || !today().equals(date) || !quickList().equals(list.raw))
+                throw Issue.FOOD_CHANGED.state();
+            var latest = new QuickFood(list.raw, new Catalog(catalog()));
+            if (!latest.valid || !list.resolved.equals(latest.resolved) || !list.portions.equals(latest.portions))
+                throw Issue.FOOD_CHANGED.state();
+            JSONObject all = drafts();
+            for (var item : latest.create.entrySet()) {
+                String id = Long.toString(-1 - (UUID.randomUUID().getMostSignificantBits() & 0x1ffffffffffffL));
+                if (all.has(id)) throw Issue.EDIT_CHANGED.state();
+                String name = item.getValue();
+                set(all, id, obj("name", name, "operation", UUID.randomUUID().toString(), "publish", true,
+                        "fields", obj("name", name, "description", "#food", "tags", "")));
+                String amount = latest.portions.remove(item.getKey());
+                if (amount != null) latest.portions.put(id, amount);
+            }
+            if (!latest.create.isEmpty()) vault.put("drafts/" + profile, all);
+            addPortions(date, latest.portions);
+            saveQuick("");
+        });
+    }
+
+    private void addPortions(String date, Map<String,String> portions) {
+        JSONObject day = day(date);
+        for (var part : portions.entrySet()) {
+            String id = part.getKey();
+            JSONObject row = day.optJSONObject(id);
+            if (row != null && (row.has("conflict") || row.has("rejected"))) throw Issue.CONFLICT.state();
+            JSONObject old = view(row);
+            Food.check(old == null ? "" : old.optString("note"), part.getValue());
+            append(day, id, obj("kind", "FOOD", "note", part.getValue()));
+        }
+        vault.put(prefix + date, day);
     }
 
     // Called by Measurements.queue inside the vault transaction.

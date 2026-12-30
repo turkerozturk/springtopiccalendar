@@ -4,7 +4,6 @@ import android.app.AlertDialog;
 import android.text.InputType;
 import android.widget.*;
 import org.json.JSONObject;
-import java.util.ArrayList;
 import java.util.function.Consumer;
 import static com.turkerozturk.dtt.mobile.Json.*;
 
@@ -60,18 +59,11 @@ final class TopicEditor {
         if (draft) a.info(body, a.getString(R.string.te_draft));
         EditText name = a.input(body, a.getString(R.string.te_name), f.optString("name"), false);
         name.setEnabled(edit);
-        var keys = new ArrayList<>(a.catalog.categories.keySet());
         String current = f.isNull("categoryId") ? "" : f.optString("categoryId");
-        if (!keys.contains(current)) keys.add(0, current);
-        var labels = new ArrayList<String>();
-        for (String key : keys) labels.add(a.catalog.categories.getOrDefault(key, key.isEmpty() ? "Uncategorized" : "#"+key));
-        Spinner category = new Spinner(a);
-        category.setAdapter(new ArrayAdapter<>(a, android.R.layout.simple_spinner_dropdown_item, labels));
-        category.setSelection(keys.indexOf(current));
         LinearLayout details = a.column();
         if (edit) body.addView(details, -1, -2);
         a.info(details, a.getString(R.string.categories));
-        details.addView(category, -1, -2);
+        var category = TopicChoices.category(a, details, current, false);
         EditText description = a.input(details, a.getString(R.string.te_description), f.optString("description"), true);
         LinearLayout tools = a.row();
         for (String kind : new String[]{"#food","#place","#contact"})
@@ -98,7 +90,7 @@ final class TopicEditor {
                     (!day.isEmpty() && (!day.matches("[0-9]{1,6}") || Integer.parseInt(day) > 365000))) {
                 a.toast(a.getString(R.string.te_invalid)); return;
             }
-            String cat = keys.get(category.getSelectedItemPosition());
+            String cat = category.get();
             JSONObject fields = obj("name", title, "description", description.getText().toString(), "tags", tags.getText().toString());
             if (!cat.isEmpty()) set(fields, "categoryId", Long.parseLong(cat));
             if (!day.isEmpty()) set(fields, "days", Long.parseLong(day));
@@ -107,7 +99,7 @@ final class TopicEditor {
                         !cat.isEmpty() || description.length() > 0 || tags.length() > 0 || !day.isEmpty());
                 a.catalog = new Catalog(journal.catalog());
                 d.dismiss();
-                a.show(MainActivity.TOPICS);
+                a.topicUpdated();
                 if (attach.isChecked()) a.topicFiles.choose(id, null);
                 if (journal.config().optBoolean("auto")) SyncJob.schedule(a);
             } else {
