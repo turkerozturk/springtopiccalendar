@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:lang="${#locale.language}">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title th:text="#{wa.title}"></title>
+    <link rel="stylesheet" th:href="@{/webjars/bootstrap/css/bootstrap.min.css}">
+    <link rel="stylesheet" th:href="@{/webjars/font-awesome/css/all.min.css}">
+    <link rel="stylesheet" th:href="@{/css/whatsapp.css}">
+    <script defer th:src="@{/webjars/bootstrap/js/bootstrap.bundle.min.js}"></script>
+</head>
+<body>
+<main class="container py-3 pb-5">
+    <div th:replace="~{fragments/fragnavigation :: fragnavigation}"></div>
+    <section id="wa" th:data-url="@{/imports/whatsapp}" th:data-trips="@{/trips}">
+        <header>
+            <a class="float-end link-success" th:href="@{/transfer}" th:text="#{transfer.title}"></a>
+            <h1 class="h3"><i class="fa-brands fa-whatsapp me-2"></i><span th:text="#{wa.title}"></span></h1>
+            <p th:text="#{wa.intro}"></p>
+        </header>
+        <fieldset id="wa-fields">
+            <form id="wa-source" class="wa-panel">
+                <h2><b>1</b><span th:text="#{wa.files}"></span></h2>
+                <input type="hidden" name="database" th:value="${database}">
+                <div class="row g-3">
+                    <div class="col-lg-6">
+                        <strong th:text="#{wa.inbox}"></strong>
+                        <div class="wa-list mt-2">
+                            <p class="m-2" th:if="${sources.empty}" th:text="#{wa.none}"></p>
+                            <label th:each="f : ${sources}">
+                                <input type="checkbox" name="transfer" th:value="${f.id}">
+                                <span><strong th:text="${f.name}"></strong><small class="d-block" th:data-time="${f.created}" th:data-size="${f.size}"></small></span>
+                            </label>
+                        </div>
+                    </div>
+                    <div class="col-lg-6">
+                        <label for="wa-file" class="fw-bold mb-2" th:text="#{wa.local}"></label>
+                        <input id="wa-file" class="form-control" type="file" multiple accept=".zip,.txt">
+                        <label for="wa-order" class="fw-bold mt-3 mb-2" th:text="#{wa.order}"></label>
+                        <select id="wa-order" class="form-select" name="order">
+                            <option value="DMY" th:text="#{wa.dmy}"></option>
+                            <option value="MDY" th:text="#{wa.mdy}"></option>
+                            <option value="YMD" th:text="#{wa.ymd}"></option>
+                        </select>
+                    </div>
+                </div>
+                <small class="d-block my-3" th:text="#{wa.limits}"></small>
+                <button class="btn btn-success" id="wa-read" th:text="#{wa.read}"></button>
+            </form>
+            <form id="wa-map" class="wa-panel" hidden>
+                <h2><b>2</b><span th:text="#{wa.destinations}"></span></h2>
+                <p th:text="#{wa.rules}"></p>
+                <div class="d-flex flex-wrap gap-3 align-items-end">
+                    <label><span th:text="#{wa.from}"></span><input type="date" id="wa-from" class="form-control"></label>
+                    <label><span th:text="#{wa.to}"></span><input type="date" id="wa-to" class="form-control"></label>
+                    <button type="button" id="wa-clear" class="btn btn-outline-secondary" th:text="#{wa.all}"></button>
+                </div>
+                <div id="wa-ignored" class="alert alert-warning my-2" hidden></div>
+                <div id="wa-chats"></div>
+                <button class="btn btn-success" id="wa-preview" th:text="#{wa.preview}"></button>
+                <button type="button" class="btn btn-link" id="wa-cancel" th:text="#{wa.cancel}"></button>
+            </form>
+            <section class="wa-panel" id="wa-review" hidden>
+                <h2><b>3</b><span id="wa-heading"></span></h2>
+                <div id="wa-report"></div>
+                <p id="wa-confirm" th:text="#{wa.confirm}"></p>
+                <button id="wa-apply" class="btn btn-success" th:text="#{wa.apply}"></button>
+            </section>
+        </fieldset>
+        <p id="wa-status" role="status" hidden></p>
+        <template id="wa-card">
+            <article>
+                <label class="wa-check"><input type="checkbox" checked><strong></strong></label>
+                <small class="wa-meta"></small>
+                <div class="wa-sample"></div>
+                <div class="row g-2">
+                    <label class="col-md-6"><span th:text="#{wa.search}"></span>
+                        <input type="search" class="form-control" autocomplete="off" th:placeholder="#{wa.hint}"></label>
+                    <label class="col-md-6"><span th:text="#{wa.target}"></span><select class="form-select"></select></label>
+                </div>
+                <label class="wa-new mt-2"><span th:text="#{wa.name}"></span><input class="form-control" type="text" maxlength="255"></label>
+                <div class="wa-last mt-2"></div>
+            </article>
+        </template>
+        <div hidden id="wa-labels">
+            <span data-key="ambiguous" th:text="#{wa.ambiguous}"></span>
+            <span data-key="new" th:text="#{wa.new}"></span>
+            <span data-key="pick" th:text="#{wa.pick}"></span>
+            <span data-key="last" th:text="#{wa.last}"></span>
+            <span data-key="lastChat" th:text="#{wa.lastChat}"></span>
+            <span data-key="since" th:text="#{wa.since}"></span>
+            <span data-key="messages" th:text="#{wa.messages}"></span>
+            <span data-key="skipped" th:text="#{wa.skipped}"></span>
+            <span data-key="ignored" th:text="#{wa.ignored}"></span>
+            <span data-key="review" th:text="#{wa.review}"></span>
+            <span data-key="done" th:text="#{wa.done}"></span>
+            <span data-key="added" th:text="#{wa.added}"></span>
+            <span data-key="duplicates" th:text="#{wa.duplicates}"></span>
+            <span data-key="created" th:text="#{wa.created}"></span>
+            <span data-key="appended" th:text="#{wa.appended}"></span>
+            <span data-key="full" th:text="#{wa.full}"></span>
+            <span data-key="open" th:text="#{wa.open}"></span>
+            <span data-key="busy" th:text="#{wa.busy}"></span>
+            <span data-key="empty" th:text="#{wa.empty}"></span>
+            <span data-key="limit" th:text="#{wa.limit}"></span>
+            <span data-key="format" th:text="#{wa.format}"></span>
+            <span data-key="range" th:text="#{wa.range}"></span>
+            <span data-key="mapping" th:text="#{wa.mapping}"></span>
+            <span data-key="expired" th:text="#{wa.expired}"></span>
+            <span data-key="changed" th:text="#{wa.changed}"></span>
+            <span data-key="error" th:text="#{wa.error}"></span>
+            <span data-key="nothing" th:text="#{wa.nothing}"></span>
+        </div>
+    </section>
+</main>
+<script defer th:src="@{/js/whatsapp.js}"></script>
+</body>
+</html>

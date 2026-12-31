@@ -91,6 +91,7 @@
             <ul>
                 <li><a th:href="@{/topics/tags}">Topic Tags</a></li>
                 <li th:if="${entriesCount > 0}"><a th:href="@{/settings}">Settings</a></li>
+                <li><a th:href="@{/imports/whatsapp}" th:text="#{wa.title}"></a></li>
                 <li><a th:href="@{/imports/loop}">Import Loop Habit Tracker</a></li>
                 <li th:if="${hasTopics}"><a th:href="@{/export/loop}">Export to Loop Habit Tracker</a></li>
                 <li th:if="${showExtra}"><a th:href="@{/ozel}">sayfalara ozel menuler</a></li>

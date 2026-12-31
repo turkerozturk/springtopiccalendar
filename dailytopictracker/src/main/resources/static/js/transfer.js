@@ -62,6 +62,13 @@
                 link.textContent = d.download + " · " + item.name;
                 link.className = "ms-2";
                 row.append(link);
+                if (/\.(txt|zip)$/i.test(item.name)) {
+                    const go = document.createElement("a");
+                    go.className = "btn btn-outline-success btn-sm ms-2";
+                    go.textContent = d.import;
+                    go.href = d.wa + "?source=" + encodeURIComponent(item.id);
+                    row.append(go);
+                }
             } else {
                 const text = document.createElement("textarea");
                 text.className = "form-control mt-2";

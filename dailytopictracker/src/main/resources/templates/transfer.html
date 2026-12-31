@@ -14,8 +14,11 @@
     <section id="exchange" th:data-database="${transferDatabase}" th:data-url="@{/transfer/items}"
              th:data-empty="#{transfer.empty}" th:data-confirm="#{transfer.confirm}" th:data-error="#{transfer.error}"
              th:data-busy="#{transfer.busy}" th:data-ok="#{transfer.ok}" th:data-open="#{transfer.open}"
-             th:data-download="#{transfer.download}" th:data-delete="#{transfer.delete}">
-        <h1 class="h4" th:text="#{transfer.title}"></h1>
+             th:data-wa="@{/imports/whatsapp}" th:data-import="#{wa.short}" th:data-download="#{transfer.download}" th:data-delete="#{transfer.delete}">
+        <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+            <h1 class="h4 me-auto mb-0" th:text="#{transfer.title}"></h1>
+            <a class="btn btn-outline-success" th:href="@{/imports/whatsapp}" th:text="#{wa.title}"></a>
+        </div>
         <p class="alert alert-warning" th:text="#{transfer.hint}"></p>
         <div class="row g-3 align-items-start">
             <div class="col-md-5">
