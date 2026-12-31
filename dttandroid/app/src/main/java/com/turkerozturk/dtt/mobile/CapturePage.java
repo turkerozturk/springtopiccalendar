@@ -8,6 +8,7 @@ import android.os.*;
 import android.widget.*;
 import java.io.*;
 import java.time.Instant;
+import java.util.*;
 import java.util.concurrent.*;
 import static com.turkerozturk.dtt.mobile.Screen.*;
 
@@ -77,6 +78,8 @@ final class CapturePage {
     }
 
     void leave() {
+        toolbar = null;
+        selected.clear();
         if (note == null) return;
         pause();
         showAfterSave = false;
@@ -106,23 +109,109 @@ final class CapturePage {
         return false;
     }
 
-    void render() {
-        if (id == null) {
-            a.content.addView(a.primary(s(R.string.cap_new), this::create));
-            var rows = store().list();
-            a.info(a.content, s(rows.isEmpty() ? R.string.cap_empty : R.string.cap_private));
-            for (var row : rows) {
-                var panel = a.card(a.content);
-                String title = row.optString("stamp") + "   📎 " + row.optJSONObject("files").length();
-                panel.addView(a.soft(title, () -> {
-                    id = row.optString("id");
-                    a.show(MainActivity.CAPTURE);
-                }), -1, -2);
-                a.info(panel, row.optString("text")).setMaxLines(3);
-                panel.setOnClickListener(v -> panel.getChildAt(0).performClick());
+    private final Set<String> selected = new LinkedHashSet<>();
+    private LinearLayout toolbar;
+
+    boolean onList() { return id == null; }
+
+    void toolbar() {
+        toolbar = null;
+        if (id != null) return;
+        toolbar = a.inset(6);
+        toolbar.setBackgroundColor(PAPER);
+        a.root.addView(toolbar);
+    }
+
+    private void drafts() {
+        a.content.addView(a.primary(s(R.string.cap_new), this::create));
+        var rows = store().list();
+        a.info(a.content, s(rows.isEmpty() ? R.string.cap_empty : R.string.cap_private));
+        Map<String,CheckBox> boxes = new LinkedHashMap<>();
+        Map<String,List<CheckBox>> days = new LinkedHashMap<>();
+        Button all = a.soft(s(R.string.cap_all), () -> {});
+        Button move = a.primary("", () -> transfer(new ArrayList<>(selected)));
+        Runnable refreshSelection = () -> {
+            all.setText(selected.isEmpty() ? R.string.cap_all : R.string.cap_clear);
+            move.setText(a.getString(R.string.cap_move, selected.size()));
+            move.setEnabled(!selected.isEmpty());
+            move.setAlpha(selected.isEmpty() ? .5f : 1);
+        };
+        all.setOnClickListener(v -> {
+            boolean on = selected.isEmpty();
+            for (CheckBox check : boxes.values()) check.setChecked(on);
+        });
+        if (rows.isEmpty()) toolbar.setVisibility(android.view.View.GONE);
+        else a.pair(toolbar, all, move);
+        for (var row : rows) {
+            String key = row.optString("id"), stamp = row.optString("stamp"), date = stamp.substring(0,10);
+            if (!days.containsKey(date)) {
+                List<CheckBox> day = new ArrayList<>();
+                days.put(date, day);
+                Button group = a.soft(date + " · " + s(R.string.cap_by_day), () -> {
+                    boolean on = day.stream().anyMatch(check -> !check.isChecked());
+                    for (CheckBox check : day) check.setChecked(on);
+                });
+                a.content.addView(group, -1, -2);
+                a.gap(a.content, 6);
             }
-            return;
+            var panel = a.card(a.content);
+            var line = a.row();
+            panel.addView(line);
+            CheckBox box = a.check(line,"",selected.contains(key));
+            box.setContentDescription(s(R.string.select) + " " + stamp);
+            box.setMinWidth(a.dp(48));
+            boxes.put(key,box);
+            days.get(date).add(box);
+            box.setOnCheckedChangeListener((v,on) -> {
+                if (on) selected.add(key); else selected.remove(key);
+                refreshSelection.run();
+            });
+            String title = stamp + "   📎 " + row.optJSONObject("files").length();
+            Button open = a.soft(title, () -> {
+                if (!selected.isEmpty()) { box.toggle(); return; }
+                id = key;
+                a.show(MainActivity.CAPTURE);
+            });
+            a.grow(line, open);
+            a.info(panel, row.optString("text")).setMaxLines(3);
+            panel.setOnClickListener(v -> open.performClick());
         }
+        selected.retainAll(boxes.keySet());
+        refreshSelection.run();
+    }
+
+    private void transfer(List<String> ids) {
+        if (ids.isEmpty() || !ready()) return;
+        Journal j = a.journal;
+        Captures drafts = new Captures(j);
+        Set<String> dates = new LinkedHashSet<>();
+        for (String key : ids) dates.add(drafts.get(key).optString("stamp").substring(0,10));
+        java.util.function.BiConsumer<String,String> confirm = (topic,name) -> {
+            String label = topic == null ? name : a.editor.name(topic);
+            String message = ids.size() == 1
+                    ? a.getString(R.string.cap_confirm,label,dates.iterator().next())
+                    : a.getString(R.string.cap_summary,ids.size(),label,dates.size());
+            if (topic == null) message = a.getString(R.string.create_question,name) + "\n\n" + message;
+            a.confirm(message, () -> {
+                if (a.journal != j) return;
+                try {
+                    drafts.assign(ids,topic,name);
+                } catch (RuntimeException e) {
+                    a.toast(a.message(e));
+                    return;
+                }
+                fresh = false;
+                selected.clear();
+                if (name != null) a.catalog = new Catalog(j.catalog());
+                a.toast(a.getString(R.string.cap_moved, ids.size()));
+                a.changed();
+            });
+        };
+        a.editor.chooseTopic(topic -> confirm.accept(topic,null), name -> confirm.accept(null,name));
+    }
+
+    void render() {
+        if (id == null) { drafts(); return; }
         var c = store().get(id);
         var panel = a.card(a.content);
         a.pair(panel, a.soft(s(R.string.cap_list), this::list), a.primary(s(R.string.save), () -> {
@@ -157,18 +246,7 @@ final class CapturePage {
         panel.addView(files);
         refresh();
         a.info(panel, s(R.string.cap_private));
-        panel.addView(a.primary(s(R.string.cap_assign), () -> {
-            if (!ready()) return;
-            a.editor.chooseTopic(topic -> a.confirm(a.getString(R.string.cap_confirm,
-                    a.editor.name(topic), c.optString("stamp").substring(0,10)), () -> {
-                try {
-                    store().assign(id, topic);
-                    fresh = false;
-                    a.toast(s(R.string.pic_queued));
-                    a.changed();
-                } catch (RuntimeException e) { a.toast(a.message(e)); }
-            }), true);
-        }), -1, -2);
+        panel.addView(a.primary(s(R.string.cap_assign), () -> transfer(Collections.singletonList(id))), -1, -2);
         panel.addView(a.button(s(R.string.transfer_remove), PAPER, RED, () -> {
             if (ready()) a.confirm(s(R.string.cap_delete), () -> {
                 store().remove(id, null);

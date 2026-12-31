@@ -34,7 +34,14 @@ public class MarkdownService {
         this.renderer = HtmlRenderer.builder().build();
     }
 
-    public String render(String markdown) {
+    private final HtmlRenderer noteRenderer = HtmlRenderer.builder()
+            .softBreak("<br />\n").build();
+
+    public String renderNote(String markdown) { return render(markdown, noteRenderer); }
+
+    public String render(String markdown) { return render(markdown, renderer); }
+
+    private String render(String markdown, HtmlRenderer renderer) {
         if (markdown == null || markdown.isBlank()) return "";
 
         // Markdown -> HTML

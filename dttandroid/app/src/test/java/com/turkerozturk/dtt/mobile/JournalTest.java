@@ -34,6 +34,42 @@ public class JournalTest {
     private final Memory vault = new Memory();
     private final Journal journal = new Journal(vault, "home");
 
+    @Test public void bulkTransferGroupsByDateAndKeepsTheOriginalFileWithItsStop() {
+        vault.put("server/home",obj("zone","Europe/Istanbul"));
+        var c = new Captures(journal);
+        String a = c.create(START), b = c.create(START+30000), later = c.create(START+86400000), skip = c.create(START+3000);
+        c.update(a,"text","start");
+        c.update(b,"text","finish");
+        c.add(b,"photo-123.jpg",new byte[]{1,2});
+        c.assign(List.of(later,b,a,b),null,"Gezi");
+        assertEquals(1,c.list().size());
+        assertEquals(skip,c.list().get(0).optString("id"));
+        var topic = Journal.keys(journal.drafts()).get(0);
+        assertEquals(2,journal.pending().size());
+        journal.resolveDraft(topic,72);
+        var first = journal.day(DATE).optJSONObject("72");
+        assertEquals("2026-12-21 00:01:00\nstart\n\n2026-12-21 00:01:30\nfinish",Journal.view(first).optString("note"));
+        assertEquals("dtt-20261221-000130--photo-123.jpg",first.optJSONArray("queue").optJSONObject(1).optString("filename"));
+        assertEquals("2026-12-22 00:01:00",Journal.view(journal.day("2026-12-22").optJSONObject("72")).optString("note"));
+        String longName = Captures.tripName("2026-12-21 00:01:30", "a".repeat(251)+".jpg");
+        assertEquals(255,longName.length());
+        assertTrue(longName.endsWith(".jpg"));
+    }
+
+    @Test public void bulkFailureLeavesAllDaysAndFilesIntact() {
+        vault.put("server/home",obj("zone","Europe/Istanbul"));
+        var c = new Captures(journal);
+        String a = c.create(START), b = c.create(START+86400000);
+        c.add(a,"a.jpg",new byte[]{1,2});
+        journal.edit("2026-12-22","1","new",obj("kind","SET","note","x".repeat(65530)));
+        assertThrows(IllegalArgumentException.class, () -> c.assign(List.of(b,a),"1",null));
+        assertEquals(2,c.list().size());
+        assertFalse(journal.day(DATE).has("1"));
+        assertEquals(1,vault.keys("file/").size());
+        assertThrows(IllegalStateException.class, () -> c.assign(List.of(a,"missing"),null,"New"));
+        assertEquals(0,journal.drafts().length());
+    }
+
     @Test public void privateDraftMovesOnceAndRebasesNoteAndFilesOnAnUncachedDay() {
         vault.put("server/home", obj("zone", "Europe/Istanbul"));
         var captures = new Captures(journal);

@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:lang="${#locale.language}">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title th:text="#{trip.title}"></title>
+    <link rel="stylesheet" th:href="@{/webjars/bootstrap/css/bootstrap.min.css}">
+    <link rel="stylesheet" th:href="@{/webjars/font-awesome/css/all.min.css}">
+    <link rel="stylesheet" th:href="@{/webjars/leaflet/1.9.4/dist/leaflet.css}">
+    <link rel="stylesheet" th:href="@{/css/trips.css}">
+</head>
+<body class="trip-page">
+<th:block th:replace="~{fragments/application-tools :: tools}"></th:block>
+<main id="trips">
+    <header class="trip-header">
+        <a th:href="@{/}" class="trip-logo" aria-label="DailyTopicTracker"><i class="fa-solid fa-route"></i> DTT</a>
+        <h1 th:text="#{trip.title}"></h1>
+        <form th:unless="${choices.empty}" th:action="@{/trips}" method="get">
+            <input id="trip-query" type="search" autocomplete="off" th:placeholder="#{trip.query}" th:aria-label="#{trip.query}">
+            <select name="entry" id="trip-picker" th:aria-label="#{trip.choose}" th:data-empty="#{trip.nothing}" data-no-filter>
+                <option th:each="choice : ${choices}" th:value="${choice.id}" th:selected="${choice.id == active.id}"
+                        th:text="|${choice.day} · ${choice.title} · #${choice.id}|"></option>
+            </select>
+            <button type="submit" th:aria-label="#{trip.choose}"><i class="fa-solid fa-arrow-right"></i></button>
+        </form>
+    </header>
+    <p th:if="${choices.empty}" class="p-4" th:text="#{trip.empty}"></p>
+    <section th:if="${active != null}" class="trip-layout" th:classappend="${journal.pointCount == 0 ? 'no-map' : ''}">
+        <section th:if="${journal.pointCount > 0}" class="trip-map" th:aria-label="#{trip.mapLabel}">
+            <div id="route-map" th:data-stop="#{trip.stop}" th:data-group="#{trip.group}"></div>
+            <div class="map-actions">
+                <button id="fit-route" th:title="#{trip.fit}" th:aria-label="#{trip.fit}"><i class="fa-solid fa-expand"></i></button>
+                <label th:if="${journal.pointCount > 1}" th:title="#{trip.trail}">
+                    <input type="checkbox" id="connect-route" checked>
+                    <span th:text="#{trip.route}"></span>
+                </label>
+                <button id="map-tiles" aria-pressed="false" th:data-on="#{trip.map}" th:data-off="#{trip.hide}"
+                        th:title="#{trip.privacy}" th:text="#{trip.map}"></button>
+            </div>
+            <small id="map-info" role="status" th:text="#{trip.privacy}" th:data-error="#{trip.error}"></small>
+        </section>
+        <section class="trip-book">
+            <header>
+                <div class="trip-meta">
+                    <time th:text="${active.day}"></time>
+                    <span th:text="|${journal.stops.size()} #{trip.stops}|"></span>
+                    <span th:text="|${journal.pointCount} #{trip.points}|"></span>
+                    <span th:text="|${fileCount} #{trip.media}|"></span>
+                </div>
+                <div class="trip-title">
+                    <h2 th:text="${active.title}"></h2>
+                    <a target="_blank" rel="noopener" th:href="@{/entries/edit/{id}(id=${active.id})}"
+                       th:title="#{trip.edit}" th:aria-label="#{trip.edit}"><i class="fa-solid fa-pen"></i></a>
+                    <a target="_blank" rel="noopener" th:href="@{/attachments/entry/{id}(id=${active.id})}"
+                       th:title="#{trip.files}" th:aria-label="#{trip.files}"><i class="fa-solid fa-paperclip"></i></a>
+                    <button id="trip-prev" th:aria-label="#{trip.previous}" th:title="#{trip.previous}"><i class="fa-solid fa-chevron-up"></i></button>
+                    <button id="trip-next" th:aria-label="#{trip.next}" th:title="#{trip.next}"><i class="fa-solid fa-chevron-down"></i></button>
+                </div>
+            </header>
+            <div class="trip-scroll" tabindex="0">
+                <article th:each="stop,iter : ${journal.stops}" class="trip-stop"
+                         th:data-lat="${stop.point?.lat}" th:data-lon="${stop.point?.lon}">
+                    <div class="stop-top">
+                        <button class="stop-link" th:title="${stop.point == null} ? #{trip.unknown} : #{trip.show}">
+                            <span class="stop-no" th:text="${iter.count}"></span>
+                            <time th:if="${!stop.stamp.isEmpty()}" th:text="${#strings.substring(stop.stamp,11)}" th:title="${stop.stamp}"></time>
+                            <time th:if="${stop.stamp.isEmpty() and stop.point != null}" th:text="${stop.point.time}"></time>
+                            <span th:if="${stop.stamp.isEmpty() and stop.point == null}" th:text="#{trip.note}"></span>
+                        </button>
+                        <a th:if="${stop.point != null}" target="_blank" rel="noreferrer noopener" th:title="#{trip.open}"
+                           th:href="|https://www.google.com/maps/search/?api=1&amp;query=${stop.point.lat},${stop.point.lon}|">
+                            <i class="fa-solid fa-location-dot"></i>
+                            <span th:text="|${stop.point.lat}, ${stop.point.lon}|"></span>
+                        </a>
+                        <small th:unless="${stop.point != null}" th:text="#{trip.unknown}"></small>
+                    </div>
+                    <p class="stop-text" th:unless="${stop.text.isEmpty()}" th:text="${stop.text}"></p>
+                    <div th:replace="~{entries/trip-media :: files(${stop.files})}"></div>
+                </article>
+                <aside th:if="${!journal.other.empty}" class="trip-other">
+                    <h3 th:text="#{trip.other}"></h3>
+                    <p th:if="${!journal.stops.empty}" th:text="#{trip.unlinked}"></p>
+                    <div th:replace="~{entries/trip-media :: files(${journal.other})}"></div>
+                </aside>
+                <p th:if="${journal.stops.empty and journal.other.empty}" th:text="#{trip.blank}"></p>
+            </div>
+        </section>
+    </section>
+    <dialog id="trip-photo" aria-labelledby="photo-name">
+        <header>
+            <span id="photo-name"></span>
+            <a class="photo-download" th:text="#{trip.download}"></a>
+            <button class="btn-close" th:aria-label="#{trip.close}"></button>
+        </header>
+        <img alt="">
+    </dialog>
+</main>
+<script defer th:src="@{/webjars/leaflet/1.9.4/dist/leaflet.js}"></script>
+<script defer th:src="@{/js/trips.js}"></script>
+</body>
+</html>

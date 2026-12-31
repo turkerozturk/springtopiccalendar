@@ -262,6 +262,8 @@
         <th:block th:replace="~{entries/follow-ups :: dialog(${entry.id})}"></th:block>
     </th:block>
 
+    <a th:if="${entry.id != null}" th:href="@{/trips(entry=${entry.id})}" target="_blank" rel="noopener"
+       class="btn btn-outline-primary mt-3" th:text="#{trip.title}"></a>
     <a th:if="${entry.id != null}" th:href="@{/entries/{id}/audit(id=${entry.id})}"
        class="btn btn-outline-secondary mt-3">Entry history</a>
 
@@ -450,6 +452,7 @@ document.addEventListener('DOMContentLoaded', () => {
     var easyMDE = new EasyMDE({
         element: document.getElementById("note_content"),
         spellChecker: false,
+        renderingConfig: { singleLineBreaks: true },
         forceSync: true, // <-- onemli: EasyMDE icerigini textarea ile senkronize eder
         indentWithTabs: false,
         minHeight: "9rem",

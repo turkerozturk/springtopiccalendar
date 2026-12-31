@@ -753,4 +753,10 @@
     <string name="crop_reset">Reset frame</string>
     <string name="crop_help">Drag to select. Move the frame from inside or adjust its corners and edges.</string>
     <string name="cap_edit">Edit a copy</string>
+    <string name="cap_all">Select all</string>
+    <string name="cap_clear">Clear selection</string>
+    <string name="cap_move">Move selected (%1$d)</string>
+    <string name="cap_summary">Move %1$d captures to “%2$s” for %3$d day(s)? Notes and files will be appended in time order on their original dates.</string>
+    <string name="cap_by_day">Select this day</string>
+    <string name="cap_moved">Queued %1$d capture(s) for sync.</string>
 </resources>

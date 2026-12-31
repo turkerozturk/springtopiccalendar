@@ -81,7 +81,7 @@ public class NoteSearchService {
             var topic = entry != null ? entry.getTopic() : null;
             var category = topic != null ? topic.getCategory() : null;
 
-            String html = markdownService.render(note.getContent());
+            String html = markdownService.renderNote(note.getContent());
             String highlighted = HtmlHighlighter.highlight(html, term);
 
             return new NoteSearchResultDTO(

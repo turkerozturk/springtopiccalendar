@@ -382,6 +382,7 @@ public final class MainActivity extends Screen {
         }
         if (paired()) bar.addView(button(getString(syncing ? R.string.syncing : R.string.sync), DEEP, PAPER, () -> sync(false, true)));
         root.addView(bar);
+        if (page == CAPTURE && paired()) captures.toolbar();
         if (watches != null) watches.bind(onClockPage() || page == QUEUE);
         content = column();
         int width = getResources().getConfiguration().screenWidthDp;
@@ -612,6 +613,7 @@ public final class MainActivity extends Screen {
         if (auto) SyncJob.schedule(this);
         if (tab == FOOD) refreshFood();
         else if (tab == FAVORITES) refreshFavorites();
+        else if (tab == CAPTURE && captures.onList()) show(CAPTURE);
         else show(TODAY);
         if (auto) sync(false, false);
     }

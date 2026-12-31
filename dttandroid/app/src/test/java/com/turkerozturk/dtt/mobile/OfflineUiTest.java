@@ -135,6 +135,33 @@ public class OfflineUiTest {
         controller.pause().stop().destroy();
     }
 
+    @Test public void bulkPickerCreatesTopicOnlyOnFinalConfirmation() throws Exception {
+        var vault = TestVault.fresh();
+        vault.put("active",obj("profile","home"));
+        vault.put("server/home",obj("zone","Europe/Istanbul","name","home"));
+        var j = new Journal(vault,"home");
+        var c = new Captures(j);
+        long now = System.currentTimeMillis();
+        c.update(c.create(now-4000),"text","park");
+        c.update(c.create(now),"text","station");
+        var controller = Robolectric.buildActivity(MainActivity.class).setup();
+        var a = controller.get();
+        a.captures.list();
+        click(a.root,a.getString(R.string.cap_all));
+        click(a.root,a.getString(R.string.cap_move,2));
+        var picker = dialog().getWindow().getDecorView();
+        editor(picker).setText("Gezi");
+        click(picker,a.getString(R.string.create_topic));
+        assertEquals(0,j.drafts().length());
+        assertEquals(2,c.list().size());
+        ok();
+        settle();
+        assertEquals(1,j.drafts().length());
+        assertFalse(c.any());
+        assertNotNull(find(a.root,a.getString(R.string.cap_empty)));
+        controller.pause().stop().destroy();
+    }
+
     @Test public void captureGetsFixAndMovesToAnOfflineTopic() throws Exception {
         var vault = TestVault.fresh();
         vault.put("active", obj("profile","home"));

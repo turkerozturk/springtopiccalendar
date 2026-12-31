@@ -753,4 +753,10 @@
     <string name="crop_reset">Çerçeveyi sıfırla</string>
     <string name="crop_help">Seçmek için sürükle. Çerçeveyi içinden taşı veya köşe ve kenarlarından ayarla.</string>
     <string name="cap_edit">Kopyayı düzenle</string>
+    <string name="cap_all">Tümünü seç</string>
+    <string name="cap_clear">Seçimi kaldır</string>
+    <string name="cap_move">Seçilenleri aktar (%1$d)</string>
+    <string name="cap_summary">%1$d kayıt “%2$s” konusuna aktarılsın mı? Notlar ve ekler kendi tarihlerinde, saat sırasıyla eklenecek. Gün sayısı %3$d.</string>
+    <string name="cap_by_day">Bu günü seç</string>
+    <string name="cap_moved">%1$d kayıt eşitleme sırasına alındı.</string>
 </resources>

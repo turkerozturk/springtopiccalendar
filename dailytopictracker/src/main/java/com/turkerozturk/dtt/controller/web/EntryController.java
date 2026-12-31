@@ -1862,7 +1862,7 @@ public class EntryController {
     public String entryNoteDetails(@PathVariable long id, Model model) {
         Entry entry = entryRepository.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
-        model.addAttribute("noteHtml", entry.getNote() == null ? "" : markdownService.render(entry.getNote().getContent()));
+        model.addAttribute("noteHtml", entry.getNote() == null ? "" : markdownService.renderNote(entry.getNote().getContent()));
         model.addAttribute("relatedEvents", entryEvents.relatedToEntry(id));
         model.addAttribute("detailEntry", entry);
         model.addAttribute("contextLinks", contexts.forEntry(id));
@@ -1872,7 +1872,7 @@ public class EntryController {
     }
 
     public String convertToMarkdownHtml(String text) {
-        String converted = markdownService.render(text);
+        String converted = markdownService.renderNote(text);
         return converted;
     }
 

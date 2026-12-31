@@ -22,6 +22,8 @@
         <a class="btn btn-sm btn-outline-secondary" th:href="@{/entries(topicId=${entryTopicId})}">Topic entries</a>
         <a class="btn btn-sm btn-outline-secondary" th:href="@{/entries/edit/{id}(id=${detailEntry.id},returnPage='entries',topicId=${entryTopicId})}">Edit entry</a>
         <button th:replace="~{fragments/entry-split :: splitButton(${detailEntry.id})}"></button>
+        <a class="btn btn-sm btn-outline-primary" th:href="@{/trips(entry=${detailEntry.id})}"
+           target="_blank" rel="noopener" th:text="#{trip.title}"></a>
         <a data-open-entry-files class="btn btn-sm btn-outline-secondary" th:href="@{/attachments/entry/{id}(id=${detailEntry.id})}">
             <i class="fa-solid fa-paperclip" aria-hidden="true"></i> Attachments
         </a>

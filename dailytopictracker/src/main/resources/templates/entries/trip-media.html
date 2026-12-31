@@ -1,0 +1,15 @@
+<div xmlns:th="http://www.thymeleaf.org" th:fragment="files(list)" class="trip-media">
+    <figure th:each="file : ${list}" th:classappend="${file.image() ? 'trip-picture' : 'trip-document'}">
+        <button th:if="${file.image()}" class="photo-open" th:title="#{trip.preview}">
+            <img loading="lazy" decoding="async" th:src="@{/attachments/file/{id}/content(id=${file.id})}" th:alt="${file.name}">
+        </button>
+        <audio th:if="${file.audio()}" controls preload="none" th:aria-label="${file.name}"
+               th:src="@{/attachments/file/{id}/content(id=${file.id})}"></audio>
+        <figcaption>
+            <span th:if="${file.estimated}" class="estimate" th:text="#{trip.estimated}"></span>
+            <a target="_blank" rel="noopener" th:href="@{/attachments/file/{id}(id=${file.id})}" th:text="${file.name}"></a>
+            <a class="trip-download" th:href="@{/attachments/file/{id}/download(id=${file.id})}"
+               th:aria-label="#{trip.download}" th:title="#{trip.download}"><i class="fa-solid fa-download"></i></a>
+        </figcaption>
+    </figure>
+</div>

@@ -116,7 +116,7 @@ public class EntryModalService {
                 v.setDurationSeconds(e.getDurationSeconds());
 
                 if (e.getNote() != null) {
-                    String noteHtml = markdownService.render(e.getNote().getContent());
+                    String noteHtml = markdownService.renderNote(e.getNote().getContent());
                     v.setNoteContent(noteHtml);
                 }
             }

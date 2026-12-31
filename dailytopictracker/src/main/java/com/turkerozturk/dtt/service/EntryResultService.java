@@ -46,7 +46,7 @@ public class EntryResultService {
         var topic = entry.getTopic();
         var category = topic != null ? topic.getCategory() : null;
 
-        String html = note != null ? markdownService.render(note.getContent()) : "";
+        String html = note != null ? markdownService.renderNote(note.getContent()) : "";
 
         return new NoteSearchResultDTO(
                 note != null ? note.getId() : null,

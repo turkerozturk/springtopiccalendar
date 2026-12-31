@@ -193,14 +193,14 @@ final class Entries {
     }
 
     void chooseMapping(java.util.function.Consumer<String> choose) {
-        chooseTopic(choose, false);
+        chooseTopic(choose, null);
     }
 
-    void chooseTopic(java.util.function.Consumer<String> choose, boolean includeDrafts) {
+    void chooseTopic(java.util.function.Consumer<String> choose, java.util.function.Consumer<String> createTarget) {
         LinearLayout panel = a.inset(16);
         EditText filter = search(panel);
-        AlertDialog dialog = a.dialog(a.getString(R.string.choose_existing), panel, null, null);
-        list(panel, filter, dialog, null, choose, false, includeDrafts);
+        AlertDialog dialog = a.dialog(a.getString(createTarget == null ? R.string.choose_existing : R.string.choose_topic), panel, null, null);
+        list(panel, filter, dialog, null, choose, false, createTarget);
     }
 
     void chooseFavorites(LinkedHashSet<String> selected, Runnable save) {
@@ -210,21 +210,21 @@ final class Entries {
             save.run();
             d.dismiss();
         });
-        list(panel, filter, dialog, selected, null, true, false);
+        list(panel, filter, dialog, selected, null, true, null);
     }
 
     private void list(LinearLayout parent, EditText filter, AlertDialog dialog, LinkedHashSet<String> selected) {
-        list(parent, filter, dialog, selected, null, false, false);
+        list(parent, filter, dialog, selected, null, false, null);
     }
 
     private void list(LinearLayout parent, EditText filter, AlertDialog dialog, LinkedHashSet<String> selected,
-                      java.util.function.Consumer<String> choose, boolean favorites, boolean includeDrafts) {
+                      java.util.function.Consumer<String> choose, boolean favorites, java.util.function.Consumer<String> createTarget) {
         boolean entryPicker = !favorites && choose == null;
         Button options = a.soft(a.getString(R.string.filter_options), () -> {});
         Button create = a.soft(a.getString(R.string.create_topic), () -> {});
         LinearLayout tools = a.row();
         a.grow(tools, options);
-        if (entryPicker) {
+        if (entryPicker || createTarget != null) {
             a.gap(tools, 6);
             a.grow(tools, create);
         }
@@ -273,6 +273,11 @@ final class Entries {
                     a.toast(a.getString(R.string.invalid_topic));
                     return;
                 }
+                if (createTarget != null) {
+                    dialog.dismiss();
+                    createTarget.accept(name);
+                    return;
+                }
                 a.confirm(a.getString(R.string.create_question, name), () -> {
                     String id = a.journal.draft(name);
                     a.catalog = new Catalog(a.journal.catalog());
@@ -299,7 +304,7 @@ final class Entries {
                 matching.clear();
                 boolean exact = false;
                 for (Catalog.Topic t : a.catalog.topics.values()) {
-                    if (choose != null && !includeDrafts && t.id.startsWith("-")) continue;
+                    if (choose != null && createTarget == null && t.id.startsWith("-")) continue;
                     if (t.title.trim().equalsIgnoreCase(trimmed)) exact = true;
                     if (!food && a.catalog.foods.containsKey(t.id)) continue;
                     if (Catalog.match(t, terms, prefix ? folded : "", titles, category)) matching.add(t);

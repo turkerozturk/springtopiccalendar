@@ -79,12 +79,45 @@ final class Captures {
     }
 
     void assign(String id, String topic) {
+        assign(Collections.singleton(id), topic, null);
+    }
+
+    // Check every draft and enqueue all days under the same vault transaction. A failed
+    // later day rolls back the earlier days, the new topic and the draft removals.
+    void assign(Collection<String> ids, String topic, String newName) {
+        if (ids.isEmpty() || (topic == null) == (newName == null)) throw Issue.EDIT_CHANGED.state();
         j.vault.atomic(() -> {
-            JSONObject c = get(id);
-            String stamp = c.optString("stamp");
-            String note = join(join(stamp, c.optString("gps")), c.optString("text"));
-            j.enqueueCapture(stamp.substring(0,10), topic, note, c.optJSONObject("files"));
-            j.vault.put(prefix + id, null);
+            List<JSONObject> rows = new ArrayList<>();
+            for (String id : new LinkedHashSet<>(ids)) rows.add(get(id));
+            rows.sort(Comparator.comparingLong(row -> row.optLong("at")));
+            String target = topic == null ? j.draft(newName) : j.canonical(topic);
+            Map<String,StringBuilder> notes = new LinkedHashMap<>();
+            Map<String,JSONObject> files = new LinkedHashMap<>();
+            for (JSONObject row : rows) {
+                String stamp = row.optString("stamp"), date = stamp.substring(0,10);
+                StringBuilder note = notes.computeIfAbsent(date, k -> new StringBuilder());
+                if (note.length() > 0) note.append("\n\n");
+                note.append(join(join(stamp, row.optString("gps")), row.optString("text")));
+                if (note.length() > 65536) throw Issue.FOOD_LENGTH.invalid();
+                JSONObject dayFiles = files.computeIfAbsent(date, k -> obj());
+                JSONObject originals = row.optJSONObject("files");
+                for (String key : Journal.keys(originals)) {
+                    String name = originals.optJSONObject(key).optString("name");
+                    set(dayFiles, key, obj("name", tripName(stamp, name)));
+                }
+            }
+            for (String date : notes.keySet())
+                j.enqueueCapture(date, target, notes.get(date).toString(), files.get(date));
+            for (JSONObject row : rows) j.vault.put(prefix + row.optString("id"), null);
         });
+    }
+
+    // Keep a link to the exact note heading, including for arbitrary picked documents.
+    // It survives retries, delayed uploads and renaming the topic. Keep file extensions.
+    static String tripName(String stamp, String name) {
+        String prefix = "dtt-" + stamp.replace("-", "").replace(" ", "-").replace(":", "") + "--";
+        int start = Math.max(0, name.length() + prefix.length() - 255);
+        if (start > 0 && Character.isLowSurrogate(name.charAt(start))) start++;
+        return prefix + name.substring(start).replace('/', '_').replace('\\', '_');
     }
 }
