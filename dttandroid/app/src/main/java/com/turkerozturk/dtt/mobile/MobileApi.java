@@ -128,6 +128,8 @@ final class MobileApi {
             throw new Failure(0, Issue.INCOMPATIBLE);
         }
         if (!database.isEmpty() && !database.equals(info.optString("database"))) throw error(412, "info");
+        encodedFilename = info.has("transferMaxMiB");
+        serverMiB = Math.max(1, Math.min(1024, info.optInt("transferMaxMiB",128)));
         return info;
     }
 
@@ -200,7 +202,11 @@ final class MobileApi {
         request(item(id) + "delete", new JSONObject(), null);
     }
 
-    static final int MAX_FILE = 128 * 1024 * 1024;
+    static final int MAX_FILE = 1024 * 1024 * 1024;
+    private int serverMiB = 128; // legacy server
+    private boolean encodedFilename;
+
+    int serverMiB() { return serverMiB; }
     static void copy(InputStream input, OutputStream output, long size) throws IOException {
         if (size <= 0 || size > MAX_FILE) throw new Failure(413, Issue.TOO_LARGE);
         byte[] buffer = new byte[65536];
@@ -213,16 +219,28 @@ final class MobileApi {
     }
 
     void send(String name, InputStream input, long size) throws IOException {
-        if (size <= 0 || size > (name == null ? 65536 : MAX_FILE)) throw new Failure(413, Issue.TOO_LARGE);
-        String path = name == null ? "transfer/text" : "transfer/file?name=" + java.net.URLEncoder.encode(name, "UTF-8");
+        if (size <= 0 || size > (name == null ? 65536 : serverMiB * 1024L * 1024))
+            throw new Failure(413, Issue.SERVER_SIZE);
+        String path = name == null ? "transfer/text" : encodedFilename ? "transfer/file" :
+                "transfer/file?name=" + java.net.URLEncoder.encode(name, "UTF-8");
         HttpURLConnection c = connect(path);
         try {
             c.setRequestMethod("POST");
             c.setDoOutput(true);
             c.setFixedLengthStreamingMode((int) size);
+            if (name != null && encodedFilename)
+                c.setRequestProperty("X-DTT-Filename", Base64.getUrlEncoder().withoutPadding()
+                        .encodeToString(name.getBytes(StandardCharsets.UTF_8)));
             c.setRequestProperty("Content-Type", name == null ? "text/plain;charset=UTF-8" : "application/octet-stream");
             try (OutputStream stream = c.getOutputStream()) { copy(input, stream, size); }
-            if (c.getResponseCode() != 200) throw error(c.getResponseCode(), path);
+            int code = c.getResponseCode();
+            if (code == 400) {
+                String reason = c.getHeaderField("X-DTT-Transfer-Error");
+                if ("file-name".equals(reason)) throw new Failure(code, Issue.TRANSFER_NAME);
+                if ("empty".equals(reason)) throw new Failure(code, Issue.TRANSFER_EMPTY);
+                if ("length".equals(reason)) throw new Failure(code, Issue.TRANSFER_LENGTH);
+            }
+            if (code != 200) throw error(code, path);
             try (InputStream result = c.getInputStream()) {
                 if (!parse(new String(read(result, 8192), StandardCharsets.UTF_8)).has("id"))
                     throw new Failure(0, Issue.UNEXPECTED_API);

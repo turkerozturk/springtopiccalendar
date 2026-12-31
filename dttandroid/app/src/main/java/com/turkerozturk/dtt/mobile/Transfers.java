@@ -2,10 +2,8 @@ package com.turkerozturk.dtt.mobile;
 
 import android.app.Activity;
 import android.content.Intent;
-import android.database.Cursor;
 import android.net.Uri;
 import android.os.Bundle;
-import android.provider.OpenableColumns;
 import android.webkit.MimeTypeMap;
 import android.widget.*;
 
@@ -46,6 +44,7 @@ final class Transfers {
         a.title(panel, a.getString(R.string.transfer_title));
         a.info(panel, a.getString(R.string.transfer_hint, a.journal.config().optString("name")));
         if (a.journal.config().optBoolean("http")) a.info(panel, a.getString(R.string.transfer_http)).setTextColor(Screen.RED);
+        a.shares.setting(panel);
         a.pair(panel, a.primary(a.getString(R.string.send_text), this::sendText),
                 a.soft(a.getString(R.string.send_file), this::choose));
         a.gap(panel, 5);
@@ -174,17 +173,7 @@ final class Transfers {
                 return true;
             }, ok -> a.toast(a.getString(R.string.transfer_done)));
         } else {
-            a.confirm(a.getString(R.string.send_file_confirm, a.journal.config().optString("name")), () ->
-                    run(api -> {
-                        String[] fields = {OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE};
-                        try (Cursor cursor = a.getContentResolver().query(uri, fields, null, null, null);
-                             InputStream input = a.getContentResolver().openInputStream(uri)) {
-                            if (cursor == null || !cursor.moveToFirst() || input == null || cursor.isNull(0) || cursor.isNull(1))
-                                throw Issue.TOO_LARGE.invalid();
-                            api.send(cursor.getString(0), input, cursor.getLong(1));
-                        }
-                        return true;
-                    }, ok -> sent()));
+            a.shares.picked(uri,this::refresh);
         }
     }
 }

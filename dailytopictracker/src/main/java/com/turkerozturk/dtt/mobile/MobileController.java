@@ -62,7 +62,7 @@ public class MobileController {
     private final ObjectMapper json;
     private final SettingHelper settings;
 
-    public record Info(int version, String database, String zone, LocalDate today, int maxFileMiB, IdleClock.Snapshot idle, boolean foodCatalog, boolean topicEmoji, boolean sharedIdle, boolean stopwatches, boolean placeCatalog) {}
+    public record Info(int version, String database, String zone, LocalDate today, int maxFileMiB, IdleClock.Snapshot idle, boolean foodCatalog, boolean topicEmoji, boolean sharedIdle, boolean stopwatches, boolean placeCatalog, int transferMaxMiB) {}
 
     // Spring's normal /error dispatch is behind the browser login page.
     @ExceptionHandler(ResponseStatusException.class)
@@ -72,7 +72,7 @@ public class MobileController {
 
     @GetMapping("/info")
     public Info info() {
-        return new Info(1, sync.identity(), zone.getZoneId().getId(), LocalDate.now(zone.getZoneId()), limit(), idle.snapshot(), true, true, true, true, true);
+        return new Info(1, sync.identity(), zone.getZoneId().getId(), LocalDate.now(zone.getZoneId()), limit(), idle.snapshot(), true, true, true, true, true, attachments.transferMiB());
     }
 
     public record Reports(Map<Long,List<String>> tags, List<DailyGoal> goals) {}

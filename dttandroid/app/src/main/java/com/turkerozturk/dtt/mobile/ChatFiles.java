@@ -51,33 +51,6 @@ final class ChatFiles {
             read(target,data.getData());
     }
 
-    @SuppressWarnings("deprecation")
-    boolean receive(Intent intent) {
-        boolean multiple = Intent.ACTION_SEND_MULTIPLE.equals(intent.getAction());
-        if (!multiple && !Intent.ACTION_SEND.equals(intent.getAction())) return false;
-        intent.setAction(null);
-        if (!enabled() || !a.paired()) { a.toast(a.getString(R.string.chat_setup)); return true; }
-        try {
-            Object file;
-            if (multiple) {
-                var list = intent.getParcelableArrayListExtra(Intent.EXTRA_STREAM);
-                file = list!=null && list.size()==1 ? list.get(0) : null;
-            } else file = intent.getParcelableExtra(Intent.EXTRA_STREAM);
-            // Never use DTT's own provider permissions on behalf of a sharing intent.
-            if (!(file instanceof Uri uri) || !"content".equals(uri.getScheme()) ||
-                    a.checkUriPermission(uri,android.os.Process.myPid(),android.os.Process.myUid(),
-                            Intent.FLAG_GRANT_READ_URI_PERMISSION)!=PERMISSION_GRANTED) {
-                failed();
-                return true;
-            }
-            Journal target = a.journal;
-            a.confirm(a.getString(R.string.chat_read,target.config().optString("name")), () -> {
-                if (active(target)) read(target,uri);
-            });
-        } catch (RuntimeException malformed) { failed(); }
-        return true;
-    }
-
     private boolean active(Journal j) {
         return !a.isDestroyed() && !a.isFinishing() && a.journal==j && enabled();
     }
@@ -94,7 +67,8 @@ final class ChatFiles {
         return "";
     }
 
-    private void read(Journal target, Uri uri) {
+    void read(Journal target, Uri uri) {
+        if (!active(target)) return;
         if (uri==null || !"content".equals(uri.getScheme())) { failed(); return; }
         a.toast(a.getString(R.string.comm_loading));
         CapturePage.io.execute(() -> {

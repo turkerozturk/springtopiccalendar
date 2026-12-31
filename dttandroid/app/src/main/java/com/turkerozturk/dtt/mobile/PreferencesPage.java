@@ -76,7 +76,10 @@ final class PreferencesPage {
         LinearLayout messages = a.card(a.content);
         a.title(messages,a.getString(R.string.comm_options));
         a.communications.options(messages, () -> {});
-        a.chatFiles.setting(messages);
+        LinearLayout sharing = a.card(a.content);
+        a.title(sharing,a.getString(R.string.share_title));
+        a.chatFiles.setting(sharing);
+        a.shares.setting(sharing);
         a.info(messages,a.getString(R.string.comm_privacy));
         LinearLayout privacy = a.card(a.content);
         a.title(privacy, a.getString(R.string.security));

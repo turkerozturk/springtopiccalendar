@@ -24,6 +24,21 @@ public class AttachmentSettings {
     private final SettingHelper settings;
     private final SettingService writer;
 
+    // Independent of topic/entry attachments and their multipart upload constraints.
+    private static final String TRANSFER = "transfer.maxFileMiB";
+    public static final int MAX_TRANSFER_MIB = 1024;
+
+    public int transferMiB() {
+        int value = settings.getInt(TRANSFER, 100);
+        return value >= 1 && value <= MAX_TRANSFER_MIB ? value : 100;
+    }
+
+    @Transactional
+    public void setTransferMiB(int value) {
+        if (value < 1 || value > MAX_TRANSFER_MIB) throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
+        writer.setValue(TRANSFER, Integer.toString(value));
+    }
+
     public String directory() {
         return settings.get(DIRECTORY, "attachments");
     }

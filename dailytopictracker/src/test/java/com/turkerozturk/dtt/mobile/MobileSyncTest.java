@@ -101,9 +101,37 @@ class MobileSyncTest {
                 () -> editor.delete("wrong", edit)).getStatusCode());
     }
 
+    @Test void transferLimitOnlyAffectsNewWritesAndFailuresLeaveNoPartialItems() throws Exception {
+        var settings = new AttachmentSettings(null,null) {
+            int mib = 2;
+            @Override public String directory() { return dir.resolve("store").toString(); }
+            @Override public int transferMiB() { return mib; }
+        };
+        var store = new TransferStore(service,settings);
+        byte[] data = new byte[1048577];
+        new java.util.Random(42).nextBytes(data);
+        var item = store.save(id,"\u200eİş (1) + Çay.txt",-1,new java.io.ByteArrayInputStream(data));
+        assertEquals("İş (1) + Çay.txt",item.name());
+        settings.mib = 1;
+        try (var open = store.open(id,item.id(),false)) {
+            assertArrayEquals(data,open.data().readAllBytes());
+        }
+        for (int declared : new int[]{-1,data.length}) {
+            var failure = assertThrows(ResponseStatusException.class,() ->
+                    store.save(id,"binary",declared,new java.io.ByteArrayInputStream(data)));
+            assertEquals(HttpStatus.PAYLOAD_TOO_LARGE,failure.getStatusCode());
+        }
+        assertEquals("length",assertThrows(ResponseStatusException.class,() ->
+                store.save(id,"a.txt",3,new java.io.ByteArrayInputStream(new byte[2]))).getReason());
+        assertEquals("empty",assertThrows(ResponseStatusException.class,() ->
+                store.save(id,"a.zip",0,new java.io.ByteArrayInputStream(new byte[0]))).getReason());
+        assertEquals(java.util.List.of(item),store.list(id));
+    }
+
     @Test void independentTransfersRemainPrivateToOneDatabase() throws Exception {
         var store = new TransferStore(service, new AttachmentSettings(null, null) {
             @Override public String directory() { return dir.resolve("store").toString(); }
+            @Override public int transferMiB() { return 100; }
         });
         byte[] note = " Şeker & <script>\n".getBytes(java.nio.charset.StandardCharsets.UTF_8);
         var first = store.save(id, null, -1, new java.io.ByteArrayInputStream(note));

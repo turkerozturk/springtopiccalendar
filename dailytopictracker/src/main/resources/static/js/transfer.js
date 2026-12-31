@@ -7,6 +7,7 @@
     const message = root.querySelector("#message");
     const file = root.querySelector("#file");
     let busy = false;
+    class Problem extends Error {}
 
     async function task(work) {
         if (busy) return;
@@ -18,7 +19,7 @@
             result.textContent = (await work()) || "";
         } catch (error) {
             result.className = "text-danger";
-            result.textContent = d.error;
+            result.textContent = error instanceof Problem ? error.message : d.error;
             if (error instanceof window.dttSession.SessionExpired) window.dttSession.notice(error, root);
         } finally {
             busy = false;
@@ -32,6 +33,9 @@
             : await window.dttSession.write(d.url + path, {
                 method: "POST", headers: { ...headers, "Content-Type": type }, body
             });
+        if (response.status === 413) throw new Problem(d.large);
+        const reason = response.headers.get("X-DTT-Transfer-Error");
+        if (!response.ok && reason) throw new Problem(reason === "file-name" ? d.invalid : d.length);
         if (!response.ok) throw new Error();
         return response.json();
     }
@@ -100,9 +104,22 @@
         await refresh();
         return d.ok;
     });
+    root.querySelector("#transfer-limit").onsubmit = event => {
+        event.preventDefault();
+        task(async () => {
+            const field = root.querySelector("#max-mib");
+            const response = await window.dttSession.write(d.limitUrl + "?mib=" + field.valueAsNumber,
+                {method:"POST", headers});
+            if (!response.ok) throw new Error();
+            const limit = await response.json();
+            d.limit = field.value = root.querySelector("#limit-label").textContent = String(limit);
+            return d.ok;
+        });
+    };
     root.querySelector("#upload").onclick = () => task(async () => {
         const f = file.files[0];
-        if (!f?.size || f.size > 128 * 1024 * 1024) throw new Error();
+        if (!f?.size) throw new Problem(d.length);
+        if (f.size > Number(d.limit) * 1024 * 1024) throw new Problem(d.large);
         await request("/file?name=" + encodeURIComponent(f.name), f, "application/octet-stream");
         if (file.files[0] === f) file.value = "";
         await refresh();

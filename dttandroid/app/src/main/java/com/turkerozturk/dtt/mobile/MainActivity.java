@@ -22,6 +22,7 @@ import static com.turkerozturk.dtt.mobile.Json.*;
 
 public final class MainActivity extends Screen {
     static final int TODAY = 0, TOPICS = 1, NOTE = 2, WEB = 3, SETTINGS = 4, QUEUE = 5, FOOD = 6, FAVORITES = 7, STATS = 8, CAPTURE = 9;
+    final ShareSheet shares = new ShareSheet(this);
     final ChatFiles chatFiles = new ChatFiles(this);
     final CommunicationImport communications = new CommunicationImport(this);
     final CapturePage captures = new CapturePage(this);
@@ -70,7 +71,7 @@ public final class MainActivity extends Screen {
             captures.restore(state);
             tab = state == null ? (paired() ? homePage() : SETTINGS) : state.getInt("tab");
             show(tab);
-            handle(getIntent());
+            if (!shares.restore(state)) handle(getIntent());
         } catch (RuntimeException problem) {
             startupFailed(problem);
         }
@@ -152,7 +153,7 @@ public final class MainActivity extends Screen {
     }
 
     private void handle(Intent intent) {
-        if (chatFiles.receive(intent)) return;
+        if (shares.receive(intent)) return;
         if (IdleAlarm.OPEN.equals(intent.getAction()) && paired()) {
             intent.setAction(null);
             show(TODAY);
@@ -167,11 +168,13 @@ public final class MainActivity extends Screen {
         captures.save(out);
         topicFiles.save(out);
         transfers.saveState(out);
+        shares.saveState(out);
         layouts.saveState(out);
     }
 
     @Override protected void onActivityResult(int code, int result, Intent data) {
         super.onActivityResult(code, result, data);
+        shares.result(code, result, data);
         chatFiles.result(code, result, data);
         topicFiles.result(code, result, data);
         transfers.fileResult(code, result, data);

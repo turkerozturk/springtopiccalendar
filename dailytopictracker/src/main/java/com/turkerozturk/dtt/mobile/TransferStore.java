@@ -21,7 +21,7 @@ import static org.springframework.http.HttpStatus.*;
 public class TransferStore {
     private final MobileSync sync;
     private final AttachmentSettings settings;
-    static final int MAX_FILE = 128 * 1024 * 1024, MAX_TEXT = 64 * 1024;
+    static final int MAX_FILE = AttachmentSettings.MAX_TRANSFER_MIB * 1024 * 1024, MAX_TEXT = 64 * 1024;
 
     public record Item(UUID id, long created, String name, long size) {}
     public record OpenItem(Item item, InputStream data) implements AutoCloseable {
@@ -36,10 +36,11 @@ public class TransferStore {
 
     public Item save(String database, String filename, long declared, InputStream input) throws IOException {
         var directory = directory(database);
-        String name = filename == null ? "" : filename.strip();
+        String name = filename == null ? "" : filename.replaceAll("\\p{Cf}", "").strip();
         if (filename != null && (name.isEmpty() || name.length() > 255 || name.equals(".") || name.equals("..")
-                || name.matches("(?s).*[\\\\/\\p{Cc}\\p{Cf}].*"))) throw new ResponseStatusException(BAD_REQUEST);
-        int limit = filename == null ? MAX_TEXT : MAX_FILE;
+                || name.matches("(?s).*[\\\\/\\p{Cc}\\p{Zl}\\p{Zp}].*")))
+            throw new ResponseStatusException(BAD_REQUEST, "file-name");
+        int limit = filename == null ? MAX_TEXT : settings.transferMiB() * 1024 * 1024;
         if (declared > limit) throw new ResponseStatusException(PAYLOAD_TOO_LARGE);
         var id = UUID.randomUUID();
         long created = System.currentTimeMillis();
@@ -55,7 +56,8 @@ public class TransferStore {
                     out.write(buffer, 0, n);
                     size += n;
                 }
-                if (size == 0 || declared >= 0 && size != declared) throw new ResponseStatusException(BAD_REQUEST);
+                if (size == 0) throw new ResponseStatusException(BAD_REQUEST, "empty");
+                if (declared >= 0 && size != declared) throw new ResponseStatusException(BAD_REQUEST, "length");
             }
             Files.move(tmp, directory.resolve(id + ".dtt"), StandardCopyOption.ATOMIC_MOVE);
             return new Item(id, created, name, size);

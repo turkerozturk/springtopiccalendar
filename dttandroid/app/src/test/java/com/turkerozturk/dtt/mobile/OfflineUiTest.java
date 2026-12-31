@@ -217,6 +217,85 @@ public class OfflineUiTest {
         org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(100));
     }
 
+    private void flushShare() throws Exception {
+        ShareSheet.io.submit(() -> {}).get(10,java.util.concurrent.TimeUnit.SECONDS);
+        org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(100));
+    }
+
+    @Test public void shareSheetAcceptsAnUnknownSizeAndReorderedColumns() throws Exception {
+        try (var server = new okhttp3.mockwebserver.MockWebServer()) {
+            String id = "abcdef0123456789abcdef0123456789";
+            server.start(java.net.InetAddress.getByName("127.0.0.1"),0);
+            server.enqueue(new okhttp3.mockwebserver.MockResponse().setHeader("Content-Type","application/json").setBody(
+                    obj("version",1,"database",id,"zone","Europe/Istanbul","transferMaxMiB",100).toString()));
+            server.enqueue(new okhttp3.mockwebserver.MockResponse().setBody("{\"id\":\"ok\"}"));
+            var vault = TestVault.fresh();
+            vault.put("active",obj("profile","home"));
+            vault.put("server/home",obj("zone","Europe/Istanbul","name","home","database",id,
+                    "token",id,"url","http://127.0.0.1:"+server.getPort(),"http",true));
+            var controller = Robolectric.buildActivity(MainActivity.class).setup();
+            var a = controller.get();
+            a.show(MainActivity.SETTINGS);
+            click(a.content,a.getString(R.string.chat_enable));
+            var uri = android.net.Uri.parse("content://documents/downloads/42");
+            var resolver = org.robolectric.Shadows.shadowOf(a.getContentResolver());
+            var cursor = new org.robolectric.fakes.RoboCursor();
+            cursor.setColumnNames(java.util.Arrays.asList("_id","_size","_display_name"));
+            cursor.setResults(new Object[][]{{42,null,"\u200eÇağrı (1).txt"}});
+            resolver.setCursor(uri,cursor);
+            byte[] content = ChatExportTest.CHAT.getBytes(java.nio.charset.StandardCharsets.UTF_8);
+            resolver.registerInputStream(uri,new java.io.ByteArrayInputStream(content));
+            a.grantUriPermission(a.getPackageName(),uri,android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            var send = new android.content.Intent(android.content.Intent.ACTION_SEND)
+                    .setType("application/octet-stream").putExtra(android.content.Intent.EXTRA_STREAM,uri)
+                    .addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            a.onNewIntent(send);
+            flushShare();
+            assertNotNull(find(body(),"Çağrı (1).txt"));
+            assertNotNull(find(body(),a.getString(R.string.share_chat)));
+            assertNotNull(find(body(),a.getString(R.string.share_local)));
+            click(body(),a.getString(R.string.share_send));
+            assertEquals(0,server.getRequestCount());
+            ok();
+            // AlertDialog posts its confirmation callback before the worker starts.
+            flushShare();
+            flushShare();
+            assertEquals(2,server.getRequestCount());
+            server.takeRequest();
+            var upload = server.takeRequest();
+            assertArrayEquals(content,upload.getBody().readByteArray());
+            assertEquals("Çağrı (1).txt",new String(java.util.Base64.getUrlDecoder()
+                    .decode(upload.getHeader("X-DTT-Filename")),java.nio.charset.StandardCharsets.UTF_8));
+            assertFalse(new Captures(a.journal).any());
+            controller.pause().stop().destroy();
+        }
+    }
+
+    @Test public void sharedTextCanBeSavedWithoutAPairedServer() throws Exception {
+        TestVault.fresh();
+        var controller = Robolectric.buildActivity(MainActivity.class).setup();
+        var a = controller.get();
+        click(a.content,a.getString(R.string.chat_enable));
+        String text = "Şehir\nİstanbul";
+        var send = new android.content.Intent(android.content.Intent.ACTION_SEND)
+                .setType("text/plain").putExtra(android.content.Intent.EXTRA_TEXT,text);
+        a.onNewIntent(send);
+        flushShare();
+        assertNull(find(body(),a.getString(R.string.share_send)));
+        click(body(),a.getString(R.string.share_local));
+        var picker = org.robolectric.Shadows.shadowOf(a).getNextStartedActivityForResult();
+        assertEquals(android.content.Intent.ACTION_CREATE_DOCUMENT,picker.intent.getAction());
+        assertEquals("DTT.txt",picker.intent.getStringExtra(android.content.Intent.EXTRA_TITLE));
+        var target = android.net.Uri.parse("content://test/saved");
+        var bytes = new java.io.ByteArrayOutputStream();
+        org.robolectric.Shadows.shadowOf(a.getContentResolver()).registerOutputStream(target,bytes);
+        a.onActivityResult(picker.requestCode,android.app.Activity.RESULT_OK,new android.content.Intent().setData(target));
+        flushShare();
+        flushShare();
+        assertEquals(text,bytes.toString("UTF-8"));
+        controller.pause().stop().destroy();
+    }
+
     @Test public void manualChatImportRequiresSelectionAndStaysLocal() throws Exception {
         var vault = TestVault.fresh();
         vault.put("active",obj("profile","home"));

@@ -12,6 +12,8 @@
 <main class="container py-3 pb-5">
     <div th:replace="~{fragments/fragnavigation :: fragnavigation}"></div>
     <section id="exchange" th:data-database="${transferDatabase}" th:data-url="@{/transfer/items}"
+             th:data-limit-url="@{/transfer/limit}" th:data-limit="${transferLimit}"
+             th:data-invalid="#{transfer.invalid}" th:data-length="#{transfer.length}" th:data-large="#{transfer.large}"
              th:data-empty="#{transfer.empty}" th:data-confirm="#{transfer.confirm}" th:data-error="#{transfer.error}"
              th:data-busy="#{transfer.busy}" th:data-ok="#{transfer.ok}" th:data-open="#{transfer.open}"
              th:data-wa="@{/imports/whatsapp}" th:data-import="#{wa.short}" th:data-download="#{transfer.download}" th:data-delete="#{transfer.delete}">
@@ -27,6 +29,16 @@
                 <button type="button" id="send" class="btn btn-primary mt-2" th:text="#{transfer.send}"></button>
                 <hr>
                 <label for="file" class="form-label" th:text="#{transfer.file}"></label>
+                <details class="mb-2">
+                    <summary><span th:text="#{transfer.max}"></span> · <b id="limit-label" th:text="${transferLimit}"></b> MiB</summary>
+                    <form id="transfer-limit" class="input-group my-2">
+                        <input type="number" min="1" max="1024" required class="form-control" id="max-mib"
+                               th:aria-label="#{transfer.max}" th:value="${transferLimit}">
+                        <span class="input-group-text">MiB</span>
+                        <button type="submit" class="btn btn-outline-primary" th:text="#{transfer.save}"></button>
+                    </form>
+                    <small th:text="#{transfer.scope}"></small>
+                </details>
                 <input id="file" type="file" class="form-control">
                 <button type="button" id="upload" class="btn btn-primary mt-2" th:text="#{transfer.upload}"></button>
             </div>

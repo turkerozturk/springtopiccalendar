@@ -43,9 +43,7 @@
                 <action android:name="android.intent.action.SEND"/>
                 <action android:name="android.intent.action.SEND_MULTIPLE"/>
                 <category android:name="android.intent.category.DEFAULT"/>
-                <data android:mimeType="text/plain"/>
-                <data android:mimeType="application/zip"/>
-                <data android:mimeType="application/octet-stream"/>
+                <data android:mimeType="*/*"/>
             </intent-filter>
         </activity-alias>
         <activity android:name=".BrowserActivity" android:exported="false" android:windowSoftInputMode="adjustResize"

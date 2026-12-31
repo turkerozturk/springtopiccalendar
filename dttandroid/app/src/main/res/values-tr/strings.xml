@@ -241,7 +241,7 @@
     <string name="health_details">İsteğe bağlıdır. Yalnızca ön planda okur. Günlük toplamları kayıt notu olarak eşitlemek için her ölçüm ve sunucu için ayrı bir konu seç. Bekleyen kayıtlar daha sonra arka planda gönderilebilir. Eşleştirmeyi kaldırmak yeni aktarımları durdurur. Mevcut ve bekleyen kayıtları silmez. İzinleri Health Connect’ten kaldırabilirsin.</string>
 
     <string name="transfer_title">Not ve dosya paylaşımı</string>
-    <string name="transfer_hint">%1$s sunucusuna bağlı tüm cihazlar bu öğeleri görebilir. Öğeler silinene kadar sunucuda kalır. En fazla 128 MiB boyutunda yerel dosya seçebilirsin.</string>
+    <string name="transfer_hint">%1$s sunucusuna bağlı tüm cihazlar bu öğeleri silinene kadar görebilir.</string>
     <string name="transfer_http">HTTP şifresiz. Anahtar, parola veya özel bilgi gönderme.</string>
     <string name="send_text">Notu gönder</string>
     <string name="send_file">Dosya gönder</string>
@@ -251,7 +251,7 @@
     <string name="transfer_error">Aktarım başarısız. Bağlantıyı ve boyutu kontrol et. Eksik indirilen dosyayı sil.</string>
     <string name="transfer_text_size">UTF-8 olarak en fazla 64 KiB boyutunda bir not yaz.</string>
     <string name="send_confirm">Yerel notun tamamının bir kopyası %1$s sunucusuna gönderilsin mi? Sunucuda şifrelenmeden saklanır.</string>
-    <string name="send_file_confirm">Seçilen dosya %1$s sunucusuna gönderilsin mi? Sunucuda şifrelenmeden saklanır.</string>
+    <string name="send_file_confirm">Dosyalar %1$s sunucusuna gönderilsin mi? Tüm bağlı cihazlar okuyabilir. Sunucuda şifrelenmeden saklanır.</string>
     <string name="transfer_empty">Henüz paylaşım yok.</string>
     <string name="read_text">Metni oku</string>
     <string name="save_as">Farklı kaydet…</string>
@@ -782,10 +782,10 @@
     <string name="comm_options">Mesajları içe aktarma</string>
     <string name="comm_body">SMS içeriğini ekle</string>
     <string name="comm_privacy">Ayarlar bu cihazdaki tüm profiller için geçerlidir. Konuya aktarmadan önce kodları ve özel bilgileri kontrol edin. Ayarı kapatmak eski taslakları silmez.</string>
-    <string name="chat_enable">WhatsApp sohbet metinlerini içe aktar</string>
-    <string name="chat_share">DTT · WhatsApp</string>
+    <string name="chat_enable">Paylaş menüsünde DTT’yi göster ve WhatsApp içe aktarmayı aç</string>
+    <string name="chat_share">DTT Mobile</string>
     <string name="chat_open">WhatsApp · TXT veya ZIP aç</string>
-    <string name="chat_hint">Bir sohbeti medyasız dışa aktarın. Dosyayı DTT ile paylaşın veya Hızlı kayıt ekranından açın. Bildirimler okunmaz. Metin WhatsApp içinde geri yüklenemez.</string>
+    <string name="chat_hint">Telefona kaydet, DTT Web’e gönder veya medyasız WhatsApp sohbetini içe aktar. Bildirimler okunmaz.</string>
     <string name="chat_read">Paylaşılan WhatsApp dosyası önizlensin mi? Etkin profil: %1$s</string>
     <string name="chat_bad">Tek bir UTF-8 TXT veya içinde tek bir TXT olan medyasız ZIP seçin (en çok 8 MiB). Paylaşım çalışmazsa dosyayı Hızlı kayıt ekranından açın.</string>
     <string name="chat_name">Sohbet adı (tekrar aktarımlarda aynı adı kullanın)</string>
@@ -803,6 +803,23 @@
     <string name="chat_empty">Bu gün için eşleşen yeni mesaj yok.</string>
     <string name="chat_limit">En çok 200 mesaj seçin. Uzun sohbetler için tüm TXT dosyasını saklayın.</string>
     <string name="chat_big">Metin bu profilin ek boyutu sınırını aşıyor.</string>
-    <string name="chat_setup">Önce bir profil seçin ve Ayarlar bölümünde WhatsApp metin aktarımını açın.</string>
+    <string name="chat_setup">DTT ayarlarından dosya paylaşımını açın.</string>
     <string name="chat_http">Bu profil şifresiz HTTP kullanıyor. Eşitleme sırasında mesajı veya eki ağdaki başkaları okuyabilir.</string>
+    <string name="share_title">Dosya paylaşımı</string>
+    <string name="share_limit">Cihaz sınırı · dosya başına %1$d MiB</string>
+    <string name="share_range">Yerel kayıt ve dosya gönderimi için dosya başına 1–1024 MiB. Sunucuya gönderimde iki sınırdan küçük olan uygulanır.</string>
+    <string name="share_server_limit">Sunucu sınırı · %1$d MiB</string>
+    <string name="share_select">Bir veya daha fazla dosya seçin.</string>
+    <string name="share_local">Telefona kaydet</string>
+    <string name="share_send">DTT Web’e gönder</string>
+    <string name="share_chat">WhatsApp sohbetini içe aktar</string>
+    <string name="share_pair">Gönderim veya sohbeti içe aktarmak için sunucu eşleştirin.</string>
+    <string name="share_one">Tek bir medyasız sohbet TXT veya ZIP dosyası seçin.</string>
+    <string name="share_count">Bir defada en fazla 100 dosya paylaşın.</string>
+    <string name="share_name_error">Dosya adı geçersiz.</string>
+    <string name="share_empty">Dosya boş.</string>
+    <string name="share_incomplete">Alınan dosya boyutu beklenenden farklı.</string>
+    <string name="share_read_error">Paylaşım okunamadı. Erişimi ve boş alanı kontrol edip yeniden paylaşın.</string>
+    <string name="share_local_error">Dosya kaydedilemedi. Erişimi ve boş alanı kontrol edin.</string>
+    <string name="share_partial">Eksik kalan kopyayı silin.</string>
 </resources>

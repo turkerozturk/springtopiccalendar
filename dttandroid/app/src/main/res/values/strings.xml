@@ -241,7 +241,7 @@
     <string name="health_details">Optional. Reads only in the foreground. Choose a separate topic per metric and server to sync daily totals as entry notes. Queued changes can sync later in the background. Unlinking stops new readings from being sent. It does not delete existing or queued entries. Revoke access in Health Connect.</string>
 
     <string name="transfer_title">Share notes and files</string>
-    <string name="transfer_hint">All devices connected to %1$s can read these items. The server keeps them until deleted. Select a local file up to 128 MiB.</string>
+    <string name="transfer_hint">All devices connected to %1$s can read shared items until they are deleted.</string>
     <string name="transfer_http">HTTP is unencrypted. Avoid sending keys, passwords or private data.</string>
     <string name="send_text">Send note</string>
     <string name="send_file">Send file</string>
@@ -251,7 +251,7 @@
     <string name="transfer_error">Transfer failed. Check the connection and file size. Incomplete downloads should be discarded.</string>
     <string name="transfer_text_size">Enter a note up to 64 KiB in UTF-8.</string>
     <string name="send_confirm">Send a copy of the entire local note to %1$s? The server stores it without encryption.</string>
-    <string name="send_file_confirm">Send the selected file to %1$s? The server stores it without encryption.</string>
+    <string name="send_file_confirm">Send these files to %1$s? All paired devices can read them. The server stores them without encryption.</string>
     <string name="transfer_empty">Nothing shared yet.</string>
     <string name="read_text">Read text</string>
     <string name="save_as">Save as…</string>
@@ -782,10 +782,10 @@
     <string name="comm_options">Message imports</string>
     <string name="comm_body">Include SMS text</string>
     <string name="comm_privacy">Settings apply to all profiles on this device. Check for codes and private details before assigning drafts to a topic. Turning this off does not erase existing drafts.</string>
-    <string name="chat_enable">Import WhatsApp text exports</string>
-    <string name="chat_share">DTT · WhatsApp</string>
+    <string name="chat_enable">Show DTT in the share menu and enable WhatsApp import</string>
+    <string name="chat_share">DTT Mobile</string>
     <string name="chat_open">WhatsApp · Open TXT or ZIP</string>
-    <string name="chat_hint">Export one chat without media. Share it to DTT or open it from Quick capture. No notification access. This text cannot restore a chat in WhatsApp.</string>
+    <string name="chat_hint">Choose a local copy, send files to DTT Web, or import a WhatsApp chat without media. No notification access.</string>
     <string name="chat_read">Preview the shared WhatsApp file? Active profile: %1$s</string>
     <string name="chat_bad">Choose one UTF-8 TXT or a ZIP containing a single TXT, without media (8 MiB max). If sharing fails, open the file from Quick capture.</string>
     <string name="chat_name">Chat name (use the same name for repeat exports)</string>
@@ -803,6 +803,23 @@
     <string name="chat_empty">No matching new messages for this day.</string>
     <string name="chat_limit">Select up to 200 messages. For longer chats, save the entire TXT.</string>
     <string name="chat_big">The text is larger than the attachment limit for this profile.</string>
-    <string name="chat_setup">Select a profile and enable WhatsApp text imports in Settings first.</string>
+    <string name="chat_setup">Enable sharing in DTT settings.</string>
     <string name="chat_http">This profile uses unencrypted HTTP. Others on the network could read the message or attachment when it syncs.</string>
+    <string name="share_title">File sharing</string>
+    <string name="share_limit">Device limit · %1$d MiB per file</string>
+    <string name="share_range">1–1024 MiB per file for saving shares or sending files. The lower limit applies when uploading.</string>
+    <string name="share_server_limit">Server limit · %1$d MiB</string>
+    <string name="share_select">Select one or more files.</string>
+    <string name="share_local">Save to phone</string>
+    <string name="share_send">Send to DTT Web</string>
+    <string name="share_chat">Import WhatsApp chat</string>
+    <string name="share_pair">Pair a server for upload or chat import.</string>
+    <string name="share_one">Select just one chat TXT or ZIP without media.</string>
+    <string name="share_count">Share up to 100 files at a time.</string>
+    <string name="share_name_error">Invalid file name.</string>
+    <string name="share_empty">The file is empty.</string>
+    <string name="share_incomplete">The received file size differs from the expected size.</string>
+    <string name="share_read_error">Cannot read the share. Share again and check access and free space.</string>
+    <string name="share_local_error">Cannot save the file. Check file access and available space.</string>
+    <string name="share_partial">Discard any incomplete copy.</string>
 </resources>
