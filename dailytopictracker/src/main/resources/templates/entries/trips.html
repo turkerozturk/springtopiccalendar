@@ -15,22 +15,76 @@
     <header class="trip-header">
         <a th:href="@{/}" class="trip-logo" aria-label="DailyTopicTracker"><i class="fa-solid fa-route"></i> DTT</a>
         <h1 th:text="#{trip.title}"></h1>
-        <form th:unless="${choices.empty}" th:action="@{/trips}" method="get">
-            <input id="trip-query" type="search" autocomplete="off" th:placeholder="#{trip.query}" th:aria-label="#{trip.query}">
-            <select name="entry" id="trip-picker" th:aria-label="#{trip.choose}" th:data-empty="#{trip.nothing}" data-no-filter>
-                <option th:each="choice : ${choices}" th:value="${choice.id}" th:selected="${choice.id == active.id}"
-                        th:text="|${choice.day} · ${choice.title} · #${choice.id}|"></option>
-            </select>
-            <button type="submit" th:aria-label="#{trip.choose}"><i class="fa-solid fa-arrow-right"></i></button>
-        </form>
+        <div class="trip-controls" th:data-today="${today}">
+            <button id="trip-filter-open"><i class="fa-solid fa-sliders"></i>
+                <span th:text="#{trip.filter}"></span>
+                <b th:if="${!tags.empty}" th:text="${tags.size()}"></b>
+            </button>
+            <button id="day-back" th:aria-label="#{trip.prevDay}">‹</button>
+            <input id="trip-date" type="date" th:aria-label="#{trip.day}" th:value="${from ?: today}">
+            <button id="day-next" th:aria-label="#{trip.nextDay}">›</button>
+            <button id="trip-today" th:text="#{trip.today}"></button>
+        </div>
     </header>
-    <p th:if="${choices.empty}" class="p-4" th:text="#{trip.empty}"></p>
-    <section th:if="${active != null}" class="trip-layout" th:classappend="${journal.pointCount == 0 ? 'no-map' : ''}">
-        <section th:if="${journal.pointCount > 0}" class="trip-map" th:aria-label="#{trip.mapLabel}">
+    <dialog id="trip-filters" aria-labelledby="filter-title">
+        <form id="trip-form" method="get" th:action="@{/trips}" th:data-search="@{/trips/topics}"
+              th:data-empty="#{trip.results}" th:data-load="#{trip.loading}" th:data-error="#{trip.retry}">
+            <div class="d-flex align-items-center justify-content-between">
+                <h2 id="filter-title" class="h5 m-0" th:text="#{trip.filter}"></h2>
+                <button type="button" class="btn-close" th:aria-label="#{trip.close}"></button>
+            </div>
+            <div class="trip-period">
+                <select class="form-select" id="period" th:aria-label="#{trip.range}">
+                    <option value="day" th:text="#{trip.day}"></option>
+                    <option value="range" th:selected="${from != null and from != to}" th:text="#{trip.range}"></option>
+                    <option value="history" th:selected="${from == null}" th:text="#{trip.history}"></option>
+                </select>
+                <input type="date" class="form-control" name="from" th:aria-label="#{trip.since}" th:value="${from ?: today}" required>
+                <input type="date" class="form-control" name="to" th:aria-label="#{trip.until}" th:value="${to ?: today}" required>
+            </div>
+            <input id="trip-query" class="form-control" type="search" maxlength="255" autocomplete="off"
+                   th:placeholder="#{trip.topicSearch}" th:aria-label="#{trip.topicSearch}">
+            <input type="hidden" name="topic" th:value="${topic}">
+            <div class="scope-row">
+                <button type="button" id="all-topics" th:text="#{trip.all}"></button>
+                <strong id="topic-label" th:text="${title}"></strong>
+            </div>
+            <div class="topic-options">
+                <div id="topic-matches"></div>
+                <small id="topic-status" role="status"></small>
+                <button type="button" id="topic-more" hidden th:text="#{trip.load}"></button>
+            </div>
+            <details th:unless="${allTags.empty}">
+                <summary><span th:text="#{trip.tags}"></span> <b id="tag-count"></b></summary>
+                <input id="tag-search" class="form-control mt-2" type="search" th:placeholder="#{trip.tagSearch}" th:aria-label="#{trip.tagSearch}">
+                <div class="tag-options">
+                    <label th:each="tag : ${allTags}"><input type="checkbox" name="tag" th:value="${tag}" th:checked="${tags.contains(tag)}">
+                        <span th:text="${tag}"></span></label>
+                </div>
+            </details>
+            <footer class="d-flex gap-2 justify-content-between">
+                <button type="button" id="trip-clear" th:text="#{trip.clear}"></button>
+                <button type="submit" id="trip-apply" th:text="#{trip.apply}"></button>
+            </footer>
+        </form>
+    </dialog>
+    <nav class="trip-scope" th:if="${single != null or topic != null or !tags.empty or from != to or page > 0 or journal.more}">
+        <span th:if="${single != null}" th:text="#{trip.one}"></span>
+        <a th:if="${topic != null or !tags.empty}" th:href="@{/trips(from=${from ?: today})}" th:text="#{trip.all}"></a>
+        <a th:if="${topic != null and from != null}" th:href="@{/trips(topic=${topic})}" th:text="#{trip.history}"></a>
+        <span th:if="${from == null}" th:text="#{trip.history}"></span>
+        <span th:if="${from != null and from != to}" th:text="|${from} → ${to}|"></span>
+        <span th:each="tag : ${tags}" th:text="|#${tag}|"></span>
+        <button th:if="${page > 0}" th:data-page="${page - 1}" th:text="#{trip.back}"></button>
+        <button th:if="${journal.more}" th:data-page="${page + 1}" th:text="#{trip.forward}"></button>
+    </nav>
+    <p th:if="${journal.cards.empty}" class="p-4" th:text="#{trip.noRows}"></p>
+    <section th:unless="${journal.cards.empty}" class="trip-layout" th:classappend="${journal.points == 0 ? 'no-map' : ''}">
+        <section th:if="${journal.points > 0}" class="trip-map" th:aria-label="#{trip.mapLabel}">
             <div id="route-map" th:data-stop="#{trip.stop}" th:data-group="#{trip.group}"></div>
             <div class="map-actions">
                 <button id="fit-route" th:title="#{trip.fit}" th:aria-label="#{trip.fit}"><i class="fa-solid fa-expand"></i></button>
-                <label th:if="${journal.pointCount > 1}" th:title="#{trip.trail}">
+                <label th:if="${journal.points > 1}" th:title="#{trip.trail}">
                     <input type="checkbox" id="connect-route" checked>
                     <span th:text="#{trip.route}"></span>
                 </label>
@@ -42,24 +96,31 @@
         <section class="trip-book">
             <header>
                 <div class="trip-meta">
-                    <time th:text="${active.day}"></time>
-                    <span th:text="|${journal.stops.size()} #{trip.stops}|"></span>
-                    <span th:text="|${journal.pointCount} #{trip.points}|"></span>
-                    <span th:text="|${fileCount} #{trip.media}|"></span>
+                    <time th:title="#{trip.pages}" th:text="${journal.first == journal.last ? journal.first : journal.first + ' → ' + journal.last}"></time>
+                    <span th:text="|${journal.entries} #{trip.entries}|"></span>
+                    <span th:text="|${journal.cards.size()} #{trip.stops}|"></span>
+                    <span th:text="|${journal.points} #{trip.points}|"></span>
+                    <span th:text="|${journal.files} #{trip.media}|"></span>
                 </div>
                 <div class="trip-title">
-                    <h2 th:text="${active.title}"></h2>
-                    <a target="_blank" rel="noopener" th:href="@{/entries/edit/{id}(id=${active.id})}"
-                       th:title="#{trip.edit}" th:aria-label="#{trip.edit}"><i class="fa-solid fa-pen"></i></a>
-                    <a target="_blank" rel="noopener" th:href="@{/attachments/entry/{id}(id=${active.id})}"
-                       th:title="#{trip.files}" th:aria-label="#{trip.files}"><i class="fa-solid fa-paperclip"></i></a>
+                    <h2 th:text="${topic == null} ? #{trip.all} : ${title}"></h2>
                     <button id="trip-prev" th:aria-label="#{trip.previous}" th:title="#{trip.previous}"><i class="fa-solid fa-chevron-up"></i></button>
                     <button id="trip-next" th:aria-label="#{trip.next}" th:title="#{trip.next}"><i class="fa-solid fa-chevron-down"></i></button>
                 </div>
             </header>
             <div class="trip-scroll" tabindex="0">
-                <article th:each="stop,iter : ${journal.stops}" class="trip-stop"
-                         th:data-lat="${stop.point?.lat}" th:data-lon="${stop.point?.lon}">
+                <article th:each="card,iter : ${journal.cards}" class="trip-stop"
+                         th:with="stop=${card.stop},owner=${card.source}" th:data-day="${owner.day}"
+                         th:data-entry="${owner.id}" th:data-lat="${stop.point?.lat}" th:data-lon="${stop.point?.lon}">
+                    <div class="trip-owner">
+                        <a th:href="@{/trips(entry=${owner.id})}" th:title="#{trip.openEntry}" th:text="${owner.title}"></a>
+                        <time th:if="${journal.first != journal.last}" th:text="${owner.day}"></time>
+                        <a th:href="@{/trips(topic=${owner.topic})}" th:aria-label="#{trip.history}" th:title="#{trip.history}"><i class="fa-solid fa-clock-rotate-left"></i></a>
+                        <a target="_blank" rel="noopener" th:href="@{/entries/edit/{id}(id=${owner.id})}"
+                           th:title="#{trip.edit}" th:aria-label="#{trip.edit}"><i class="fa-solid fa-pen"></i></a>
+                        <a target="_blank" rel="noopener" th:href="@{/attachments/entry/{id}(id=${owner.id})}"
+                           th:title="#{trip.files}" th:aria-label="#{trip.files}"><i class="fa-solid fa-paperclip"></i></a>
+                    </div>
                     <div class="stop-top">
                         <button class="stop-link" th:title="${stop.point == null} ? #{trip.unknown} : #{trip.show}">
                             <span class="stop-no" th:text="${iter.count}"></span>
@@ -74,15 +135,14 @@
                         </a>
                         <small th:unless="${stop.point != null}" th:text="#{trip.unknown}"></small>
                     </div>
+                    <small th:if="${card.other}" th:text="#{trip.unlinked}"></small>
+                    <div th:if="${stop.text.isEmpty() and stop.files.empty and stop.point == null and stop.stamp.isEmpty()}">
+                        <span th:text="${owner.status == 1} ? #{trip.status1} : (${owner.status == 2} ? #{trip.status2} : #{trip.status0})"></span>
+                        <span th:if="${owner.seconds > 0}" th:text="${@durationDisplay.format(owner.seconds)}"></span>
+                    </div>
                     <p class="stop-text" th:unless="${stop.text.isEmpty()}" th:text="${stop.text}"></p>
                     <div th:replace="~{entries/trip-media :: files(${stop.files})}"></div>
                 </article>
-                <aside th:if="${!journal.other.empty}" class="trip-other">
-                    <h3 th:text="#{trip.other}"></h3>
-                    <p th:if="${!journal.stops.empty}" th:text="#{trip.unlinked}"></p>
-                    <div th:replace="~{entries/trip-media :: files(${journal.other})}"></div>
-                </aside>
-                <p th:if="${journal.stops.empty and journal.other.empty}" th:text="#{trip.blank}"></p>
             </div>
         </section>
     </section>

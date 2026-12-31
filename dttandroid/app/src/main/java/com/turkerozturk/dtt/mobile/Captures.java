@@ -24,6 +24,38 @@ final class Captures {
         return id;
     }
 
+    private String ledger(long at) {
+        return "phone-seen/" + j.profile + "/" + Math.floorDiv(at, 86400000L);
+    }
+
+    // Only provider keys go into the ledger. Keep them after assignment, but allow a
+    // deliberately discarded draft to be imported again. Never enqueue during import.
+    void excludeImported(List<PhoneEvents.Event> events) {
+        Map<String,JSONObject> pages = new HashMap<>();
+        events.removeIf(e -> pages.computeIfAbsent(ledger(e.at), j.vault::get).has(e.key));
+    }
+
+    int importEvents(Collection<PhoneEvents.Event> events, boolean includeLocation) {
+        int[] added = {0};
+        j.vault.atomic(() -> {
+            Map<String,JSONObject> pages = new HashMap<>();
+            for (PhoneEvents.Event e : events) {
+                JSONObject page = pages.computeIfAbsent(ledger(e.at), j.vault::get);
+                if (page.has(e.key)) continue;
+                String id = create(e.at);
+                JSONObject draft = get(id);
+                set(draft, "eventKey", e.key);
+                set(draft, "text", e.note(includeLocation));
+                if (includeLocation && !e.gps.isEmpty()) set(draft, "gps", e.gps);
+                j.vault.put(prefix + id, draft);
+                set(page, e.key, true);
+                added[0]++;
+            }
+            pages.forEach(j.vault::put);
+        });
+        return added[0];
+    }
+
     boolean any() { return !j.vault.keys(prefix).isEmpty(); }
 
     List<JSONObject> list() {
@@ -69,6 +101,12 @@ final class Captures {
                     j.vault.write("file/" + key, null);
                     files.remove(key);
                 }
+            }
+            if (file == null && c.has("eventKey")) {
+                String key = ledger(c.optLong("at"));
+                JSONObject page = j.vault.get(key);
+                page.remove(c.optString("eventKey"));
+                j.vault.put(key, page.length() == 0 ? null : page);
             }
             j.vault.put(prefix + id, file == null ? null : c);
         });

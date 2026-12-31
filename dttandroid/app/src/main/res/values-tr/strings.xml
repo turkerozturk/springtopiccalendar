@@ -759,4 +759,24 @@
     <string name="cap_summary">%1$d kayıt “%2$s” konusuna aktarılsın mı? Notlar ve ekler kendi tarihlerinde, saat sırasıyla eklenecek. Gün sayısı %3$d.</string>
     <string name="cap_by_day">Bu günü seç</string>
     <string name="cap_moved">%1$d kayıt eşitleme sırasına alındı.</string>
+    <string name="comm_title">Aramalar ve SMS</string>
+    <string name="comm_hint">Yeni kayıtları görmek için günü ve kaynağı seçin. Yalnızca seçtiğiniz bilgiler yerel taslak olur. SMS metni okunmaz. Eşitlemek için taslakları bir konuya aktarın.</string>
+    <string name="comm_calls">Arama geçmişi</string>
+    <string name="comm_sms">SMS</string>
+    <string name="comm_location">Yakın zamandaki konumu ekle (yaklaşık, ±60 saniye)</string>
+    <string name="comm_estimate">Yaklaşık konum (±60 sn)</string>
+    <string name="comm_in">Gelen arama</string>
+    <string name="comm_out">Giden arama</string>
+    <string name="comm_missed">Cevapsız arama</string>
+    <string name="comm_rejected">Reddedilen arama</string>
+    <string name="comm_received">Gelen SMS</string>
+    <string name="comm_sent">Giden SMS</string>
+    <string name="comm_unknown">Bilinmeyen numara</string>
+    <string name="comm_access">Bu kaynak okunamadı. Uygulama iznini denetleyin. Android veya yükleyici bu cihazda erişimi kısıtlamış olabilir.</string>
+    <string name="comm_settings">Uygulama izinleri</string>
+    <string name="comm_empty">Bu gün için yeni kayıt yok.</string>
+    <string name="comm_loading">Okunuyor…</string>
+    <string name="comm_save">Taslak oluştur (%1$d)</string>
+    <string name="comm_saved">Yeni taslak sayısı: %1$d</string>
+    <string name="comm_failed">Taslaklar kaydedilemedi. Tekrar deneyin.</string>
 </resources>

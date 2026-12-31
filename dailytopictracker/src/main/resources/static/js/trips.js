@@ -1,20 +1,134 @@
 (() => {
     "use strict";
     const el = id => document.getElementById(id);
-    const picker = el("trip-picker");
-    if (!picker) return;
+    const dialog = el("trip-filters"), form = el("trip-form");
+    const fields = form.elements, topic = fields.namedItem("topic"), period = el("period");
+    const from = fields.namedItem("from"), to = fields.namedItem("to");
+    const today = document.querySelector(".trip-controls").dataset.today;
+    const checks = [...form.querySelectorAll("[name=tag]")];
     const fold = s => s.toLowerCase().normalize("NFD").replace(/\p{M}/gu,"").replaceAll("ı","i");
-    const options = Array.from(picker.options);
-    el("trip-query").oninput = e => {
-        const words = fold(e.target.value.trim()).split(/\s+/);
-        const matches = options.filter(o => words.every(word => fold(o.text).includes(word)));
-        const old = !e.target.value.trim() ? options.find(o => o.defaultSelected)?.value : picker.value;
-        picker.replaceChildren(...matches);
-        if (!matches.length) picker.add(new Option(picker.dataset.empty,""));
-        else picker.value = matches.some(o => o.value===old) ? old : matches[0].value;
-        picker.disabled = picker.form.querySelector("button").disabled = !matches.length;
+    const original = el("topic-label").textContent;
+    let request, delay, next;
+    function selectTopic(value,label) {
+        topic.value = value;
+        topic.disabled = !value;
+        el("topic-label").textContent = label;
+        el("all-topics").setAttribute("aria-pressed",String(!value));
+        for (const b of el("topic-matches").children)
+            b.setAttribute("aria-pressed",String(b.dataset.topic === value));
+        period.querySelector('[value="history"]').disabled = !value;
+        if (!value && period.value === "history") period.value = "day";
+        dates();
+    }
+    function dates() {
+        from.disabled = from.hidden = period.value === "history";
+        to.disabled = to.hidden = period.value !== "range";
+        to.min = from.value;
+        if (to.value < from.value) to.value = from.value;
+    }
+    period.onchange = from.onchange = dates;
+    el("all-topics").onclick = () => selectTopic("","");
+    async function results(page) {
+        request?.abort();
+        const job = request = new AbortController();
+        const matches = el("topic-matches"), status = el("topic-status"), more = el("topic-more");
+        if (!page) {
+            matches.replaceChildren();
+            matches.parentElement.scrollTop = 0;
+        }
+        more.hidden = true;
+        status.textContent = form.dataset.load;
+        try {
+            const query = new URLSearchParams({q:el("trip-query").value,page});
+            const response = await fetch(form.dataset.search+"?"+query,{signal:job.signal,cache:"no-store"});
+            if (!response.ok) throw new Error();
+            const data = await response.json();
+            if (job.signal.aborted) return;
+            for (const row of data.topics) {
+                const b = document.createElement("button");
+                b.type = "button";
+                b.dataset.topic = String(row.id);
+                b.setAttribute("aria-pressed",String(topic.value===b.dataset.topic));
+                const name = document.createElement("strong"), info = document.createElement("small");
+                name.textContent = row.title;
+                info.textContent = [row.category,"#"+row.id,row.latest].filter(Boolean).join(" · ");
+                b.append(name,info);
+                b.onclick = () => selectTopic(b.dataset.topic,row.title);
+                matches.append(b);
+            }
+            next = page+1;
+            more.hidden = !data.more;
+            status.textContent = matches.childElementCount ? "" : form.dataset.empty;
+        } catch {
+            if (job.signal.aborted) return;
+            status.textContent = form.dataset.error;
+            next = page;
+            more.hidden = false;
+        }
+    }
+    el("topic-more").onclick = () => results(next);
+    el("trip-query").oninput = () => {
+        request?.abort();
+        clearTimeout(delay);
+        el("topic-matches").replaceChildren();
+        el("topic-more").hidden = true;
+        delay = setTimeout(() => results(0),180);
     };
-    picker.onchange = () => picker.form.requestSubmit();
+    function tagFilter() {
+        if (!checks.length) return;
+        const value = fold(el("tag-search").value.trim());
+        checks.forEach(c => c.parentElement.hidden = !fold(c.value).includes(value));
+        el("tag-count").textContent = checks.filter(c => c.checked).length || "";
+    }
+    if (checks.length) {
+        el("tag-search").oninput = tagFilter;
+        checks.forEach(c => c.onchange = tagFilter);
+    }
+    function restore() {
+        form.reset();
+        selectTopic(topic.defaultValue,original);
+        tagFilter();
+    }
+    const originalId = topic.value;
+    el("trip-filter-open").onclick = () => {
+        topic.defaultValue = originalId;
+        restore();
+        dialog.showModal();
+        el("trip-query").focus();
+        results(0);
+    };
+    form.querySelector(".btn-close").onclick = () => dialog.close();
+    dialog.onclose = () => { clearTimeout(delay); request?.abort(); };
+    el("trip-clear").onclick = () => {
+        form.reset();
+        period.value="day";
+        from.value = to.value = today;
+        checks.forEach(c => c.checked=false);
+        tagFilter();
+        selectTopic("","");
+        clearTimeout(delay);
+        results(0);
+    };
+    function go(day) {
+        const url = new URL(form.action);
+        url.searchParams.set("from",day);
+        if (originalId) url.searchParams.set("topic",originalId);
+        for (const c of checks) if (c.defaultChecked) url.searchParams.append("tag",c.value);
+        location.assign(url);
+    }
+    const date = el("trip-date");
+    date.onchange = () => { if (date.value) go(date.value); };
+    el("day-back").onclick = () => { date.stepDown(); go(date.value); };
+    el("day-next").onclick = () => { date.stepUp(); go(date.value); };
+    el("trip-today").onclick = () => go(today);
+    document.querySelectorAll(".trip-scope [data-page]").forEach(b => {
+        b.onclick = () => {
+            const url = new URL(location.href);
+            url.searchParams.set("page",b.dataset.page);
+            location.assign(url);
+        };
+    });
+    if (!document.querySelector(".trip-scroll")) return;
     const photo = el("trip-photo");
     document.querySelectorAll(".photo-open").forEach(button => {
         button.onclick = () => {
@@ -89,7 +203,13 @@
     const fit = () => map.fitBounds(path,{paddingTopLeft:[38,72],paddingBottomRight:[38,38],maxZoom:17,animate:false});
     fit();
     el("fit-route").onclick = fit;
-    const line = L.polyline(path,{color:"#196e62",weight:4,opacity:.78,dashArray:"7 8",interactive:false});
+    const segments = new Map();
+    for (const {index,pos} of points) {
+        const date = cards[index].dataset.day;
+        if (!segments.has(date)) segments.set(date,[]);
+        segments.get(date).push(pos);
+    }
+    const line = L.polyline([...segments.values()],{color:"#196e62",weight:4,opacity:.78,dashArray:"7 8",interactive:false});
     const route = el("connect-route");
     if (route) {
         route.onchange = () => route.checked ? line.addTo(map) : line.remove();

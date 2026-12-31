@@ -166,6 +166,7 @@ final class PreferencesPage {
                     Favorites.storage(a.vault, id).clear();
                     Routines.clear(j);
                     for (String prefix : new String[]{"server/", "clock/", "sync/", "drafts/", "aliases/", "health/", "measurements/", "handoff/", "watches/", "last-clock/", "picker/", "food-plan/", "geo/", "visits/"}) a.vault.put(prefix + id, null);
+                    for (String row : a.vault.keys("phone-seen/" + id + "/")) a.vault.put(row, null);
                     for (String row : a.vault.keys("day/" + id + "/")) a.vault.put(row, null);
                     if (Journal.active(a.vault).equals(id)) {
                         var remaining = a.vault.keys("server/");

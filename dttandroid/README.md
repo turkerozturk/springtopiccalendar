@@ -319,6 +319,16 @@ Bu komut da aynı çıktı yolunu kullanır. Kalıcı kullanım için `-Ptrial` 
 - Tam ad yoksa aradığınız adı yazıp **＋ Yeni konu** ile onaylayın. Süre bölüyorsanız yeni konu seçime katılır. İlk kaydı eşitlenene kadar konu telefonda tutulur. Ağ bağlantısı geldiğinde sunucuda aynı isimde tek bir konu varsa kullanılır. Yoksa **Uncategorized** altında oluşturulur. Gerekirse kategori ve grup da oluşturulur. Sunucuda farklı kategorilerde birden fazla tam eşleşme varsa uygulama otomatik seçim yapmaz. **Bekleyenler → Mevcut bir konu seç** ile doğru konuyu seçerek bu taslağın tüm günlerini ve eklerini bağlayabilirsiniz.
 - Yeni konunun geçmiş tarihli bekleyen kayıtları ve ekleri de eşitlenir. Diğer telefonlarda listeyi yenilemek için **Konular → Listeleri yenile** kullanın.
 
+### Arama ve SMS kayıtlarından taslak oluşturma
+
+1. Şimşek simgesine uzun basın. **Aramalar ve SMS** ekranında profilin saat dilimine göre günü seçin.
+2. Konumu da istiyorsanız kaynağı seçmeden önce konum kutusunu işaretleyin. Uygulama aynı profildeki hızlı taslakların GPS satırları ile mevcut konum izni varsa telefonun son bilinen konumlarını karşılaştırır. Olay saatine en yakın ölçüm en fazla 60 saniye uzaktaysa yaklaşık konum olarak eklenir. Geçmişe dönük konum takibi yapılmaz.
+3. **Arama geçmişi** veya **SMS** düğmesine dokunun. İzinler birbirinden bağımsızdır. Android veya yükleyici izni kısıtlarsa o kaynağa erişilemeyebilir. Diğer özellikler için bu izinler gerekmez. Tarih, kaynak veya konum seçimini değiştirmek önizlemedeki seçimleri temizler.
+4. İstediğiniz satırları işaretleyip **Taslak oluştur** düğmesine basın. Arama yönü, numarası, varsa telefonda kayıtlı arayan adı ve konuşma süresi veya SMS yönü ve adresi kaydedilir. SMS içeriği ve rehber okunmaz. Konuşma süresi notta kalır ve günlük sürelere eklenmez.
+5. Taslaklar cihazdaki profile aittir. İsterseniz numaraları düzenleyin. Taslakları bir konuya aktardığınızda bilgiler normal eşitlemeye dahil olur. Aynı cihaz ve profilde daha önce alınmış bir olay yeniden önerilmez. Konuya aktarmadan sildiğiniz taslağı tekrar alabilirsiniz.
+
+Web’de **/trips → Konu ve filtreler → Tüm konular** ile seçtiğiniz günün kayıtlarını bir arada görebilirsiniz. Tarih aralığını ve etiketleri seçebilir, bir konunun geçmişini saat simgesiyle açabilirsiniz. Birden çok etiket seçerseniz en az birini taşıyan konular gösterilir. Her sayfada en fazla 14 kayıtlı gün vardır.
+
 ### ★ Favoriler
 
 **Bugün → ★** ile favorilerinizi açın. **＋** veya **Ekle** ile birden fazla konuyu arayıp seçin ve kaydedin.

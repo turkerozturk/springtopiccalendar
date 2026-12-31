@@ -135,6 +135,83 @@ public class OfflineUiTest {
         controller.pause().stop().destroy();
     }
 
+    public static final class CallProvider extends android.content.ContentProvider {
+        long at;
+        public boolean onCreate() { return true; }
+        public String getType(android.net.Uri uri) { return null; }
+        public android.net.Uri insert(android.net.Uri uri, android.content.ContentValues v) { throw new AssertionError(); }
+        public int update(android.net.Uri uri, android.content.ContentValues v, String where, String[] args) { throw new AssertionError(); }
+        public int delete(android.net.Uri uri, String where, String[] args) { throw new AssertionError(); }
+        public android.database.Cursor query(android.net.Uri uri, String[] columns, String where, String[] args, String order) {
+            assertEquals("date >= ? AND date < ?",where);
+            assertEquals(at,Long.parseLong(args[0]));
+            var cursor = new android.database.MatrixCursor(columns);
+            cursor.addRow(new Object[]{7,at,2,"+999","Test",75});
+            return cursor;
+        }
+    }
+
+    @Test public void callPreviewUsesActualGpsTimeAndRequiresExplicitSelection() throws Exception {
+        var vault = TestVault.fresh();
+        vault.put("active",obj("profile","home"));
+        vault.put("server/home",obj("zone","Europe/Istanbul","name","home"));
+        var controller = Robolectric.buildActivity(MainActivity.class).setup();
+        var a = controller.get();
+        a.captures.list();
+        var drafts = new Captures(a.journal);
+        var day = java.time.LocalDate.now(a.journal.zone());
+        var provider = Robolectric.buildContentProvider(CallProvider.class).create("call_log").get();
+        provider.at = day.atStartOfDay(a.journal.zone()).toInstant().toEpochMilli();
+        String gps = GpsNote.append("",day.atStartOfDay().plusSeconds(35),41,29);
+        drafts.update(drafts.create(provider.at-120000),"gps",gps);
+        org.robolectric.Shadows.shadowOf(a.getApplication()).grantPermissions(android.Manifest.permission.READ_CALL_LOG);
+        click(a.content,a.getString(R.string.comm_title));
+        var preview = dialog().getWindow().getDecorView();
+        click(preview,a.getString(R.string.comm_location));
+        click(preview,a.getString(R.string.comm_calls));
+        flushImport();
+        assertFalse(dialog().getButton(AlertDialog.BUTTON_POSITIVE).isEnabled());
+        assertEquals(1,drafts.list().size());
+        String note = a.getString(R.string.comm_out)+" · Test (+999) · 00:01:15";
+        click(preview,day+" 00:00:00\n"+note+"\n"+gps);
+        ok();
+        flushImport();
+        assertEquals(2,drafts.list().size());
+        assertEquals(gps,drafts.list().get(0).optString("gps"));
+        assertEquals(note+"\n"+a.getString(R.string.comm_estimate),drafts.list().get(0).optString("text"));
+        assertEquals(0,a.journal.pendingCount());
+        controller.pause().stop().destroy();
+    }
+
+    private static void flushImport() throws Exception {
+        CapturePage.io.submit(() -> {}).get(10,java.util.concurrent.TimeUnit.SECONDS);
+        // Let the window traversal remove its sync barrier before the UI callback.
+        org.robolectric.shadows.ShadowChoreographer.setPaused(false);
+        org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(100));
+        org.robolectric.shadows.ShadowChoreographer.setPaused(true);
+    }
+
+    @Test public void importRequiresActionAndHandlesDeniedPermission() throws Exception {
+        var vault = TestVault.fresh();
+        vault.put("active",obj("profile","home"));
+        vault.put("server/home",obj("zone","Europe/Istanbul","name","home"));
+        var controller = Robolectric.buildActivity(MainActivity.class).setup();
+        var a = controller.get();
+        a.captures.list();
+        click(a.content,a.getString(R.string.comm_title));
+        var preview = dialog().getWindow().getDecorView();
+        assertFalse(dialog().getButton(AlertDialog.BUTTON_POSITIVE).isEnabled());
+        assertFalse(((android.widget.CheckBox)find(preview,a.getString(R.string.comm_location))).isChecked());
+        org.robolectric.Shadows.shadowOf(a.getApplication()).denyPermissions(android.Manifest.permission.READ_SMS);
+        click(preview,a.getString(R.string.comm_sms));
+        a.onRequestPermissionsResult(832,new String[]{android.Manifest.permission.READ_SMS},new int[]{-1});
+        assertNotNull(find(preview,a.getString(R.string.comm_settings)));
+        assertFalse(new Captures(a.journal).any());
+        assertEquals(0,a.journal.pendingCount());
+        dialog().dismiss();
+        controller.pause().stop().destroy();
+    }
+
     @Test public void bulkPickerCreatesTopicOnlyOnFinalConfirmation() throws Exception {
         var vault = TestVault.fresh();
         vault.put("active",obj("profile","home"));

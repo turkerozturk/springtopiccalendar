@@ -759,4 +759,24 @@
     <string name="cap_summary">Move %1$d captures to “%2$s” for %3$d day(s)? Notes and files will be appended in time order on their original dates.</string>
     <string name="cap_by_day">Select this day</string>
     <string name="cap_moved">Queued %1$d capture(s) for sync.</string>
+    <string name="comm_title">Calls and SMS</string>
+    <string name="comm_hint">Choose a day and a source to preview new records. Only selected details become local drafts. SMS text is never read. Assign drafts to a topic to sync them.</string>
+    <string name="comm_calls">Call history</string>
+    <string name="comm_sms">SMS</string>
+    <string name="comm_location">Include approximate GPS from a nearby fix (±60 seconds)</string>
+    <string name="comm_estimate">Approximate GPS (±60 s)</string>
+    <string name="comm_in">Incoming call</string>
+    <string name="comm_out">Outgoing call</string>
+    <string name="comm_missed">Missed call</string>
+    <string name="comm_rejected">Declined call</string>
+    <string name="comm_received">Received SMS</string>
+    <string name="comm_sent">Sent SMS</string>
+    <string name="comm_unknown">Unknown number</string>
+    <string name="comm_access">Cannot read this source. Check the app permission. Android or the installer may restrict access on this device.</string>
+    <string name="comm_settings">App permissions</string>
+    <string name="comm_empty">No new records for this day.</string>
+    <string name="comm_loading">Reading…</string>
+    <string name="comm_save">Create drafts (%1$d)</string>
+    <string name="comm_saved">New drafts: %1$d</string>
+    <string name="comm_failed">Could not save drafts. Try again.</string>
 </resources>

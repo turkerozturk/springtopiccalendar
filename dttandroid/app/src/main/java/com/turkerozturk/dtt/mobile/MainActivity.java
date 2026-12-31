@@ -22,6 +22,7 @@ import static com.turkerozturk.dtt.mobile.Json.*;
 
 public final class MainActivity extends Screen {
     static final int TODAY = 0, TOPICS = 1, NOTE = 2, WEB = 3, SETTINGS = 4, QUEUE = 5, FOOD = 6, FAVORITES = 7, STATS = 8, CAPTURE = 9;
+    final CommunicationImport communications = new CommunicationImport(this);
     final CapturePage captures = new CapturePage(this);
     private ReportsPage reports;
     private final Handler handler = new Handler(Looper.getMainLooper());
@@ -198,6 +199,7 @@ public final class MainActivity extends Screen {
         super.onRequestPermissionsResult(code, permissions, results);
         gps.permission(code);
         captures.permission(code);
+        communications.permission(code);
         if (code == SamsungSteps.REQUEST || code == VisitSettings.REQUEST) {
             if (tab == SETTINGS) show(SETTINGS);
         } else if (code == 77) {
@@ -605,6 +607,10 @@ public final class MainActivity extends Screen {
     void topicUpdated() {
         if (tab == FOOD) refreshFood();
         else show(TOPICS);
+    }
+
+    void draftsImported() {
+        if (tab == CAPTURE && captures.onList()) show(CAPTURE);
     }
 
     void changed() {

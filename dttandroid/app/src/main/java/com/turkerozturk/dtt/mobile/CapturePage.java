@@ -123,7 +123,8 @@ final class CapturePage {
     }
 
     private void drafts() {
-        a.content.addView(a.primary(s(R.string.cap_new), this::create));
+        a.pair(a.content, a.primary(s(R.string.cap_new), this::create),
+                a.soft(s(R.string.comm_title), a.communications::open));
         var rows = store().list();
         a.info(a.content, s(rows.isEmpty() ? R.string.cap_empty : R.string.cap_private));
         Map<String,CheckBox> boxes = new LinkedHashMap<>();

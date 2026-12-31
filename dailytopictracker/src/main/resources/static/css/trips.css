@@ -13,19 +13,43 @@
 }
 #trips button:disabled { opacity:.42; cursor:default; }
 #trips button:enabled:hover, .trip-title a:hover { background:#e7f2ee; }
-.trip-header, .trip-header form, .trip-title, .trip-meta, .stop-top, .map-actions, #trip-photo header {
+.trip-header, .trip-title, .trip-meta, .stop-top, .map-actions, #trip-photo header {
     display:flex; align-items:center; gap:.55rem;
 }
 .trip-header { padding-top:1rem; flex-wrap:wrap; }
 .trip-logo { border-right:1px solid #c7d7d1; padding-right:.85rem; margin-right:.25rem; font-weight:750; }
 .trip-header h1 { font-size:1.2rem; font-weight:690; margin:0 auto 0 0; }
-.trip-header form { min-width:0; max-width:100%; flex-wrap:wrap; }
-.trip-header select, .trip-header input {
-    min-width:0; max-width:100%; border-radius:.6rem; border:1px solid var(--border);
-    background:white; padding:.48rem .72rem; color:inherit;
-}
-.trip-header select { width:min(33vw,30rem); }
-.trip-header input { width:14rem; }
+#trips [hidden] { display:none !important; }
+.trip-controls, .trip-scope, .trip-owner, .scope-row, .trip-period { display:flex; align-items:center; gap:.5rem; }
+.trip-controls { flex-wrap:wrap; }
+#trips .trip-controls button, #trips #trip-form button { display:flex; align-items:center; justify-content:center; gap:.5rem; }
+#trips #trip-filter-open, #trips #trip-apply, #trips #all-topics[aria-pressed=true] { color:white; background:var(--green); padding:0 .9rem; }
+#trip-date { min-width:0; padding:.35rem; border:1px solid var(--border); border-radius:.6rem; background:white; color:inherit; }
+.trip-scope { overflow:auto; white-space:nowrap; font-size:.9rem; flex-shrink:0; }
+.trip-scope a,.trip-scope span { background:white; border-radius:1rem; padding:.2rem .75rem; }
+.trip-scope button:first-of-type { margin-left:auto; }
+.trip-owner { margin-bottom:.4rem; font-size:.88rem; flex-wrap:wrap; }
+.trip-owner a { padding:.15rem; }
+.trip-owner a:first-child { font-weight:700; margin-right:auto; font-size:1rem; }
+#trip-filters { border:0; border-radius:1rem; padding:0; width:min(94vw,620px); color:inherit; max-height:92dvh; }
+#trip-filters::backdrop { background:#102f32a8; }
+#trip-form { display:flex; flex-direction:column; gap:.7rem; padding:1.15rem; }
+#trip-form footer { position:sticky; bottom:0; background:white; padding-block:.4rem; }
+#trip-form #all-topics { flex-shrink:0; padding-inline:.75rem; }
+#topic-label { overflow-wrap:anywhere; }
+.trip-period { flex-wrap:wrap; }
+.trip-period input,.trip-period select { flex:1 1 145px; min-width:0; }
+.topic-options,.tag-options { overflow:auto; overscroll-behavior:contain; border-radius:.6rem; border:1px solid var(--border); }
+.topic-options { max-height:35dvh; }
+#trips #topic-matches button { width:100%; flex-direction:column; gap:0; align-items:start; border:none; border-radius:0; padding:.45rem .8rem; overflow-wrap:anywhere; text-align:left; }
+#trips #topic-matches button[aria-pressed=true] { background:#dfefe9; box-shadow:inset 4px 0 var(--green); }
+#topic-matches small,#topic-status { color:#476762; }
+#topic-status:not(:empty) { display:block; padding:.5rem; }
+#topic-more { width:100%; }
+.tag-options { max-height:22dvh; display:flex; flex-wrap:wrap; gap:.6rem; padding:.6rem; }
+.tag-options label { overflow-wrap:anywhere; }
+#trip-form summary { font-weight:600; color:var(--green); }
+#trip-form input { accent-color:var(--green); }
 .trip-layout { flex:1; min-height:0; display:grid; grid-template-columns:minmax(0,1.45fr) minmax(385px,1fr); gap:1rem; }
 .trip-layout.no-map { grid-template-columns:minmax(0,820px); justify-content:center; }
 .trip-book,.trip-map { border-radius:1.1rem; border:1px solid var(--border); overflow:hidden; min-height:0; }
@@ -84,9 +108,11 @@
 @media (max-width:850px) {
     #trips { padding:0 .45rem 3.6rem; gap:.45rem; }
     .trip-header { padding-top:.45rem; gap:.35rem; }
-    .trip-header form { flex:1 1 100%; gap:.3rem; }
-    .trip-header input { flex:1; width:0; }
-    .trip-header select { flex:1.5; width:0; }
+    .trip-controls { gap:.25rem; width:100%; }
+    #trips #trip-filter-open span { display:none; }
+    #trip-date { flex:1; width:0; }
+    #trip-form { padding:.75rem; }
+    .trip-scope { font-size:.8rem; }
     .trip-layout:not(.no-map) { grid-template-columns:minmax(0,1fr); grid-template-rows:40% minmax(0,1fr); gap:.45rem; }
     .trip-book > header,.trip-scroll { padding:.5rem .7rem; }
     .trip-meta { margin:0; gap:.35rem; }
