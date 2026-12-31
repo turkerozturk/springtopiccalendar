@@ -18,6 +18,18 @@ final class CommunicationImport {
 
     CommunicationImport(MainActivity activity) { a = activity; }
 
+    boolean smsText() {
+        return a.getSharedPreferences("display",0).getBoolean("smsText",false);
+    }
+
+    void options(LinearLayout panel, Runnable changed) {
+        var body = a.check(panel,a.getString(R.string.comm_body),smsText());
+        body.setOnCheckedChangeListener((v,on) -> {
+            a.getSharedPreferences("display",0).edit().putBoolean("smsText",on).apply();
+            changed.run();
+        });
+    }
+
     void open() {
         if (current == null) {
             current = new Preview();
@@ -56,6 +68,7 @@ final class CommunicationImport {
             panel.addView(date, -1, -2);
             gps = a.check(panel,a.getString(R.string.comm_location),false);
             gps.setOnCheckedChangeListener((v,on) -> clear());
+            options(panel,this::clear);
             a.pair(panel, a.soft(a.getString(R.string.comm_calls), () -> load(CALLS,true)),
                     a.soft(a.getString(R.string.comm_sms), () -> load(SMS,true)));
             panel.addView(results);
@@ -97,10 +110,11 @@ final class CommunicationImport {
             int token = generation;
             LocalDate date = day;
             boolean include = gps.isChecked();
+            boolean includeText = sms && smsText();
             a.info(results, name + " · " + a.getString(R.string.comm_loading));
             CapturePage.io.execute(() -> {
                 try {
-                    var rows = PhoneEvents.read(a, journal, date, sms, include);
+                    var rows = PhoneEvents.read(a, journal, date, sms, include, includeText);
                     a.runOnUiThread(() -> {
                         if (active() && token == generation) display(name, rows);
                     });

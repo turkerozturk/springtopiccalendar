@@ -125,6 +125,8 @@ final class CapturePage {
     private void drafts() {
         a.pair(a.content, a.primary(s(R.string.cap_new), this::create),
                 a.soft(s(R.string.comm_title), a.communications::open));
+        if (a.chatFiles.enabled())
+            a.content.addView(a.soft(s(R.string.chat_open), a.chatFiles::pick), -1, -2);
         var rows = store().list();
         a.info(a.content, s(rows.isEmpty() ? R.string.cap_empty : R.string.cap_private));
         Map<String,CheckBox> boxes = new LinkedHashMap<>();
@@ -186,13 +188,20 @@ final class CapturePage {
         Journal j = a.journal;
         Captures drafts = new Captures(j);
         Set<String> dates = new LinkedHashSet<>();
-        for (String key : ids) dates.add(drafts.get(key).optString("stamp").substring(0,10));
+        boolean messageText = false;
+        for (String key : ids) {
+            var row = drafts.get(key);
+            dates.add(row.optString("stamp").substring(0,10));
+            messageText |= row.optBoolean("messageText");
+        }
+        boolean warn = messageText && j.config().optBoolean("http");
         java.util.function.BiConsumer<String,String> confirm = (topic,name) -> {
             String label = topic == null ? name : a.editor.name(topic);
             String message = ids.size() == 1
                     ? a.getString(R.string.cap_confirm,label,dates.iterator().next())
                     : a.getString(R.string.cap_summary,ids.size(),label,dates.size());
             if (topic == null) message = a.getString(R.string.create_question,name) + "\n\n" + message;
+            if (warn) message += "\n\n" + s(R.string.chat_http);
             a.confirm(message, () -> {
                 if (a.journal != j) return;
                 try {

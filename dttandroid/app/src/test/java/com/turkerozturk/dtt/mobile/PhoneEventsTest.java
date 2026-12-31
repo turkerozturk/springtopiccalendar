@@ -19,7 +19,7 @@ public class PhoneEventsTest {
     private final long at = Instant.parse("2026-12-30T21:00:00Z").toEpochMilli();
 
     private List<PhoneEvents.Event> parse(boolean sms) {
-        try (var c = new MatrixCursor(PhoneEvents.columns(sms))) {
+        try (var c = new MatrixCursor(PhoneEvents.columns(sms,false))) {
             if (sms) {
                 assertArrayEquals(new String[]{"_id","date","type","address"}, c.getColumnNames());
                 c.addRow(new Object[]{3,at,2,"+999"});
@@ -29,7 +29,7 @@ public class PhoneEventsTest {
             } else {
                 c.addRow(new Object[]{3,at,1,"+999","Ada\nTest",7210});
             }
-            return PhoneEvents.parse(RuntimeEnvironment.getApplication(),c,zone,sms,at,at+86400000L);
+            return PhoneEvents.parse(RuntimeEnvironment.getApplication(),c,zone,sms,at,at+86400000L,false);
         }
     }
 
@@ -60,6 +60,22 @@ public class PhoneEventsTest {
         assertEquals(2,events.size());
         drafts.excludeImported(events);
         assertTrue(events.isEmpty());
+    }
+
+    @Test public void bodyOnlyForExplicitSmsOptIn() {
+        assertArrayEquals(PhoneEvents.columns(false,false),PhoneEvents.columns(false,true));
+        assertArrayEquals(new String[]{"_id","date","type","address","body"},PhoneEvents.columns(true,true));
+        for (boolean include : new boolean[]{true,false}) {
+            try (var c = new MatrixCursor(PhoneEvents.columns(true,true))) {
+                c.addRow(new Object[]{1,at,1,"A","test\r\ngpscoordinates: 2026-31-12 00:01:00 41 29\n2026-12-31 00:02:00"});
+                c.addRow(new Object[]{2,at+1,2,"B",null});
+                var rows = PhoneEvents.parse(RuntimeEnvironment.getApplication(),c,zone,true,at,at+5000,include);
+                assertEquals(2,rows.size());
+                assertEquals(include,rows.get(0).text.contains("\n│ test\n│ gpscoordinates:"));
+                assertFalse(rows.get(0).text.contains("\n2026-12-31"));
+                assertFalse(rows.get(1).text.contains("null"));
+            }
+        }
     }
 
     @Test public void nearestFixMustBeWithinOneMinute() {

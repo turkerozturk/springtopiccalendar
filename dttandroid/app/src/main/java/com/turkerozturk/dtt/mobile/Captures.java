@@ -45,6 +45,9 @@ final class Captures {
                 String id = create(e.at);
                 JSONObject draft = get(id);
                 set(draft, "eventKey", e.key);
+                set(draft, "stamp", e.stamp);
+                if (e.messageText) set(draft,"messageText",true);
+                if (e.sequence>0) set(draft, "sequence", e.sequence);
                 set(draft, "text", e.note(includeLocation));
                 if (includeLocation && !e.gps.isEmpty()) set(draft, "gps", e.gps);
                 j.vault.put(prefix + id, draft);
@@ -56,12 +59,24 @@ final class Captures {
         return added[0];
     }
 
+    void archiveChat(String label, byte[] bytes) {
+        j.vault.atomic(() -> {
+            String id = create(System.currentTimeMillis());
+            JSONObject draft = get(id);
+            set(draft,"text","WhatsApp · " + label);
+            set(draft,"messageText",true);
+            j.vault.put(prefix + id,draft);
+            add(id,"WhatsApp.txt",bytes);
+        });
+    }
+
     boolean any() { return !j.vault.keys(prefix).isEmpty(); }
 
     List<JSONObject> list() {
         List<JSONObject> result = new ArrayList<>();
         for (String key : j.vault.keys(prefix)) result.add(j.vault.get(key));
-        result.sort((a,b) -> Long.compare(b.optLong("at"), a.optLong("at")));
+        result.sort(Comparator.<JSONObject>comparingLong(row -> row.optLong("at")).reversed()
+                .thenComparingInt(row -> row.optInt("sequence")));
         return result;
     }
 
@@ -127,7 +142,9 @@ final class Captures {
         j.vault.atomic(() -> {
             List<JSONObject> rows = new ArrayList<>();
             for (String id : new LinkedHashSet<>(ids)) rows.add(get(id));
-            rows.sort(Comparator.comparingLong(row -> row.optLong("at")));
+            // Keep source order when the export contains only minutes.
+            rows.sort(Comparator.<JSONObject>comparingLong(row -> row.optLong("at"))
+                    .thenComparingInt(row -> row.optInt("sequence")));
             String target = topic == null ? j.draft(newName) : j.canonical(topic);
             Map<String,StringBuilder> notes = new LinkedHashMap<>();
             Map<String,JSONObject> files = new LinkedHashMap<>();

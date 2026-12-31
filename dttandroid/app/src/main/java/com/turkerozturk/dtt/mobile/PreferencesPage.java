@@ -73,6 +73,11 @@ final class PreferencesPage {
                 a.soft(a.getString(R.string.alarm_sound), this::soundSettings));
         VisitSettings.render(a);
         SamsungSteps.settings(a);
+        LinearLayout messages = a.card(a.content);
+        a.title(messages,a.getString(R.string.comm_options));
+        a.communications.options(messages, () -> {});
+        a.chatFiles.setting(messages);
+        a.info(messages,a.getString(R.string.comm_privacy));
         LinearLayout privacy = a.card(a.content);
         a.title(privacy, a.getString(R.string.security));
         CheckBox capture = a.check(privacy, a.getString(R.string.screenshots), a.allowScreenshots());

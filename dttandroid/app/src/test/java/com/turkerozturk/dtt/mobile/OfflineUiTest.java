@@ -191,6 +191,66 @@ public class OfflineUiTest {
         org.robolectric.shadows.ShadowChoreographer.setPaused(true);
     }
 
+    @Test public void smsBodyIsOptInAndSharedBetweenSettingsAndPreview() throws Exception {
+        var vault = TestVault.fresh();
+        vault.put("active",obj("profile","home"));
+        vault.put("server/home",obj("zone","Europe/Istanbul","name","home"));
+        var controller = Robolectric.buildActivity(MainActivity.class).setup();
+        var a = controller.get();
+        assertFalse(a.communications.smsText());
+        a.show(MainActivity.SETTINGS);
+        click(a.content,a.getString(R.string.comm_body));
+        assertTrue(a.communications.smsText());
+        a.captures.list();
+        click(a.content,a.getString(R.string.comm_title));
+        var toggle = (android.widget.CheckBox)find(body(),a.getString(R.string.comm_body));
+        assertTrue(toggle.isChecked());
+        toggle.performClick();
+        assertFalse(a.communications.smsText());
+        dialog().dismiss();
+        controller.pause().stop().destroy();
+    }
+
+    private static void flushChat() throws Exception {
+        CapturePage.io.submit(() -> {}).get(10,java.util.concurrent.TimeUnit.SECONDS);
+        // Advance a bounded number of frames. The focused text field blinks indefinitely on API 26.
+        org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(100));
+    }
+
+    @Test public void manualChatImportRequiresSelectionAndStaysLocal() throws Exception {
+        var vault = TestVault.fresh();
+        vault.put("active",obj("profile","home"));
+        vault.put("server/home",obj("zone","Europe/Istanbul","name","home"));
+        var controller = Robolectric.buildActivity(MainActivity.class).setup();
+        var a = controller.get();
+        assertFalse(a.chatFiles.enabled());
+        a.show(MainActivity.SETTINGS);
+        click(a.content,a.getString(R.string.chat_enable));
+        assertTrue(a.chatFiles.enabled());
+        a.captures.list();
+        click(a.content,a.getString(R.string.chat_open));
+        var picker = org.robolectric.Shadows.shadowOf(a).getNextStartedActivityForResult();
+        assertEquals(android.content.Intent.ACTION_OPEN_DOCUMENT,picker.intent.getAction());
+        var uri = android.net.Uri.parse("content://test/chat.txt");
+        org.robolectric.Shadows.shadowOf(a.getContentResolver()).registerInputStream(uri,
+                new java.io.ByteArrayInputStream(ChatExportTest.CHAT.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+        a.onActivityResult(picker.requestCode,android.app.Activity.RESULT_OK,new android.content.Intent().setData(uri));
+        flushChat();
+        flushChat();
+        editor(body()).setText("Gezi");
+        click(body(),a.getString(R.string.chat_choose));
+        flushChat();
+        var drafts = new Captures(a.journal);
+        assertFalse(drafts.any());
+        assertFalse(dialog().getButton(AlertDialog.BUTTON_POSITIVE).isEnabled());
+        click(body(),"09:00:00\nWhatsApp · Gezi · Ben\n│ Selam!");
+        ok();
+        flushChat();
+        assertEquals("2027-01-01 09:00:00",drafts.list().get(0).optString("stamp"));
+        assertEquals(0,a.journal.pendingCount());
+        controller.pause().stop().destroy();
+    }
+
     @Test public void importRequiresActionAndHandlesDeniedPermission() throws Exception {
         var vault = TestVault.fresh();
         vault.put("active",obj("profile","home"));

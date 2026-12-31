@@ -12,7 +12,7 @@ import java.time.format.DateTimeFormatter;
 import java.time.format.ResolverStyle;
 import java.util.*;
 
-/** User-initiated, single-day reads. No SMS body, contacts query or background observer. */
+/** User-initiated, single-day reads. SMS text is opt-in. No contacts query or background observer. */
 final class PhoneEvents {
     private static final DateTimeFormatter GPS_TIME = DateTimeFormatter.ofPattern("uuuu-dd-MM HH:mm:ss",Locale.ROOT)
             .withResolverStyle(ResolverStyle.STRICT);
@@ -22,6 +22,8 @@ final class PhoneEvents {
         final long at;
         final String key, stamp, text, estimate;
         String gps = "";
+        int sequence;
+        boolean messageText;
 
         Event(long at, String key, String stamp, String text, String estimate) {
             this.at = at;
@@ -36,21 +38,22 @@ final class PhoneEvents {
         }
     }
 
-    static String[] columns(boolean sms) {
+    static String[] columns(boolean sms, boolean includeText) {
+        if (sms && includeText) return new String[]{Sms._ID, Sms.DATE, Sms.TYPE, Sms.ADDRESS, Sms.BODY};
         return sms ? new String[]{Sms._ID, Sms.DATE, Sms.TYPE, Sms.ADDRESS}
                 : new String[]{Calls._ID, Calls.DATE, Calls.TYPE, Calls.NUMBER, Calls.CACHED_NAME, Calls.DURATION};
     }
 
-    static List<Event> read(Context context, Journal j, LocalDate date, boolean sms, boolean gps) {
+    static List<Event> read(Context context, Journal j, LocalDate date, boolean sms, boolean gps, boolean includeText) {
         ZoneId zone = j.zone();
         long from = date.atStartOfDay(zone).toInstant().toEpochMilli();
         long until = date.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli();
         List<Event> rows;
         try (Cursor c = context.getContentResolver().query(sms ? Sms.CONTENT_URI : Calls.CONTENT_URI,
-                columns(sms), "date >= ? AND date < ?", new String[]{Long.toString(from), Long.toString(until)},
+                columns(sms, includeText), "date >= ? AND date < ?", new String[]{Long.toString(from), Long.toString(until)},
                 "date DESC")) {
             if (c == null) throw new IllegalStateException();
-            rows = parse(context, c, zone, sms, from, until);
+            rows = parse(context, c, zone, sms, from, until, includeText);
         }
         Captures drafts = new Captures(j);
         drafts.excludeImported(rows);
@@ -61,7 +64,7 @@ final class PhoneEvents {
         return rows;
     }
 
-    static List<Event> parse(Context context, Cursor c, ZoneId zone, boolean sms, long from, long until) {
+    static List<Event> parse(Context context, Cursor c, ZoneId zone, boolean sms, long from, long until, boolean includeText) {
         List<Event> rows = new ArrayList<>();
         while (c.moveToNext()) {
             long at = c.getLong(1);
@@ -84,14 +87,23 @@ final class PhoneEvents {
             String number = clean(c.getString(3)), name = sms ? "" : clean(c.getString(4));
             if (number.isEmpty() || number.matches("-[123]")) number = context.getString(R.string.comm_unknown);
             String text = context.getString(label) + " · " + (name.isEmpty() ? number : name + " (" + number + ")");
+            if (sms && includeText && !c.isNull(4)) text += quote(c.getString(4));
             if (!sms && !c.isNull(5) && c.getLong(5) > 0) {
                 long sec = c.getLong(5);
                 text += String.format(Locale.ROOT," · %02d:%02d:%02d",sec/3600,sec/60%60,sec%60);
             }
-            rows.add(new Event(at, (sms ? "s" : "c") + c.getLong(0) + ":" + at,
-                    STAMP.format(Instant.ofEpochMilli(at).atZone(zone)), text, context.getString(R.string.comm_estimate)));
+            Event event = new Event(at, (sms ? "s" : "c") + c.getLong(0) + ":" + at,
+                    STAMP.format(Instant.ofEpochMilli(at).atZone(zone)), text, context.getString(R.string.comm_estimate));
+            event.messageText = sms && includeText;
+            rows.add(event);
         }
         return rows;
+    }
+
+    // Quoted message lines must not become trip headings or GPS coordinates.
+    static String quote(String body) {
+        if (body == null || body.isEmpty()) return "";
+        return "\n│ " + body.replace("\u0000", "\ufffd").replaceAll("\\R", "\n│ ");
     }
 
     private static String clean(String value) {
