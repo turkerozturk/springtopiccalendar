@@ -25,7 +25,7 @@
     const snapshots = JSON.parse(document.getElementById("timeline-data").textContent);
     const clock = new Intl.DateTimeFormat("en-GB",{timeZone:dialog.dataset.zone,hourCycle:"h23",
         hour:"2-digit",minute:"2-digit",second:"2-digit"});
-    const elements = [...document.querySelectorAll("#timeline-rows tr")];
+    const elements = [...document.querySelectorAll("#timeline-rows tr:not([data-point])")];
     const rows = elements.map(el => {
         const id = Number(el.dataset.coverageId) || null;
         return {id,start:+el.dataset.timeStart,end:id ? +el.dataset.timeEnd : Math.min(+through,+el.dataset.timeEnd),
@@ -92,7 +92,7 @@
     elements.forEach((el,i)=>{
         if (!el.querySelector("[data-adjust]")) return;
         el.addEventListener("click",event=>{
-            if (event.target.closest("a,[data-split-entry]") || (!rows[i].id && !event.target.closest("[data-adjust]"))) return;
+            if (event.target.closest("a,button:not([data-adjust]),input,label") || (!rows[i].id && !event.target.closest("[data-adjust]"))) return;
             if (window.getSelection()?.type==="Range") return;
             index=i;
             const valid=[-1,1].filter(d=>adjacent(rows,i,i+d));

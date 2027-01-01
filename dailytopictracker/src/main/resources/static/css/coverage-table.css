@@ -1,0 +1,43 @@
+.coverage-track { position:relative; padding-bottom:.95rem }
+#cv-highlight { position:absolute; inset:1px 1px auto; height:calc(1.75rem - 2px); pointer-events:none; overflow:hidden; border-radius:.3rem }
+#cv-highlight span { position:absolute; height:100%; min-width:2px; background:#0873ce; box-shadow:inset 0 -3px #003c8a }
+#coverage-view.cv-filtered .coverage-recorded { background:#aec5b9 }
+#cv-points { position:absolute; inset:1.75rem 1px auto; height:.9rem }
+.cv-dot, #cv-points button { display:inline-block; width:.6rem; height:.6rem; border:0; border-radius:50%; background:#b85d06 }
+#cv-points button { position:absolute; top:.18rem; padding:0; transform:translateX(-50%); box-shadow:0 0 0 1px var(--bs-body-bg) }
+#cv-points button:is(:focus,:hover) { z-index:1; outline:2px solid var(--bs-body-color) }
+.cv-filtered #cv-points button { background:#0873ce }
+.cv-panel { padding:.7rem; margin-bottom:.75rem; background:var(--bs-tertiary-bg) }
+.cv-panel .dropdown-menu { width:min(21rem,88vw) }
+.cv-options, #cv-category .list-group { max-height:min(44vh,22rem); overflow:auto; overscroll-behavior:contain }
+.cv-options label { display:flex; gap:.55rem; align-items:baseline; padding:.3rem; overflow-wrap:anywhere; cursor:pointer }
+.cv-options label:hover { background:var(--bs-secondary-bg) }
+.cv-options input { flex:none }
+#cv-selection:not(:empty) { margin-top:.5rem }
+#cv-selection button { overflow-wrap:anywhere; white-space:normal; text-align:left }
+.cv-totals { margin-top:.6rem; font-variant-numeric:tabular-nums }
+.cv-totals b { margin-inline-start:.25rem }
+.cv-totals details[open] { flex-basis:100% }
+#cv-table td:nth-child(-n+3) { white-space:nowrap; font-size:.9rem }
+#cv-table th:nth-child(-n+3) { width:1%; white-space:nowrap; padding-right:1rem }
+#cv-table .cv-entry { display:flex; flex-wrap:wrap; align-items:center; gap:.3rem; overflow-wrap:anywhere }
+#cv-table .cv-entry>a { flex:1 0 min(100%,10rem); padding-right:.5rem }
+#cv-table .cv-entry button { padding:.14rem .4rem; max-width:100%; overflow-wrap:anywhere }
+#cv-table [data-cv-category] { color:var(--bs-body-color); background:var(--bs-tertiary-bg); border-color:var(--bs-border-color) }
+#cv-table [data-cv-category]:hover { background:var(--bs-secondary-bg) }
+#cv-table tr[data-point] { cursor:default }
+#cv-table .cv-tags { width:22%; min-width:9rem }
+#cv-table .cv-tags li { display:inline }
+#cv-table .cv-tags button { padding:.08rem .45rem; font-size:.82rem; margin:.1rem; border-radius:1rem; white-space:normal; overflow-wrap:anywhere; max-width:100% }
+#cv-table.cv-hide-tags .cv-tags { display:none }
+#cv-category { width:min(30rem,96vw); color:var(--bs-body-color); background:var(--bs-body-bg) }
+#cv-category::backdrop { background:#061c2780 }
+#cv-category .list-group-item { flex-shrink:0 }
+@media(max-width:767px) {
+    #cv-table thead { display:none }
+    #cv-table tr:not([hidden]) { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); margin-bottom:.5rem; border:1px solid var(--bs-border-color); border-radius:.35rem }
+    #cv-table td:nth-child(-n+3) { white-space:normal; font-size:.83rem; border-bottom:0 }
+    #cv-table td:nth-child(3) { text-align:right; font-weight:600 }
+    #cv-table td:nth-child(n+4) { grid-column:1/-1; border-bottom:0; width:100% }
+    #cv-table .cv-entry>a { flex-basis:100% }
+}

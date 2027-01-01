@@ -1,18 +1,20 @@
 <!DOCTYPE html>
-<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<html th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Daily time coverage</title>
+    <title th:text="#{cv.title}">Daily time coverage</title>
     <link rel="stylesheet" th:href="@{/webjars/bootstrap/css/bootstrap.min.css}">
     <link rel="stylesheet" th:href="@{/webjars/font-awesome/css/all.min.css}">
     <script defer th:src="@{/webjars/bootstrap/js/bootstrap.bundle.min.js}"></script>
+    <link rel="stylesheet" th:href="@{/css/topic-overview.css(v=3)}">
+    <link rel="stylesheet" th:href="@{/css/coverage-table.css}">
     <style>
         .coverage-bar { display: flex; height: 1.75rem; overflow: hidden; background: var(--bs-secondary-bg); }
         .coverage-bar > * { background: var(--bs-secondary-bg); }
         .coverage-bar > button { border: 0; padding: 0; min-width: 0; }
         [data-gap-start]:hover { background: var(--bs-primary-bg-subtle); }
-        tr[data-gap-start], tr[data-coverage-id] { cursor: pointer; }
+        tr[data-gap-start], tr[data-coverage-id]:not([data-point]) { cursor: pointer; }
         tr[data-coverage-id]:hover > td { background-color: var(--bs-tertiary-bg); }
         #time-adjust { width:min(32rem,96vw); color:var(--bs-body-color); background:var(--bs-body-bg); }
         #time-adjust::backdrop { background:#061c2780; }
@@ -31,23 +33,27 @@
 <main class="container py-3 pb-5">
     <div th:replace="~{fragments/fragnavigation :: fragnavigation}"></div>
     <header class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-        <h1 class="h4 mb-0">Daily time coverage</h1>
+        <h1 class="h4 mb-0" th:text="#{cv.title}">Daily time coverage</h1>
         <div class="d-flex flex-wrap gap-3">
-            <a th:href="@{/goals(date=${day})}">Daily goals</a>
-            <a th:href="@{/reports/time(from=${day},through=${day})}">Time statistics</a>
-            <a th:href="@{/reports/time/review(week=${day})}">Weekly review</a>
+            <a th:href="@{/goals(date=${day})}" th:text="#{cv.goals}">Daily goals</a>
+            <a th:href="@{/reports/time(from=${day},through=${day})}" th:text="#{cv.statistics}">Time statistics</a>
+            <a th:href="@{/reports/time/review(week=${day})}" th:text="#{cv.review}">Weekly review</a>
         </div>
     </header>
     <form class="d-flex flex-wrap align-items-end gap-2 mb-3" method="get" th:action="@{/reports/time/coverage}">
         <a th:if="${previous != null}" class="btn btn-sm btn-outline-secondary" rel="prev"
-           th:href="@{/reports/time/coverage(date=${previous})}" aria-label="Previous day">←</a>
-        <label>Day <input class="form-control form-control-sm" type="date" name="date" th:value="${day}"
+           th:href="@{/reports/time/coverage(date=${previous})}" th:aria-label="#{cv.previous}">←</a>
+        <label><span th:text="#{cv.day}">Day</span> <input class="form-control form-control-sm" type="date" name="date" th:value="${day}"
                           min="0001-01-01" max="9999-12-31" required></label>
-        <button class="btn btn-sm btn-primary" type="submit">Apply</button>
+        <button class="btn btn-sm btn-primary" type="submit" th:text="#{cv.apply}">Apply</button>
         <a th:if="${next != null}" class="btn btn-sm btn-outline-secondary" rel="next"
-           th:href="@{/reports/time/coverage(date=${next})}" aria-label="Next day">→</a>
+           th:href="@{/reports/time/coverage(date=${next})}" th:aria-label="#{cv.next}">→</a>
     </form>
-    <div class="coverage-bar rounded border mb-2" role="group" aria-label="Daily time coverage">
+    <section id="coverage-view" th:data-from="${dayStart}" th:data-until="${dayEnd}" th:data-date="${day}"
+             th:data-day-label="#{cv.day}" th:data-category-label="#{cv.categoryLabel}" th:data-no-record="#{cv.gap}"
+             th:data-copied="#{cv.copied}" th:data-fallback="#{cv.fallback}" th:data-none="#{cv.none}">
+    <div class="coverage-track">
+    <div class="coverage-bar rounded border" role="group" th:aria-label="#{cv.title}">
         <th:block th:each="block : ${report.blocks()}"
                   th:with="available=${!block.recorded() and block.startMs() + 1000 <= availableThrough and block.endMs() - block.startMs() >= 1000}">
             <button th:if="${available}" type="button" th:style="|width:${block.percent()}%|"
@@ -57,42 +63,109 @@
                   th:style="|width:${block.percent()}%|" th:title="${block.label()}"></span>
         </th:block>
     </div>
-    <div class="d-flex flex-wrap gap-3 mb-2">
-        <span><span class="badge text-bg-success">Recorded</span> <b th:text="${@durationDisplay.format(report.recordedSeconds())}"></b></span>
-        <span><span class="badge text-bg-secondary">No record</span> <b th:text="${@durationDisplay.format(report.unrecordedSeconds())}"></b></span>
+    <div id="cv-highlight" aria-hidden="true"></div>
+    <div id="cv-points"></div>
     </div>
-    <p class="small text-body-secondary">Overlapping timers count once in the chart. The table shows each entry's recorded intervals.
-        Manual totals, older timer records and time split among topics may lack a recorded interval.</p>
-    <p class="small">Select a past “No record” interval to add all or part of it. The last interval stops at the report time.</p>
-    <p class="small">Select a recorded row to adjust time. Choose a neighbour, preview the change and save. Topic links still open the entry.</p>
+    <div class="d-flex flex-wrap gap-3 mb-2 small">
+        <span><span class="badge text-bg-success" th:text="#{cv.recorded}">Recorded</span> <b th:text="${@durationDisplay.format(report.recordedSeconds())}"></b></span>
+        <span><span class="badge text-bg-secondary" th:text="#{cv.gap}">No record</span> <b th:text="${@durationDisplay.format(report.unrecordedSeconds())}"></b></span>
+    </div>
+    <div class="cv-panel border rounded-3">
+        <div class="d-flex flex-wrap align-items-center gap-2">
+            <div th:each="kind : ${ {'topic','category','tag'} }" class="dropdown" th:data-filter="${kind}">
+                <button type="button" class="btn btn-outline-secondary btn-sm dropdown-toggle" data-bs-toggle="dropdown"
+                        data-bs-auto-close="outside" aria-expanded="false">
+                    <span th:text="#{${'cv.'+kind}}"></span><b class="ms-1"></b>
+                </button>
+                <div class="dropdown-menu shadow p-2">
+                    <input type="search" class="form-control form-control-sm mb-2" autocomplete="off"
+                           th:placeholder="#{cv.find}" th:aria-label="#{${'cv.'+kind}}">
+                    <div class="cv-options"></div>
+                </div>
+            </div>
+            <button type="button" class="btn btn-sm btn-link" id="cv-reset" th:text="#{cv.reset}" hidden></button>
+            <div class="ms-auto d-flex flex-wrap align-items-center gap-3 small">
+                <label><input class="form-check-input" type="checkbox" id="cv-zero" checked> <span th:text="#{cv.zero}"></span></label>
+                <label><input class="form-check-input" type="checkbox" id="cv-tags" checked> <span th:text="#{cv.column}"></span></label>
+                <button type="button" class="btn btn-sm btn-outline-primary" id="cv-copy">
+                    <i class="fa-regular fa-copy" aria-hidden="true"></i> <span th:text="#{cv.copy}"></span>
+                </button>
+            </div>
+        </div>
+        <div id="cv-selection" class="d-flex flex-wrap gap-1"></div>
+        <div class="cv-totals small d-flex flex-wrap align-items-center gap-3" aria-live="polite">
+            <span><span th:text="#{cv.entries}"></span> <b id="cv-count"></b></span>
+            <span><span th:text="#{cv.sum}"></span> <b id="cv-total"></b></span>
+            <span><span th:text="#{cv.covered}"></span> <b id="cv-unique"></b></span>
+            <span class="text-body-secondary" id="cv-feedback" role="status"></span>
+            <details class="ms-auto"><summary th:text="#{cv.help}"></summary>
+                <p class="mt-2" th:text="#{cv.about}"></p>
+                <p th:text="#{cv.aboutZero}"></p>
+                <p class="mb-0" th:text="#{cv.instructions}"></p>
+            </details>
+        </div>
+        <textarea class="form-control mt-2" id="cv-manual" rows="4" readonly hidden th:aria-label="#{cv.copy}"></textarea>
+    </div>
     <p class="alert alert-success py-2" id="coverage-result" role="status" hidden></p>
     <div class="table-responsive">
-        <table class="table table-sm align-middle">
-            <thead><tr><th scope="col">Start</th><th scope="col">End</th><th scope="col">Duration</th><th scope="col">Entry</th></tr></thead>
+        <table id="cv-table" class="table table-sm align-middle">
+            <thead><tr>
+                <th scope="col" th:text="#{cv.start}"></th>
+                <th scope="col" th:text="#{cv.end}"></th>
+                <th scope="col" th:text="#{cv.duration}"></th>
+                <th scope="col" th:text="#{cv.entry}"></th>
+                <th scope="col" class="cv-tags" th:text="#{cv.tag}"></th>
+            </tr></thead>
             <tbody id="timeline-rows">
-            <tr th:each="row : ${report.rows()}" th:classappend="${row.entryId() == null ? 'table-secondary' : ''}"
+            <tr th:each="row : ${coverageRows}" th:classappend="${row.entryId() == null ? 'table-secondary' : ''}"
                 th:with="available=${row.entryId() == null and row.startMs() + 1000 <= availableThrough and row.endMs() - row.startMs() >= 1000}"
                 th:data-gap-start="${available ? row.startMs() : null}" th:data-gap-end="${available ? row.endMs() : null}"
+                th:data-point="${row.point() ? 'true' : null}" th:data-topic="${row.topicId()}" th:data-category="${row.categoryId()}"
                 th:data-coverage-id="${row.entryId()}" th:data-time-start="${row.startMs()}" th:data-time-end="${row.endMs()}">
-                <td class="font-monospace" th:text="${row.start()}"></td>
-                <td class="font-monospace" th:text="${row.end()}"></td>
+                <td class="font-monospace">
+                    <span th:if="${row.point()}" class="cv-dot" th:title="#{cv.added}" th:aria-label="#{cv.added}"></span>
+                    <span data-start-label th:text="${row.start()} ?: #{cv.unknown}"></span>
+                </td>
+                <td class="font-monospace" th:text="${row.end() ?: '—'}"></td>
                 <td class="font-monospace" th:text="${@durationDisplay.format(row.seconds())}"></td>
-                <td><a th:if="${row.entryId() != null}" th:href="@{/entries/edit/{id}(id=${row.entryId()})}" th:text="${row.topic()}"></a>
-                    <button type="button" th:if="${row.entryId() != null or available}" class="btn btn-sm btn-outline-primary ms-1"
-                            data-adjust aria-haspopup="dialog">Adjust</button>
-                    <button type="button" th:if="${row.entryId() != null}" class="btn btn-sm btn-outline-secondary ms-1"
-                            th:data-split-entry="${row.entryId()}" th:data-run-start="${row.startMs()}"
-                            aria-haspopup="dialog" data-reload-split>Split entry</button>
-                    <button type="button" class="btn btn-sm btn-outline-primary" th:if="${available}">No record · + Add</button>
-                    <span th:if="${row.entryId() == null and !available}">No record</span></td>
+                <td>
+                    <div class="cv-entry" th:if="${row.entryId() != null}">
+                        <a th:href="@{/entries/edit/{id}(id=${row.entryId()})}" th:text="${row.topic()}"></a>
+                        <button type="button" th:unless="${row.point()}" class="btn btn-sm btn-outline-primary"
+                                data-adjust aria-haspopup="dialog" th:text="#{cv.adjust}">Adjust</button>
+                        <button type="button" class="btn btn-sm btn-outline-secondary"
+                                th:data-split-entry="${row.entryId()}" th:data-run-start="${row.point() ? null : row.startMs()}"
+                                aria-haspopup="dialog" data-reload-split th:text="#{cv.split}">Split entry</button>
+                        <button type="button" class="btn btn-sm btn-outline-secondary" data-cv-category
+                                th:title="#{cv.move}" aria-haspopup="dialog">
+                            <i class="fa-regular fa-folder" aria-hidden="true"></i>
+                            <span th:text="${row.categoryId() == null ? '—' : categoryNames[row.categoryId()]}"></span>
+                        </button>
+                        <button type="button" class="btn btn-sm btn-outline-secondary" th:text="#{cv.tag}"
+                                th:data-topic-dialog-url="@{/topics/{id}/quick-tags(id=${row.topicId()})}"
+                                th:data-topic-dialog-title="#{cv.editTags}" aria-haspopup="dialog">Tags</button>
+                    </div>
+                    <th:block th:if="${row.entryId() == null}">
+                        <button type="button" th:if="${available}" class="btn btn-sm btn-outline-primary" data-adjust aria-haspopup="dialog" th:text="#{cv.adjust}">Adjust</button>
+                        <button type="button" class="btn btn-sm btn-outline-primary" th:if="${available}" th:text="#{cv.addGap}">No record · + Add</button>
+                        <span th:unless="${available}" th:text="#{cv.gap}"></span>
+                    </th:block>
+                </td>
+                <td class="cv-tags">
+                    <ul th:if="${row.topicId()!=null}" th:data-topic-tag-list="${row.topicId()}" class="list-unstyled mb-0">
+                        <li th:each="tag : ${row.tags()}" th:text="${tag}"></li>
+                    </ul>
+                </td>
             </tr>
             </tbody>
         </table>
+        <p id="cv-empty" class="text-body-secondary text-center" th:text="#{cv.none}" hidden></p>
     </div>
+    </section>
     <fieldset id="coverage-editor" class="border rounded p-2 mb-2" hidden disabled
               th:data-day="${day}" th:data-through="${availableThrough}"
               th:data-offset="${offsetMs}" th:data-transition="${transitionMs}" th:data-after="${endOffsetMs}">
-        <legend class="float-none w-auto small fw-semibold mb-0 px-1" th:text="|No record · ${zone}|"></legend>
+        <legend class="float-none w-auto small fw-semibold mb-0 px-1" th:text="|#{cv.gap} · ${zone}|"></legend>
         <div class="small text-body-secondary mb-1" data-available-range></div>
         <div class="mb-1" th:each="part : ${ {'Start','End'} }">
             <label class="form-label small mb-0" th:for="|range-${part}|" th:text="${part}"></label>
@@ -139,8 +212,26 @@
         <button type="button" class="btn btn-primary" data-save>Save</button>
     </div>
 </dialog>
+<th:block th:replace="~{fragments/topic-action-dialog :: dialog}"></th:block>
+<dialog id="cv-category" class="border rounded-3 shadow p-3" aria-labelledby="cv-category-title"
+        th:data-url="@{/reports/time/coverage/category}" th:data-conflict="#{cv.conflict}" th:data-failed="#{cv.failed}">
+    <div class="d-flex justify-content-between align-items-center gap-3">
+        <h2 class="h5 mb-0" id="cv-category-title" th:text="#{cv.move}"></h2>
+        <button type="button" class="btn-close" th:aria-label="#{cv.close}"></button>
+    </div>
+    <strong class="d-block my-2 text-break"></strong>
+    <input type="search" class="form-control" autocomplete="off" th:placeholder="#{cv.findCategory}" th:aria-label="#{cv.findCategory}">
+    <p role="alert" class="text-danger mb-1"></p>
+    <div class="list-group mt-2">
+        <button th:each="c : ${coverageCategories}" class="list-group-item list-group-item-action text-break"
+                type="button" th:data-id="${c.id()}" th:data-name="${c.name()}"
+                th:text="${c.groupName().isEmpty() ? c.name() : c.groupName() + ' / ' + c.name()}"></button>
+    </div>
+    <p hidden class="text-body-secondary" data-empty th:text="#{cv.none}"></p>
+</dialog>
 <script id="timeline-data" type="application/json" th:inline="javascript">[[${snapshots}]]</script>
 <script defer th:src="@{/js/time-coverage.js(v=2)}"></script>
-<script defer th:src="@{/js/timeline.js}"></script>
+<script defer th:src="@{/js/timeline.js(v=2)}"></script>
+<script defer th:src="@{/js/coverage-table.js}"></script>
 </body>
 </html>
