@@ -244,7 +244,8 @@
         runs.forEach((run, i) => {
             const label = range(run) + " \u00b7 " + duration(Math.floor(length(run) / 1000));
             selection.add(new Option(label, i));
-            if (run.start <= clicked && clicked < run.end) chosen = i;
+            if (run.start <= clicked && clicked < run.end &&
+                    (chosen === all || (run.start === clicked && run.end === Number(state.button.dataset.runEnd)))) chosen = i;
         });
         if (saved > recorded && recorded) {
             selection.add(new Option("Without clock times \u00b7 " + duration(saved - recorded), unplaced));

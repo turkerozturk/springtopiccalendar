@@ -18,7 +18,7 @@
             if (r.id == null) continue;
             ids.add(r.id);
             if (r.point) continue;
-            total += Math.round((r.end-r.start)/1000);
+            total += Math.floor((r.end-r.start)/1000);
             const last = spans[spans.length-1];
             if (last && r.start <= last.end) last.end = Math.max(last.end,r.end);
             else spans.push({start:r.start,end:r.end});
@@ -185,6 +185,8 @@
                 tag.setAttribute("aria-pressed",String(active));
             }
         }
+        el("table").querySelector(".cv-first-outside")?.classList.remove("cv-first-outside");
+        visible.find(r => r.point && !Number.isFinite(r.start))?.tr.classList.add("cv-first-outside");
         const stats = summarize(visible);
         el("count").textContent = stats.count;
         el("total").textContent = window.dttDuration(stats.total);

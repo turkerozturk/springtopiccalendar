@@ -45,6 +45,9 @@ class EntryTimeCreditsTest {
         credits.credit(1, started, List.of(new EntryTimeCredits.Interval(boundary + 2000, boundary + 6000)), 4, "run");
         assertEquals(new EntryTimeCredits.Totals(6L, 1), credits.totals(next));
 
+        assertEquals(1, db.queryForObject("SELECT count(*) FROM entry_time_intervals WHERE entry_id=?", Integer.class, next));
+        assertEquals(boundary + 6000, db.queryForObject("SELECT ended_at FROM entry_time_intervals WHERE entry_id=?", Long.class, next));
+
         // A paused countdown adds each day once even when it has several active intervals.
         credits.credit(1, started, List.of(new EntryTimeCredits.Interval(started, boundary),
                 new EntryTimeCredits.Interval(boundary + 8000, boundary + 10_000)), 5, null);

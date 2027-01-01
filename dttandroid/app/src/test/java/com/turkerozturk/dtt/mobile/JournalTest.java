@@ -380,4 +380,15 @@ public class JournalTest {
         journal.acknowledge(sent, response);
         assertEquals("305 steps", journal.prepare(DATE, "1").optString("note"));
     }
+
+    @Test public void creationStampIsCapturedBeforeSyncAndSurvivesReopeningAndRetry() {
+        long before = System.currentTimeMillis();
+        journal.edit(DATE, "1", "new", obj("kind", "SET", "status", 1));
+        long after = System.currentTimeMillis();
+        JSONObject request = journal.prepare(DATE, "1");
+        long stamp = request.optLong("deviceCreatedAt");
+        assertTrue(stamp >= before && stamp <= after);
+        request.remove("deviceCreatedAt");
+        assertEquals(stamp, new Journal(vault, "home").prepare(DATE, "1").optLong("deviceCreatedAt"));
+    }
 }

@@ -10,7 +10,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 class TimeCoverageTest {
     @Test
-    void mergesCheckpointsAndCountsOverlappingEntriesOnceWithoutFillingGaps() {
+    void keepsEachAdditionAndCountsOverlappingEntriesOnceWithoutFillingGaps() {
         var report = TimeCoverage.summarize(List.of(
                 new TimeCoverage.Span(1L, "First", 10_000, 25_000),
                 new TimeCoverage.Span(1L, "First", 25_000, 40_000),
@@ -22,7 +22,7 @@ class TimeCoverageTest {
         assertEquals(20, report.unrecordedSeconds());
         assertEquals(List.of(false, true, false, true, false),
                 report.blocks().stream().map(TimeCoverage.Block::recorded).toList());
-        assertEquals(List.of(10L, 30L, 25L, 5L, 5L, 5L),
+        assertEquals(List.of(10L, 15L, 25L, 15L, 5L, 5L, 5L),
                 report.rows().stream().map(TimeCoverage.Row::seconds).toList());
     }
 }

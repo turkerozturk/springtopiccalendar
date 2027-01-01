@@ -20,11 +20,7 @@ import java.util.OptionalLong;
 public class TimeCoverage {
     private final JdbcTemplate db;
 
-    record Span(Long entryId, String topic, long start, long end) {
-        Span through(long value) {
-            return new Span(entryId, topic, start, value);
-        }
-    }
+    record Span(Long entryId, String topic, long start, long end) {}
 
     public record Row(Long entryId, String topic, String start, String end, long seconds, long startMs, long endMs) {}
     public record Block(boolean recorded, double percent, String label, long startMs, long endMs) {}
@@ -75,16 +71,8 @@ public class TimeCoverage {
     }
 
     static Day summarize(List<Span> raw, long start, long end, DateTimeFormatter time) {
-        // Join consecutive stopwatch checkpoints for the same entry before preparing the table.
-        var activity = new ArrayList<Span>();
-        for (Span next : raw) {
-            Span previous = activity.isEmpty() ? null : activity.get(activity.size() - 1);
-            if (previous != null && previous.entryId().equals(next.entryId()) && next.start() <= previous.end()) {
-                activity.set(activity.size() - 1, previous.through(Math.max(previous.end(), next.end())));
-            } else {
-                activity.add(next);
-            }
-        }
+        // Each saved interval is independently selectable. Merge only for the coverage bar below.
+        var activity = new ArrayList<>(raw);
         activity.sort(Comparator.comparingLong(Span::start).thenComparing(Span::entryId));
         var table = new ArrayList<>(activity);
         var blocks = new ArrayList<Block>();
@@ -109,7 +97,7 @@ public class TimeCoverage {
         if (cursor < end) addGap(cursor, end, end - start, time, table, blocks);
         table.sort(Comparator.comparingLong(Span::start));
         return new Day(table.stream().map(span -> new Row(span.entryId(), span.topic(), label(span.start(), time),
-                label(span.end(), time), Math.round((span.end() - span.start()) / 1000.0), span.start(), span.end())).toList(),
+                label(span.end(), time), (span.end() - span.start()) / 1000, span.start(), span.end())).toList(),
                 List.copyOf(blocks), covered / 1000, (end - start - covered) / 1000);
     }
 

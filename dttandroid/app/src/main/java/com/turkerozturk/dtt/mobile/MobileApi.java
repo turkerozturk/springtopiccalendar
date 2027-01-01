@@ -81,6 +81,11 @@ final class MobileApi {
                 c.setReadTimeout(4000);
             }
             if (change != null) {
+                if ("apply".equals(path) && change.has("deviceCreatedAt")) {
+                    if (change.optLong("deviceCreatedAt") > 0)
+                        c.setRequestProperty("X-DTT-Device-Created-At", change.optString("deviceCreatedAt"));
+                    change.remove("deviceCreatedAt");
+                }
                 if ("ADD".equals(change.optString("kind"))) {
                     boolean check = !change.has("approvedOverlap")
                             || !change.optString("revision").equals(change.optString("approvedOverlap"));

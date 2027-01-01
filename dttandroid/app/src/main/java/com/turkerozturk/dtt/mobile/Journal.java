@@ -234,6 +234,9 @@ final class Journal {
             set(day, topic, row);
         }
         set(edit, "operation", UUID.randomUUID().toString());
+        // Freeze the time in the encrypted queue, never invent one on retry or after an upgrade.
+        if (!edit.has("deviceCreatedAt") && !"FILE".equals(edit.optString("kind")))
+            set(edit, "deviceCreatedAt", System.currentTimeMillis());
         row.optJSONArray("queue").put(edit);
         return row;
     }
@@ -291,7 +294,8 @@ final class Journal {
                 for (int n = 0; n < count(row); n++) {
                     var edit = row.optJSONArray("queue").optJSONObject(n);
                     if (!"FOOD".equals(edit.optString("kind"))) throw Issue.FOOD_SYNC.state();
-                    append(day, target, obj("kind", "FOOD", "note", edit.optString("note")));
+                    append(day, target, obj("kind", "FOOD", "note", edit.optString("note"),
+                            "deviceCreatedAt", edit.optLong("deviceCreatedAt")));
                 }
                 local[0] = true;
             } else {
@@ -353,8 +357,11 @@ final class Journal {
     void updateMeasurement(String date, String topic, String unit, String note) {
         JSONObject day = day(date), row = day.optJSONObject(topic);
         JSONArray queue = row.optJSONArray("queue");
-        if (queue.length() > (row.optBoolean("sent") ? 1 : 0)) queue.remove(queue.length() - 1);
         JSONObject edit = obj("kind", "SET", "measurement", unit, "note", note);
+        if (queue.length() > (row.optBoolean("sent") ? 1 : 0)) {
+            JSONObject previous = (JSONObject) queue.remove(queue.length() - 1);
+            set(edit, "deviceCreatedAt", previous.optLong("deviceCreatedAt"));
+        }
         if (queue.length() == 0 && base(row).optLong("id") == 0) set(edit, "status", 1);
         append(day, topic, edit);
         vault.put(prefix + date, day);
@@ -362,7 +369,7 @@ final class Journal {
 
     // Capture files already have immutable operation IDs in the encrypted vault.
     // Transfer their ownership without copying or decrypting large photos.
-    void enqueueCapture(String date, String selected, String note, JSONObject files) {
+    void enqueueCapture(String date, String selected, String note, JSONObject files, long capturedAt) {
         vault.atomic(() -> {
             String topic = canonical(selected);
             JSONObject day = day(date), row = day.optJSONObject(topic);
@@ -370,7 +377,7 @@ final class Journal {
             JSONObject current = view(row);
             if (Captures.join(current == null ? "" : current.optString("note"), note).length() > 65536)
                 throw Issue.FOOD_LENGTH.invalid();
-            row = append(day, topic, obj("kind", "APPEND", "note", note));
+            row = append(day, topic, obj("kind", "APPEND", "note", note, "deviceCreatedAt", capturedAt));
             for (String id : keys(files)) {
                 row.optJSONArray("queue").put(obj("kind", "FILE", "operation", id, "captureFile", true,
                         "filename", files.optJSONObject(id).optString("name")));

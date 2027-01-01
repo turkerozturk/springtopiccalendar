@@ -60,6 +60,21 @@ public class TimelineEditTest {
         assertFalse(bath.allowed(721));
         assertFalse(new TimelineEdit(report(710),0).canPair(1));
     }
+    @Test public void offlineTimestampUsesOptionalHeaderAndKeepsV1Body() throws Exception {
+        String id="abcdef0123456789abcdef0123456789";
+        try (var server=new okhttp3.mockwebserver.MockWebServer()) {
+            server.start(java.net.InetAddress.getByName("127.0.0.1"),0);
+            server.enqueue(new okhttp3.mockwebserver.MockResponse().setHeader("Content-Type","application/json").setBody("{}"));
+            var api=new MobileApi(obj("url","http://127.0.0.1:"+server.getPort(),"http",true,"database",id,"token",id));
+            api.apply(obj("kind","FOOD","note","a20","deviceCreatedAt",t),null,false);
+            var request=server.takeRequest();
+            assertEquals(Long.toString(t),request.getHeader("X-DTT-Device-Created-At"));
+            var body=parse(request.getBody().readUtf8());
+            assertFalse(body.has("deviceCreatedAt"));
+            assertEquals("a20",body.optString("note"));
+        }
+    }
+
     @Test public void singleAuthenticatedPostHasNoAutomaticConflictRetry() throws Exception {
         String id="abcdef0123456789abcdef0123456789";
         try (var server=new okhttp3.mockwebserver.MockWebServer()) {

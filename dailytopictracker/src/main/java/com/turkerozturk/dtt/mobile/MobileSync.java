@@ -192,6 +192,12 @@ public class MobileSync {
     @Transactional(rollbackFor = IOException.class)
     public Reply apply(String database, Change c, byte[] file, boolean checkOverlap, Long end,
                        boolean sharedIdle) throws IOException {
+        return apply(database, c, file, checkOverlap, end, sharedIdle, null);
+    }
+
+    @Transactional(rollbackFor = IOException.class)
+    public Reply apply(String database, Change c, byte[] file, boolean checkOverlap, Long end,
+                       boolean sharedIdle, Long createdAt) throws IOException {
         if (c == null || c.operation() == null || !c.operation().matches("[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}")
                 || c.topicId() <= 0 || c.revision() == null || c.kind() == null
                 || (file != null) != (c.kind() == Kind.FILE)) throw error(BAD_REQUEST);
@@ -278,9 +284,13 @@ public class MobileSync {
                     || file.length == 0) throw error(BAD_REQUEST);
             files.upload(AttachmentOwner.ENTRY, old.id(), c.filename(), null, file.length, new ByteArrayInputStream(file));
         } else {
+            // Only the first accepted insert establishes the device time. Keep v1 receipts unchanged.
+            Long stamp = createdAt != null && createdAt > 0 && createdAt <= System.currentTimeMillis() + 300_000L
+                    ? createdAt : null;
             long id = old.id() != 0 ? old.id() : db.queryForObject("""
-                    INSERT INTO entries(topic_id,date_millis_ymd,status) VALUES (?,?,0) RETURNING id
-                    """, Long.class, c.topicId(), start);
+                    INSERT INTO entries(topic_id,date_millis_ymd,status,device_created_at_ms)
+                    VALUES (?,?,0,?) RETURNING id
+                    """, Long.class, c.topicId(), start, stamp);
             if (c.kind() == Kind.ADD) {
                 db.update("UPDATE entries SET duration_seconds=?,duration_count=? WHERE id=?",
                         old.seconds() + c.seconds(), old.count() + 1, id);

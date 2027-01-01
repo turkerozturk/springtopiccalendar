@@ -159,4 +159,36 @@ class TimelineEditsTest {
         assertThrows(ResponseStatusException.class,()->change(SHIFT,part(1,0,720),part(2,720,780),-5));
         assertEquals(720L,credits.totals(1).durationSeconds());
     }
+
+    @Test void removeOnlyTheSelectedAdditionKeepsOtherRunsAndManualSeconds() {
+        db.update("UPDATE entries SET duration_seconds=745,duration_count=2 WHERE id=1");
+        assertThrows(ResponseStatusException.class,()->change(REMOVE,part(1,0,720),null,0));
+        assertThrows(ResponseStatusException.class,()->change(REMOVE,part(1,401,720),null,0));
+        Part selected=part(1,400,720);
+        change(REMOVE,selected,null,0);
+        assertEquals(new EntryTimeCredits.Totals(425L,1),credits.totals(1));
+        assertEquals(List.of(1L,2L),order());
+        assertEquals(t+400000,db.queryForObject("SELECT ended_at FROM entry_time_intervals WHERE entry_id=1",Long.class));
+        assertEquals("Keep",db.queryForObject("SELECT content FROM notes WHERE entry_id=1",String.class));
+        assertThrows(ResponseStatusException.class,()->change(REMOVE,selected,null,0));
+    }
+
+    @Test void transferToAnExactUntimedEntryPreservesStateAndRejectsStaleTargets() {
+        db.update("INSERT INTO entries(id,topic_id,date_millis_ymd,status) VALUES(33,3,?,2)",t);
+        db.update("INSERT INTO notes(entry_id,content) VALUES(33,'Video')");
+        var source=part(1,400,720);
+        assertThrows(ResponseStatusException.class,()->change(new Change(day,SPLIT,source,null,100,3L,true,34L)));
+        change(new Change(day,SPLIT,source,null,100,3L,true,33L));
+        assertEquals(620,credits.totals(1).durationSeconds());
+        assertEquals(100,credits.totals(33).durationSeconds());
+        assertEquals(t+620000,db.queryForObject("SELECT started_at FROM entry_time_intervals WHERE entry_id=33",Long.class));
+        assertEquals(2,db.queryForObject("SELECT status FROM entries WHERE id=33",Integer.class));
+        assertEquals("Video",db.queryForObject("SELECT content FROM notes WHERE entry_id=33",String.class));
+        assertThrows(ResponseStatusException.class,()->change(new Change(day,SPLIT,part(2,720,780),null,10,3L,false,33L)));
+        assertEquals(60,credits.totals(2).durationSeconds());
+        change(REMOVE,part(33,620,720),null,0);
+        change(new Change(day,FILL,part(0,620,720),null,35,3L,false,33L));
+        assertEquals(35,credits.totals(33).durationSeconds());
+        assertEquals(3,db.queryForObject("SELECT count(*) FROM entries",Integer.class));
+    }
 }

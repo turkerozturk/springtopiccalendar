@@ -111,8 +111,9 @@ public class MobileController {
                        @RequestHeader(value = "X-DTT-Check-Overlap", required = false) Boolean checkOverlap,
                        @RequestHeader(value = "X-DTT-Shared-Idle", defaultValue = "false") boolean sharedIdle,
                        @RequestHeader(value = "X-DTT-Interval-End", required = false) Long end,
+                       @RequestHeader(value = "X-DTT-Device-Created-At", required = false) Long createdAt,
                        @RequestBody Change change) throws IOException {
-        return sync.apply(database, change, null, checkOverlap != null ? checkOverlap : sharedIdle, end, sharedIdle);
+        return sync.apply(database, change, null, checkOverlap != null ? checkOverlap : sharedIdle, end, sharedIdle, createdAt);
     }
 
     private int limit() { return Math.min(8, attachments.limitMiB()); }

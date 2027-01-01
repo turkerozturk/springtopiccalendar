@@ -147,9 +147,11 @@ final class Captures {
                     .thenComparingInt(row -> row.optInt("sequence")));
             String target = topic == null ? j.draft(newName) : j.canonical(topic);
             Map<String,StringBuilder> notes = new LinkedHashMap<>();
+            Map<String,Long> first = new LinkedHashMap<>();
             Map<String,JSONObject> files = new LinkedHashMap<>();
             for (JSONObject row : rows) {
                 String stamp = row.optString("stamp"), date = stamp.substring(0,10);
+                first.putIfAbsent(date, row.optLong("at"));
                 StringBuilder note = notes.computeIfAbsent(date, k -> new StringBuilder());
                 if (note.length() > 0) note.append("\n\n");
                 note.append(join(join(stamp, row.optString("gps")), row.optString("text")));
@@ -162,7 +164,7 @@ final class Captures {
                 }
             }
             for (String date : notes.keySet())
-                j.enqueueCapture(date, target, notes.get(date).toString(), files.get(date));
+                j.enqueueCapture(date, target, notes.get(date).toString(), files.get(date), first.get(date));
             for (JSONObject row : rows) j.vault.put(prefix + row.optString("id"), null);
         });
     }

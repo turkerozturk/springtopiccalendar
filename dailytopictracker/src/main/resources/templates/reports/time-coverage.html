@@ -8,7 +8,7 @@
     <link rel="stylesheet" th:href="@{/webjars/font-awesome/css/all.min.css}">
     <script defer th:src="@{/webjars/bootstrap/js/bootstrap.bundle.min.js}"></script>
     <link rel="stylesheet" th:href="@{/css/topic-overview.css(v=3)}">
-    <link rel="stylesheet" th:href="@{/css/coverage-table.css}">
+    <link rel="stylesheet" th:href="@{/css/coverage-table.css(v=2)}">
     <style>
         .coverage-bar { display: flex; height: 1.75rem; overflow: hidden; background: var(--bs-secondary-bg); }
         .coverage-bar > * { background: var(--bs-secondary-bg); }
@@ -20,7 +20,7 @@
         #time-adjust::backdrop { background:#061c2780; }
         #time-adjust [data-choice] { text-align:left; white-space:normal; overflow-wrap:anywhere; }
         #time-adjust [data-readout] { font-variant-numeric:tabular-nums; }
-        #time-adjust [data-steps] { display:grid; grid-template-columns:repeat(4,1fr); gap:.35rem; }
+        #time-adjust [data-steps], #time-adjust [data-take-steps] { display:grid; grid-template-columns:repeat(4,1fr); gap:.35rem; }
         #time-adjust .btn { min-height:2.5rem; }
         tr[data-gap-start]:hover > td { background-color: var(--bs-primary-bg-subtle); }
         tr:target > td { background-color: var(--bs-success-bg-subtle); }
@@ -123,18 +123,29 @@
                 th:data-point="${row.point() ? 'true' : null}" th:data-topic="${row.topicId()}" th:data-category="${row.categoryId()}"
                 th:data-coverage-id="${row.entryId()}" th:data-time-start="${row.startMs()}" th:data-time-end="${row.endMs()}">
                 <td class="font-monospace">
-                    <span th:if="${row.point()}" class="cv-dot" th:title="#{cv.added}" th:aria-label="#{cv.added}"></span>
+                    <small class="cv-outside" th:if="${row.point() and row.startMs()==null}"
+                           th:text="${row.start()!=null} ? #{cv.outside} : #{cv.undated}"></small>
+                    <span th:if="${row.point()}" class="cv-dot" th:title="${row.device()} ? #{cv.device} : #{cv.added}"></span>
                     <span data-start-label th:text="${row.start()} ?: #{cv.unknown}"></span>
                 </td>
                 <td class="font-monospace" th:text="${row.end() ?: '—'}"></td>
                 <td class="font-monospace" th:text="${@durationDisplay.format(row.seconds())}"></td>
                 <td>
                     <div class="cv-entry" th:if="${row.entryId() != null}">
-                        <a th:href="@{/entries/edit/{id}(id=${row.entryId()})}" th:text="${row.topic()}"></a>
-                        <button type="button" th:unless="${row.point()}" class="btn btn-sm btn-outline-primary"
+                        <div class="cv-name">
+                            <a th:href="@{/entries/edit/{id}(id=${row.entryId()})}" th:text="${row.topic()}"></a>
+                            <small th:if="${row.device()}" class="d-block text-body-secondary">
+                                <i class="fa-solid fa-mobile-screen-button" aria-hidden="true"></i>
+                                <span th:text="#{cv.device}"></span>
+                                <span th:if="${row.synced()!=null}" th:text="| · #{cv.synced} ${row.synced()}|"></span>
+                            </small>
+                            <small th:if="${row.point() and !row.device() and row.startMs()==null and row.start()!=null}"
+                                   class="d-block text-body-secondary" th:text="#{cv.added}"></small>
+                        </div>
+                        <button type="button" class="btn btn-sm btn-outline-primary"
                                 data-adjust aria-haspopup="dialog" th:text="#{cv.adjust}">Adjust</button>
                         <button type="button" class="btn btn-sm btn-outline-secondary"
-                                th:data-split-entry="${row.entryId()}" th:data-run-start="${row.point() ? null : row.startMs()}"
+                                th:data-split-entry="${row.entryId()}" th:data-run-start="${row.point() ? null : row.startMs()}" th:data-run-end="${row.endMs()}"
                                 aria-haspopup="dialog" data-reload-split th:text="#{cv.split}">Split entry</button>
                         <button type="button" class="btn btn-sm btn-outline-secondary" data-cv-category
                                 th:title="#{cv.move}" aria-haspopup="dialog">
@@ -187,10 +198,35 @@
 <dialog id="time-adjust" class="border rounded-3 shadow p-3" aria-labelledby="adjust-title"
         th:data-url="@{/reports/time/coverage/change}" th:data-zone="${zone}">
     <div class="d-flex justify-content-between align-items-center">
-        <h2 class="h5 mb-0" id="adjust-title">Adjust timeline</h2>
+        <h2 class="h5 mb-0" id="adjust-title" th:text="#{cv.adjust}">Adjust timeline</h2>
         <button type="button" class="btn-close" data-cancel aria-label="Close"></button>
     </div>
-    <p class="small text-body-secondary mb-2">Choose the row above or below. + gives time to the highlighted row. − gives it back.</p>
+    <div data-take hidden th:data-gap-label="#{cv.gap}" th:data-empty-label="#{cv.noSource}" th:data-remaining="#{cv.remaining}">
+        <strong class="d-block mb-2 text-break" data-target></strong>
+        <label class="d-block"><span th:text="#{cv.take}"></span>
+            <select class="form-select" data-source></select>
+        </label>
+        <div data-origin class="small text-body-secondary text-break mt-1"></div>
+        <div class="d-flex gap-3 my-2 flex-wrap">
+            <label><input type="radio" name="edge" data-head> <span th:text="#{cv.head}"></span></label>
+            <label><input type="radio" name="edge" data-tail checked> <span th:text="#{cv.tail}"></span></label>
+        </div>
+        <div class="d-flex align-items-center gap-2">
+            <label for="take-min" th:text="#{cv.minutes}"></label>
+            <input type="number" min="0" max="1560" step="1" id="take-min" class="form-control" data-min value="0">
+            <label for="take-sec" th:text="#{cv.seconds}"></label>
+            <input type="number" min="0" max="59" step="1" id="take-sec" class="form-control" data-sec value="0">
+        </div>
+        <div class="my-2" data-take-steps></div>
+        <div class="d-flex flex-wrap gap-2 mb-2">
+            <button type="button" class="btn btn-outline-primary" data-all th:text="#{cv.all}"></button>
+            <button type="button" class="btn btn-outline-secondary" data-clear th:text="#{cv.clearAmount}"></button>
+        </div>
+        <div class="bg-success-subtle text-success-emphasis rounded p-2 text-break" data-preview aria-live="polite"></div>
+    </div>
+    <div data-normal th:data-up="#{cv.up}" th:data-down="#{cv.down}" th:data-reverse="#{cv.reverse}"
+         th:data-no-pair="#{cv.noPair}" th:data-unchanged="#{cv.unchanged}" th:data-confirm-all="#{cv.confirmAll}">
+    <p class="small text-body-secondary mb-2" th:text="#{cv.shift}"></p>
     <div class="d-grid gap-2" data-readout>
         <button type="button" class="btn" data-choice="-1"></button>
         <div class="bg-success-subtle text-success-emphasis rounded p-2 text-break fw-semibold" data-current></div>
@@ -199,17 +235,26 @@
     <div data-pair>
         <div class="my-2" data-steps></div>
         <div class="d-flex flex-wrap gap-2">
-            <button type="button" class="btn btn-outline-success" data-fill>Use full gap</button>
+            <button type="button" class="btn btn-outline-success" data-fill th:text="#{cv.fill}">Use full gap</button>
             <button type="button" class="btn btn-outline-primary" data-swap></button>
-            <button type="button" class="btn btn-outline-secondary" data-undo>Undo preview</button>
+            <button type="button" class="btn btn-outline-secondary" data-undo th:text="#{cv.undo}">Undo preview</button>
         </div>
     </div>
     <p class="small mt-2 mb-0" data-info aria-live="polite"></p>
+    <div data-single class="border-top mt-3 pt-2">
+        <label class="d-block small mb-1" for="remove-run" th:text="#{cv.single}"></label>
+        <div class="d-flex gap-2 align-items-center">
+            <select id="remove-run" class="form-select form-select-sm" data-run></select>
+            <button type="button" class="btn btn-outline-danger btn-sm" data-remove th:text="#{cv.remove}"
+                    th:data-confirm="#{cv.confirmRemove}"></button>
+        </div>
+    </div>
+    </div>
     <p class="text-danger small mt-2 mb-0" role="alert" data-error></p>
     <div class="d-flex flex-wrap gap-2 mt-3">
-        <button type="button" class="btn btn-outline-danger me-auto" data-reset>Reset all entry time</button>
-        <button type="button" class="btn btn-outline-secondary" data-cancel>Cancel</button>
-        <button type="button" class="btn btn-primary" data-save>Save</button>
+        <button type="button" class="btn btn-outline-danger me-auto" data-reset th:text="#{cv.resetAll}">Reset all entry time</button>
+        <button type="button" class="btn btn-outline-secondary" data-cancel th:text="#{cv.cancel}">Cancel</button>
+        <button type="button" class="btn btn-primary" data-save th:text="#{cv.save}">Save</button>
     </div>
 </dialog>
 <th:block th:replace="~{fragments/topic-action-dialog :: dialog}"></th:block>
@@ -231,7 +276,7 @@
 </dialog>
 <script id="timeline-data" type="application/json" th:inline="javascript">[[${snapshots}]]</script>
 <script defer th:src="@{/js/time-coverage.js(v=2)}"></script>
-<script defer th:src="@{/js/timeline.js(v=2)}"></script>
-<script defer th:src="@{/js/coverage-table.js}"></script>
+<script defer th:src="@{/js/timeline.js(v=3)}"></script>
+<script defer th:src="@{/js/coverage-table.js(v=2)}"></script>
 </body>
 </html>

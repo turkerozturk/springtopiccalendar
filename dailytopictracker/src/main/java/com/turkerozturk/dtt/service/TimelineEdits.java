@@ -24,14 +24,19 @@ public class TimelineEdits {
     private final IdleClock idle;
     private final TopicService topics;
 
-    public enum Action { SHIFT, SWAP, RESET, FILL, SPLIT }
+    public enum Action { SHIFT, SWAP, RESET, REMOVE, FILL, SPLIT }
     public record Basis(long topicId, long seconds, long count, List<List<Long>> intervals) {}
     public record Part(Long id, long start, long end, Basis basis) {
         boolean gap() { return id == null; }
         long length() { return end - start; }
     }
     // SHIFT is signed. Positive seconds move the shared boundary to the right.
-    public record Change(LocalDate date, Action action, Part left, Part right, long seconds, Long topicId, boolean tail) {}
+    public record Change(LocalDate date, Action action, Part left, Part right, long seconds, Long topicId,
+                         boolean tail, Long targetEntryId) {
+        public Change(LocalDate date, Action action, Part left, Part right, long seconds, Long topicId, boolean tail) {
+            this(date, action, left, right, seconds, topicId, tail, null);
+        }
+    }
     private record Run(long key, long start, long end, boolean parallel) {}
     private record Window(Part part, List<Run> runs) {
         boolean parallel() { return !runs.isEmpty() && runs.get(0).parallel(); }
@@ -118,6 +123,20 @@ public class TimelineEdits {
             db.update("UPDATE entries SET duration_seconds=NULL,duration_count=0 WHERE id=?",a.id());
             return;
         }
+        if (action==Action.REMOVE) {
+            // A clipped day, duplicate span or a range spanning multiple additions must never erase extra time.
+            if (a.gap() || left.runs().size()!=1) throw invalid();
+            long debit=a.length()/1000;
+            if (debit>a.basis().seconds()) throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "The saved total is shorter than this interval. Check the entry time first.");
+            long remaining=a.basis().seconds()-debit;
+            db.update("DELETE FROM entry_time_intervals WHERE id=?",left.runs().get(0).key());
+            // A split can leave several fragments of one addition. Keep its last count while time remains.
+            long count=a.basis().count();
+            if (count>=a.basis().intervals().size() && (count>1 || remaining==0)) count--;
+            db.update("UPDATE entries SET duration_seconds=?,duration_count=? WHERE id=?",remaining,count,a.id());
+            return;
+        }
         var right=pair ? check(b,start,end,false) : null;
         if (pair && (a.end()!=b.start() || Objects.equals(a.id(),b.id()))) throw invalid();
         long through=pair ? b.end() : a.end();
@@ -147,6 +166,20 @@ public class TimelineEdits {
         } else {
             if ((action==Action.FILL)!=a.gap() || change.seconds()<=0 || change.seconds()>a.length()/1000
                     || change.topicId()==null || change.topicId()<=0) throw invalid();
+            // The web point picker names a specific existing entry, even if a topic has
+            // duplicate entries on this date. Never silently create a replacement after a move.
+            Long targetId=change.targetEntryId();
+            if (targetId!=null) {
+                long midnight=change.date().atStartOfDay(period.zone()).toInstant().toEpochMilli();
+                long tomorrow=change.date().plusDays(1).atStartOfDay(period.zone()).toInstant().toEpochMilli();
+                if (db.queryForObject("""
+                        SELECT count(*) FROM entries e WHERE e.id=? AND e.topic_id=?
+                        AND e.date_millis_ymd>=? AND e.date_millis_ymd<?
+                        AND coalesce(e.duration_seconds,0)=0
+                        AND NOT EXISTS (SELECT 1 FROM entry_time_intervals i WHERE i.entry_id=e.id)
+                        """,Integer.class,targetId,change.topicId(),midnight,tomorrow)!=1) throw stale();
+                stopped(targetId);
+            }
             long amount=change.seconds();
             long length=amount==a.length()/1000 ? a.length() : amount*1000;
             long from=change.tail() ? a.end()-length : a.start();
@@ -157,8 +190,9 @@ public class TimelineEdits {
                 replace(left,change.tail()?a.start():to,change.tail()?from:a.end(),-amount);
             }
             if (db.queryForObject("SELECT count(*) FROM topics WHERE id=?",Integer.class,change.topicId())!=1) throw stale();
-            var target=credits.dayEntry(change.topicId(),change.date(),period.zone(),false);
-            stopped(target.id());
+            var target=targetId==null ? credits.dayEntry(change.topicId(),change.date(),period.zone(),false)
+                    : new EntryTimeCredits.DayEntry(targetId,false);
+            if (targetId==null) stopped(target.id());
             credits.creditShare(target.id(),amount,List.of(new Interval(from,to,left.parallel())));
             if (target.created()) topics.updateTopicStatus(change.topicId());
         }

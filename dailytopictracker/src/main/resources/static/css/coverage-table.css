@@ -21,7 +21,7 @@
 #cv-table td:nth-child(-n+3) { white-space:nowrap; font-size:.9rem }
 #cv-table th:nth-child(-n+3) { width:1%; white-space:nowrap; padding-right:1rem }
 #cv-table .cv-entry { display:flex; flex-wrap:wrap; align-items:center; gap:.3rem; overflow-wrap:anywhere }
-#cv-table .cv-entry>a { flex:1 0 min(100%,10rem); padding-right:.5rem }
+#cv-table .cv-name { flex:1 0 min(100%,10rem); padding-right:.5rem }
 #cv-table .cv-entry button { padding:.14rem .4rem; max-width:100%; overflow-wrap:anywhere }
 #cv-table [data-cv-category] { color:var(--bs-body-color); background:var(--bs-tertiary-bg); border-color:var(--bs-border-color) }
 #cv-table [data-cv-category]:hover { background:var(--bs-secondary-bg) }
@@ -39,5 +39,11 @@
     #cv-table td:nth-child(-n+3) { white-space:normal; font-size:.83rem; border-bottom:0 }
     #cv-table td:nth-child(3) { text-align:right; font-weight:600 }
     #cv-table td:nth-child(n+4) { grid-column:1/-1; border-bottom:0; width:100% }
-    #cv-table .cv-entry>a { flex-basis:100% }
+    #cv-table .cv-name { flex-basis:100% }
 }
+#cv-table .cv-outside { display:block; color:var(--bs-secondary-color); font: .78rem var(--bs-body-font-family) }
+#cv-table tr.cv-first-outside td { border-top:2px solid var(--bs-border-color) }
+#cv-table .cv-name small { font-size:.77rem }
+#time-adjust select, #time-adjust input[type=number] { min-width:0 }
+#time-adjust [data-remove] { flex-shrink:0; max-width:42% }
+#time-adjust [data-preview] { white-space:pre-line; font-variant-numeric:tabular-nums }

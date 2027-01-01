@@ -45,6 +45,27 @@ class CoverageTableTest {
     }
 
     @Test
+    void upgradePreservesOldAuditAndAdjacentIdleTimes(@TempDir Path dir) {
+        var source = new SQLiteDataSource();
+        source.setUrl("jdbc:sqlite:" + dir.resolve("before.db"));
+        Flyway.configure().dataSource(source).target("65").load().migrate();
+        db = new JdbcTemplate(source);
+        db.update("INSERT INTO category_groups(id,name,priority,background_color) VALUES(1,'Group',0,'#ffffff')");
+        db.update("INSERT INTO categories(id,name,category_group_number) VALUES(1,'Ev',1)");
+        entry(1, 1223, start);
+        entry(2, 0, start + 80000);
+        db.update("INSERT INTO entry_time_intervals(entry_id,started_at,ended_at) VALUES(1,?,?),(1,?,?)",
+                start, start+900000, start+900000, start+1223000);
+        Flyway.configure().dataSource(source).load().migrate();
+        var upgraded = new CoverageTable(db, new TopicTagService(new NamedParameterJdbcTemplate(db), "tr"));
+        var rows = upgraded.rows(date, day, new TimeCoverage(db).report(date, day));
+        assertEquals(900, rows.get(0).seconds());
+        assertEquals("04:01:20", rows.get(1).start());
+        assertFalse(rows.get(1).device());
+        assertEquals(323, rows.get(2).seconds());
+    }
+
+    @Test
     void pointsUseInsertionAndNeverCutAnIntervalOrGap() {
         entry(1, 60, start);
         db.update("INSERT INTO entry_time_intervals(entry_id,started_at,ended_at) VALUES(1,?,?)",
@@ -96,5 +117,21 @@ class CoverageTableTest {
         assertEquals(2L, rows.get(1).categoryId());
         assertEquals(1L, rows.get(2).categoryId());
         assertEquals(List.of("Ev", "şarj"), rows.get(1).tags());
+    }
+
+    @Test void deviceTimeWinsOverNextDaySyncUntilTheEntryGetsClockTime() {
+        entry(1, 0, day.start(date.plusDays(1)));
+        db.update("UPDATE entries SET device_created_at_ms=? WHERE id=1",start+10000);
+        var coverage = new TimeCoverage(db);
+        var point = table.rows(date, day, coverage.report(date, day)).get(1);
+        assertTrue(point.device());
+        assertEquals("04:00:10", point.start());
+        assertEquals("2026-12-31 04:00:00", point.synced());
+        db.update("INSERT INTO entry_time_intervals(entry_id,started_at,ended_at) VALUES(1,?,?)",start,start+60000);
+        db.update("UPDATE entries SET duration_seconds=60 WHERE id=1");
+        var rows = table.rows(date, day, coverage.report(date, day));
+        assertEquals(2, rows.size());
+        assertFalse(rows.get(0).point());
+        assertEquals(60, rows.get(0).seconds());
     }
 }

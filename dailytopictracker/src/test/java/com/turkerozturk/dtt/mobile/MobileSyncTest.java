@@ -605,4 +605,18 @@ class MobileSyncTest {
                 1, "Note", 20L, null, null), true, null).applied());
         assertEquals(START + 2250, clock.state().since());
     }
+
+    @Test void offlineCreationTimeIsKeptSeparatelyFromTheAuditAndCannotBeReplaced() throws IOException {
+        var request = new Change(UUID.randomUUID().toString(), 1, DAY, "new", Kind.SET,
+                1, "Lunch", null, null, null);
+        var saved = service.apply(id, request, null, false, null, false, START + 1234);
+        assertTrue(saved.applied());
+        assertTrue(service.apply(id, request, null, false, null, false, START + 5678).applied());
+        var edit = new Change(UUID.randomUUID().toString(), 1, DAY, saved.revision(), Kind.SET,
+                2, "Edited", null, null, null);
+        assertTrue(service.apply(id, edit, null, false, null, false, START + 6789).applied());
+        assertEquals(START + 1234, db.queryForObject("SELECT device_created_at_ms FROM entries",Long.class));
+        assertTrue(db.queryForObject("SELECT occurred_at_ms FROM entries_audit WHERE operation='INSERT' AND subject='ENTRY'",
+                Long.class) > START + 86400000);
+    }
 }

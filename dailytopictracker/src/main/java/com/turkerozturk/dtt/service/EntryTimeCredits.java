@@ -152,7 +152,21 @@ public class EntryTimeCredits {
 
     private void saveCredit(long id, DayCredit credit, String stopwatch) {
         add(id, credit.seconds, stopwatch);
-        storeIntervals(id, credit.intervals);
+        if (stopwatch == null) {
+            storeIntervals(id, credit.intervals);
+            return;
+        }
+        // A checkpoint is not another time addition. Never join two distinct idle claims or runs.
+        for (Interval span : credit.intervals) {
+            int extended = db.update("""
+                    UPDATE entry_time_intervals SET ended_at=?
+                    WHERE entry_id=? AND stopwatch_run=? AND ended_at=? AND parallel=?
+                    """, span.end(), id, stopwatch, span.start(), span.parallel());
+            if (extended == 0) db.update("""
+                    INSERT INTO entry_time_intervals(entry_id,started_at,ended_at,parallel,stopwatch_run)
+                    VALUES(?,?,?,?,?)
+                    """, id, span.start(), span.end(), span.parallel(), stopwatch);
+        }
     }
 
     void creditShare(long id, long seconds, List<Interval> intervals) {

@@ -80,7 +80,7 @@ final class DayReport {
         long known = 0;
         Span merged = null;
         for (Span s : raw) {
-            if (merged != null && merged.to >= s.from) merged = new Span(id,merged.from,Math.max(merged.to,s.to));
+            if (merged != null && merged.to > s.from) merged = new Span(id,merged.from,Math.max(merged.to,s.to));
             else {
                 if (merged != null) all.add(merged);
                 merged = s;

@@ -18,8 +18,10 @@ public class CoverageTable {
 
     public record Category(long id, String groupName, String name) {}
     public record Row(Long entryId, Long topicId, String topic, Long categoryId, List<String> tags,
-                      String start, String end, long seconds, Long startMs, Long endMs, boolean point) {}
-    private record Entry(long id, long topicId, String name, Long categoryId, Long inserted) {}
+                      String start, String end, long seconds, Long startMs, Long endMs, boolean point, boolean device, String synced) {}
+    private record Entry(long id, long topicId, String name, Long categoryId, Long serverTime, Long deviceTime) {
+        Long inserted() { return deviceTime != null ? deviceTime : serverTime; }
+    }
 
     public List<Category> categories() {
         return db.query("""
@@ -54,11 +56,12 @@ public class CoverageTable {
                 SELECT e.id, t.id, t.name, t.category_id, CASE WHEN s.point=1 THEN
                     (SELECT a.occurred_at_ms FROM entries_audit a WHERE a.entry_id=e.id
                      AND a.operation='INSERT' AND a.subject='ENTRY' ORDER BY a.id DESC LIMIT 1)
-                    END
+                    END, e.device_created_at_ms
                 FROM selected s JOIN entries e ON e.id=s.id JOIN topics t ON t.id=e.topic_id
                 ORDER BY e.id
                 """, (rs,i) -> new Entry(rs.getLong(1),rs.getLong(2),rs.getString(3),
-                rs.getObject(4)==null ? null : rs.getLong(4),rs.getObject(5)==null ? null : rs.getLong(5)),
+                rs.getObject(4)==null ? null : rs.getLong(4),rs.getObject(5)==null ? null : rs.getLong(5),
+                rs.getObject(6)==null ? null : rs.getLong(6)),
                 ids.toString(), date.atStartOfDay(day.zone()).toInstant().toEpochMilli(),
                 date.plusDays(1).atStartOfDay(day.zone()).toInstant().toEpochMilli());
 
@@ -70,7 +73,7 @@ public class CoverageTable {
             Entry e = byId.get(row.entryId());
             table.add(new Row(row.entryId(),e==null ? null : e.topicId(),row.topic(),e==null ? null : e.categoryId(),
                     e==null ? List.of() : assigned.getOrDefault(e.topicId(), List.of()),
-                    row.start(),row.end(),row.seconds(),row.startMs(),row.endMs(),false));
+                    row.start(),row.end(),row.seconds(),row.startMs(),row.endMs(),false,false,null));
         }
         ids.forEach(byId::remove);
         var time = DateTimeFormatter.ofPattern(end-start==86400000L ? "HH:mm:ss" : "HH:mm:ss XXX",Locale.ROOT)
@@ -85,7 +88,8 @@ public class CoverageTable {
             boolean onBar = ms!=null && ms>=start && ms<end;
             String label = ms==null ? null : (onBar ? time : full).format(Instant.ofEpochMilli(ms));
             table.add(new Row(e.id(),e.topicId(),e.name(),e.categoryId(),assigned.getOrDefault(e.topicId(),List.of()),
-                    label,null,0,onBar ? ms : null,null,true));
+                    label,null,0,onBar ? ms : null,null,true,e.deviceTime()!=null,
+                    e.deviceTime()!=null && e.serverTime()!=null ? full.format(Instant.ofEpochMilli(e.serverTime())) : null));
         }
         table.sort(Comparator.comparing(Row::startMs,Comparator.nullsLast(Comparator.naturalOrder())));
         return table;

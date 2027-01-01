@@ -28,6 +28,16 @@ public class DayReportTest {
                 "reports",obj("tags",obj("1",array("b","a"),"2",array("b")),"goals",goals)));
     }
 
+    @Test public void adjacentClaimsRemainIndividuallySelectable() {
+        journal.acceptDay(DATE,array(obj("id",9,"topicId",1,"revision","r","seconds",60,
+                "intervals",array(array(T,T+60000)))));
+        journal.edit(DATE,"1","r",obj("kind","ADD","seconds",20,"start",T+60000));
+        var report = new DayReport(DATE,journal.day(DATE),catalog(array()),ZONE,T+80000);
+        assertEquals(2, report.timeline.size());
+        assertEquals(T+60000, report.timeline.get(1).from);
+        assertEquals(80000, report.recordedMs);
+    }
+
     @Test public void overlappingIntervalsQueuedAddsAndUntimedMinutesStayDistinct() {
         journal.acceptDay(DATE,array(obj("id",9,"topicId",1,"revision","r","seconds",65,
                 "intervals",array(array(T-5000,T+60000)))));

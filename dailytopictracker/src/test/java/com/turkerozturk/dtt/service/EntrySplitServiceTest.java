@@ -85,7 +85,7 @@ class EntrySplitServiceTest {
         assertEquals(25, result.durationSeconds());
         assertEquals(2, result.durationCount());
         assertEquals(List.of(span(0, 10000), span(105000, 120321)), service.source(1).basis().intervals());
-        assertEquals(List.of(span(10000, 60000), span(90000, 95000)), service.source(2).basis().intervals());
+        assertEquals(List.of(span(10000, 20000), span(20000, 60000), span(90000, 95000)), service.source(2).basis().intervals());
         assertEquals(new EntryTimeCredits.Totals(62L, 5), credits.totals(2));
         assertEquals(new EntryTimeCredits.Totals(null, 0), credits.totals(3));
         assertEquals(new EntryTimeCredits.Totals(10L, 1), credits.totals(4));
@@ -98,7 +98,7 @@ class EntrySplitServiceTest {
 
     @Test
     void selectedRunAndLastFractionMoveExactlyWithoutDeletingGeneralEntry() {
-        split(service.source(1).basis(), 1, 0, part(3, 30));
+        split(service.source(1).basis(), 2, 0, part(3, 30));
         assertEquals(List.of(span(90000, 120321)), service.source(3).basis().intervals());
         split(service.source(1).basis(), -1, 0, part(3, 60));
         assertEquals(0, credits.totals(1).durationSeconds());
@@ -122,7 +122,7 @@ class EntrySplitServiceTest {
     @Test
     void overdrawSelfDuplicateOrActiveTargetRollBackTheWholeBatch() {
         var basis = service.source(1).basis();
-        assertThrows(ResponseStatusException.class, () -> split(basis, 1, 5, part(3, 26)));
+        assertThrows(ResponseStatusException.class, () -> split(basis, 2, 5, part(3, 26)));
         assertThrows(ResponseStatusException.class, () -> split(basis, -1, 0, part(3, 2), part(1, 0)));
         assertThrows(ResponseStatusException.class, () -> split(basis, -1, 0, part(3, 1), part(3, 2)));
         assertThrows(ResponseStatusException.class, () -> split(basis, -1, 0, part(2, -1)));
