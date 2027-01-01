@@ -650,6 +650,9 @@
     <string name="r_retry">Rutinler aktarılamadı. Konu listesini kontrol edip tekrar deneyin.</string>
     <string name="stat_title">İstatistikler</string>
     <string name="stat_tags">Etiketlere göre süre</string>
+    <string name="stat_summary">Dönem özeti</string>
+    <string name="stat_periods">Dönem hedefleri</string>
+    <string name="stat_goals_online">Web · Sunucudaki kayıtları gösterir. Bekleyen değişiklikleri önce senkronize edin.</string>
     <string name="stat_goals">Günlük hedefler</string>
     <string name="stat_coverage">Zaman kapsamı</string>
     <string name="stat_source">Cihazdaki kayıtlar · %1$d bekleyen değişiklik · %2$d çakışma</string>

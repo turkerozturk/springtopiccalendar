@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{goals/index :: head(${period} ? #{gp.periods} : #{gp.summary})}"></head>
+<body class="goals-page">
+<main class="container py-3 pb-5" data-goal-report>
+    <div th:replace="~{fragments/fragnavigation :: fragnavigation}"></div>
+    <header class="d-flex align-items-center flex-wrap gap-2 mb-3">
+        <h1 class="h3 me-auto mb-0" th:text="${period} ? #{gp.periods} : #{gp.summary}"></h1>
+        <a class="btn btn-primary btn-sm" th:href="@{/goals/new(date=${day},period=${period})}">
+            + <span th:text="${period} ? #{gp.new} : #{gp.newDaily}"></span>
+        </a>
+    </header>
+    <nav th:replace="~{goals/tabs :: tabs(${period} ? 'periods' : 'summary')}"></nav>
+    <div th:if="${periodSaved}" class="alert alert-success py-2" th:text="#{gp.saved}"></div>
+    <div th:if="${periodDeleted}" class="alert alert-success py-2" th:text="#{gp.deleted}"></div>
+    <section class="goal-toolbar mb-3">
+        <form th:if="${period}" class="d-flex flex-wrap align-items-center gap-2" method="get" th:action="@{/goals/periods}">
+            <label for="focus-day" th:text="#{gp.active}"></label>
+            <input id="focus-day" name="date" type="date" class="form-control form-control-sm w-auto"
+                   th:value="${day}" required min="0001-01-01" max="9999-12-31" data-goal-date>
+            <a class="btn btn-sm btn-outline-primary" th:href="@{/goals/periods}" th:text="#{gp.today}"></a>
+            <noscript><button type="submit" th:text="#{gp.apply}"></button></noscript>
+        </form>
+        <div th:unless="${period}" class="d-flex flex-wrap align-items-center gap-2">
+            <div class="btn-group btn-group-sm">
+                <a th:if="${previous != null}" class="btn btn-outline-secondary" rel="prev" th:aria-label="#{gp.previous}"
+                   th:href="${span == 'custom'} ? @{/goals/summary(from=${previous.from()},through=${previous.through()})} : @{/goals/summary(span=${span},date=${previous.from()})}">‹</a>
+                <a th:each="key : ${ {'week','month'} }" class="btn btn-outline-primary" th:classappend="${span == key} ? 'active'"
+                   th:href="@{/goals/summary(date=${day},span=${key})}" th:text="#{${'gp.'+key}}"></a>
+                <a th:if="${next != null}" class="btn btn-outline-secondary" rel="next" th:aria-label="#{gp.next}"
+                   th:href="${span == 'custom'} ? @{/goals/summary(from=${next.from()},through=${next.through()})} : @{/goals/summary(span=${span},date=${next.from()})}">›</a>
+            </div>
+            <a class="btn btn-sm btn-outline-secondary" th:href="@{/goals/summary(span=${span == 'month' ? 'month' : 'week'})}" th:text="#{gp.today}"></a>
+            <form class="d-flex align-items-center flex-wrap gap-1 ms-sm-auto" method="get" th:action="@{/goals/summary}">
+                <input class="form-control form-control-sm w-auto" type="date" name="from" th:value="${from}"
+                       min="0001-01-01" max="9999-12-31" required th:aria-label="#{gp.from}">
+                <span>–</span>
+                <input class="form-control form-control-sm w-auto" type="date" name="through" th:value="${through}"
+                       min="0001-01-01" max="9999-12-31" required th:aria-label="#{gp.through}">
+                <button class="btn btn-primary btn-sm" type="submit" th:text="#{gp.apply}"></button>
+            </form>
+        </div>
+        <p class="small text-body-secondary mb-0 mt-2" th:text="${period} ? #{gp.hint} : #{gp.summaryHint}"></p>
+    </section>
+    <p th:if="${rangeError}" role="alert" class="alert alert-danger" th:text="#{gp.invalid}"></p>
+    <th:block th:if="${report != null}">
+        <div th:if="${report.cards().isEmpty()}" class="goal-box mb-3 text-center" th:text="#{gp.none}"></div>
+        <div th:unless="${report.cards().isEmpty()}" class="goal-stats d-flex flex-wrap gap-3 mb-2">
+            <span><strong th:text="|${report.earned()} / ${report.cards().size()}|"></strong> <span th:text="#{gp.achieved}"></span></span>
+            <span class="text-danger" th:if="${report.over()>0}" th:text="|#{gp.OVER} · ${report.over()}|"></span>
+        </div>
+        <article th:each="c : ${report.cards()}" th:with="g=${c.goal()},w=${c.window()}" class="goal-box mb-3"
+                 th:id="|goal-${g.id()}|" th:data-state="${c.state().name()}">
+            <div class="d-flex flex-wrap align-items-start gap-2">
+                <div class="me-auto goal-heading">
+                    <h2 class="h5 mb-1" th:text="${g.name()}"></h2>
+                    <div class="small text-body-secondary" th:if="${c.scope()!=null}" th:text="|#{${c.scopeKey()}} · ${c.scope()}|"></div>
+                </div>
+                <strong class="goal-state" th:text="#{${'gp.' + c.state().name()}}"></strong>
+                <a class="btn btn-sm btn-outline-secondary" th:text="#{gp.edit}"
+                   th:href="@{/goals/{id}/edit(id=${g.id()},period=${period},date=${day})}"></a>
+            </div>
+            <div class="goal-facts mt-2">
+                <span th:text="|${w.from()} – ${w.through()} · ${w.days()} #{gp.days}|"></span>
+                <span th:if="${c.left()>0}" th:text="|${c.left()} #{gp.left}|"></span>
+                <span th:unless="${period}" th:text="|#{gp.achievedDays} · ${c.reached()} / ${c.elapsed()}|"></span>
+                <span class="text-danger" th:if="${c.over()>0}" th:text="|#{gp.overDays} · ${c.over()}|"></span>
+                <span th:if="${c.logged() lt c.elapsed()}" th:text="|${c.elapsed()-c.logged()} #{gp.unlogged}|"></span>
+            </div>
+            <div class="goal-measures">
+                <th:block th:each="metric,it : ${c.metrics()}" th:with="m=${metric.value()}">
+                    <span th:unless="${it.first}" class="goal-join" th:text="${g.rule().name()=='ANY'} ? #{gp.OR} : #{gp.AND}"></span>
+                    <div class="goal-metric">
+                        <div class="d-flex flex-wrap justify-content-between gap-1">
+                            <span><span th:if="${g.limited()}" th:text="|#{gp.max} · |"></span><span th:text="#{${'gp.'+m.key()}}"></span></span>
+                            <strong th:text="${m.ratio()}"></strong>
+                        </div>
+                        <div class="goal-meter" aria-hidden="true"><div th:style="|width:${m.percent()}%|"></div></div>
+                        <div class="d-flex gap-2 flex-wrap small">
+                            <b th:if="${m.target().signum()>0}" th:text="${g.limited()} ? |${metric.percentage()}% #{gp.used}| : |${metric.percentage()}%|"></b>
+                            <span th:if="${g.limited() and metric.above()}" class="text-danger" th:text="|#{gp.over} · ${metric.difference()}|"></span>
+                            <span th:if="${g.limited() and !metric.above()}" th:text="|#{gp.available} · ${metric.difference()}|"></span>
+                            <span th:if="${!g.limited() and !metric.met() and !c.earned()}" th:text="|#{gp.remaining} · ${metric.difference()}|"></span>
+                            <span th:if="${metric.perDay()!=null}" th:text="|#{gp.dailyValue} · ${metric.perDay()}|"></span>
+                            <span th:if="${metric.due()!=null}" th:text="|#{gp.byToday} · ${metric.due()}|"></span>
+                        </div>
+                        <div class="goal-pace mt-2" th:if="${metric.pace()!=null}">
+                            <span th:text="${metric.distribution()} ? #{gp.distribution} : #{gp.pace}"></span>
+                            <strong th:text="${metric.pace()}"></strong>
+                        </div>
+                    </div>
+                </th:block>
+            </div>
+            <details class="goal-entries small" th:unless="${c.details().isEmpty()}">
+                <summary th:text="|#{gp.details} (${c.details().size()})|"></summary>
+                <div class="table-responsive mt-2">
+                    <table class="table table-sm mb-0">
+                        <thead><tr><th th:text="#{gp.day}"></th>
+                            <th th:each="metric : ${c.metrics()}" th:text="#{${'gp.'+metric.value().key()}}"></th>
+                            <th th:unless="${period}" th:text="#{gp.dailyRule}"></th>
+                        </tr></thead>
+                        <tbody><tr th:each="detail : ${c.details()}">
+                            <td><a th:href="${period} ? @{/reports/time/coverage(date=${detail.day()})} : @{/goals(date=${detail.day()})} + |#goal-${g.id()}|"
+                                   th:text="${detail.day()}"></a></td>
+                            <td th:each="m : ${detail.measures()}" th:text="${m.formatted()}"></td>
+                            <td th:unless="${period}" th:text="#{${'gp.' + detail.state().name()}}"></td>
+                        </tr></tbody>
+                    </table>
+                </div>
+            </details>
+            <div th:if="${period and c.next()!=null}" class="text-end small mt-2">
+                <a th:href="@{/goals/{id}/edit(id=${g.id()},period=true,copyNext=true,date=${c.next().from()})}" th:text="#{gp.copy}"></a>
+            </div>
+        </article>
+        <details th:if="${period and !report.inactive().isEmpty()}" class="goal-box mb-3" th:open="${report.cards().isEmpty()}">
+            <summary th:text="|#{gp.other} (${report.inactive().size()})|"></summary>
+            <div class="d-flex flex-wrap gap-2 mt-2 align-items-center" th:each="g : ${report.inactive()}">
+                <a class="text-break me-auto" th:href="@{/goals/periods(date=${g.starts()})} + |#goal-${g.id()}|" th:text="${g.name()}"></a>
+                <span class="small" th:text="|${g.starts()} – ${g.ends()}|"></span>
+                <a class="btn btn-sm btn-outline-secondary" th:href="@{/goals/{id}/edit(id=${g.id()},period=true,date=${day})}" th:text="#{gp.edit}"></a>
+            </div>
+        </details>
+        <details class="small text-body-secondary"><summary th:text="#{gp.rules}"></summary><p th:text="#{gp.rulesText}"></p></details>
+    </th:block>
+</main>
+</body>
+</html>

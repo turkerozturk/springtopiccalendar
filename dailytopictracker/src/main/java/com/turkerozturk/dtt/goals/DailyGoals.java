@@ -69,11 +69,15 @@ public class DailyGoals {
     /** Definitions only. The phone evaluates them against its local journal, including pending edits. */
     @Transactional(readOnly = true)
     public List<DailyGoal> definitions() {
-        return db.query("SELECT * FROM daily_goals ORDER BY id", (row, i) -> read(row));
+        return db.query("SELECT * FROM daily_goals WHERE is_period=0 ORDER BY id", (row, i) -> read(row));
     }
 
     public DailyGoal find(long id) {
-        return db.query("SELECT * FROM daily_goals WHERE id=?", (row, i) -> read(row), id)
+        return find(id, false);
+    }
+
+    public DailyGoal find(long id, boolean period) {
+        return db.query("SELECT * FROM daily_goals WHERE id=? AND is_period=?", (row, i) -> read(row), id, period)
                 .stream().findFirst().orElseThrow(DailyGoals::missing);
     }
 
@@ -87,6 +91,12 @@ public class DailyGoals {
 
     @Transactional
     public long save(DailyGoal goal) {
+        return save(goal, false);
+    }
+
+    @Transactional
+    public long save(DailyGoal goal, boolean period) {
+        require(!period || goal.starts() != null && goal.ends() != null, "Choose both dates for a period goal.");
         var name = goal.name().strip();
         var badge = goal.badge().strip();
         require(!name.isEmpty() && name.length() <= 100, "Enter a goal name of up to 100 characters.");
@@ -120,24 +130,28 @@ public class DailyGoals {
         }
 
         var saved = db.queryForList(goal.id() == null ? """
-                INSERT INTO daily_goals(name,scope,target_id,tags,rule,done,minutes,additions,points,badge,starts,ends,id)
-                VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?) RETURNING id
+                INSERT INTO daily_goals(name,scope,target_id,tags,rule,done,minutes,additions,points,badge,starts,ends,id,is_period)
+                VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?) RETURNING id
                 """ : """
                 UPDATE daily_goals SET name=?,scope=?,target_id=?,tags=?,rule=?,done=?,minutes=?,additions=?,
-                       points=?,badge=?,starts=?,ends=? WHERE id=? RETURNING id
+                       points=?,badge=?,starts=?,ends=? WHERE id=? AND is_period=? RETURNING id
                 """, Long.class, name, goal.scope().name(), target, encode(tags), goal.rule().name(), goal.done(),
-                goal.minutes(), goal.additions(), goal.points(), badge, iso(goal.starts()), iso(goal.ends()), goal.id());
+                goal.minutes(), goal.additions(), goal.points(), badge, iso(goal.starts()), iso(goal.ends()), goal.id(), period);
         return saved.stream().findFirst().orElseThrow(DailyGoals::missing);
     }
 
     public void delete(long id) {
-        if (db.update("DELETE FROM daily_goals WHERE id=?", id) != 1) throw missing();
+        delete(id, false);
+    }
+
+    public void delete(long id, boolean period) {
+        if (db.update("DELETE FROM daily_goals WHERE id=? AND is_period=?", id, period) != 1) throw missing();
     }
 
     // Match each (goal, topic) once, including topics with no entries. Filters in a tracker must
     // never change a shared total or hide a limit reached by a different topic on another page.
     private static final String MEMBERS = """
-            WITH active AS (SELECT * FROM daily_goals WHERE (starts IS NULL OR starts <= ?)
+            WITH active AS (SELECT * FROM daily_goals WHERE is_period=? AND (starts IS NULL OR starts <= ?)
                             AND (ends IS NULL OR ends >= ?))
             SELECT g.id,t.id FROM active g JOIN topics t ON g.target_id=t.id WHERE g.scope='TOPIC'
             UNION
@@ -150,8 +164,20 @@ public class DailyGoals {
                 JOIN topic_tags tt ON tt.tag=v.value WHERE g.scope='TAGS'
             """;
 
-    @Transactional(readOnly = true)
-    public Report report(LocalDate day, LocalDate today) {
+    record Selection(List<DailyGoal> active, List<DailyGoal> inactive, Map<Long,String> labels,
+                     Map<Long,List<Long>> members) {
+        String dailyLabel(DailyGoal goal) {
+            String label = labels.get(goal.id());
+            return switch (goal.scope()) {
+                case TAGS -> "Any tag \u00b7 " + String.join(" / ", goal.tags());
+                case TOPIC -> label == null ? "Missing topic" : "Topic \u00b7 " + label;
+                case CATEGORY -> label == null ? "Missing category" : "Category \u00b7 " + label;
+                case GROUP -> label == null ? "Missing category group" : "Category group \u00b7 " + label;
+            };
+        }
+    }
+
+    Selection select(LocalDate from, LocalDate through, boolean period) {
         var active = new ArrayList<DailyGoal>();
         var inactive = new ArrayList<DailyGoal>();
         var labels = new HashMap<Long, String>();
@@ -160,25 +186,27 @@ public class DailyGoals {
                 LEFT JOIN topics t ON g.scope='TOPIC' AND g.target_id=t.id
                 LEFT JOIN categories c ON g.scope='CATEGORY' AND g.target_id=c.id
                 LEFT JOIN category_groups cg ON g.scope='GROUP' AND g.target_id=cg.id
-                ORDER BY g.id
+                WHERE g.is_period=? ORDER BY g.id
                 """, (RowCallbackHandler) row -> {
             var goal = read(row);
-            if (!goal.applies(day)) { inactive.add(goal); return; }
+            if ((goal.starts() != null && goal.starts().isAfter(through))
+                    || (goal.ends() != null && goal.ends().isBefore(from))) { inactive.add(goal); return; }
             active.add(goal);
-            String label = row.getString("label");
-            labels.put(goal.id(), switch (goal.scope()) {
-                case TAGS -> "Any tag \u00b7 " + String.join(" / ", goal.tags());
-                case TOPIC -> label == null ? "Missing topic" : "Topic \u00b7 " + label;
-                case CATEGORY -> label == null ? "Missing category" : "Category \u00b7 " + label;
-                case GROUP -> label == null ? "Missing category group" : "Category group \u00b7 " + label;
-            });
-        });
-        if (active.isEmpty()) return new Report(List.of(), inactive);
+            labels.put(goal.id(), row.getString("label"));
+        }, period);
+        if (active.isEmpty()) return new Selection(active, inactive, labels, Map.of());
 
         Map<Long, List<Long>> members = new HashMap<>();
         db.query(MEMBERS, (RowCallbackHandler) row ->
                 members.computeIfAbsent(row.getLong(1), key -> new ArrayList<>()).add(row.getLong(2)),
-                iso(day), iso(day));
+                period, iso(through), iso(from));
+        return new Selection(active, inactive, labels, members);
+    }
+
+    @Transactional(readOnly = true)
+    public Report report(LocalDate day, LocalDate today) {
+        var selection = select(day, day, false);
+        if (selection.active().isEmpty()) return new Report(List.of(), selection.inactive());
 
         // Entries already carry their assigned local day, including backdated timer credits.
         var zone = clock.getZoneId();
@@ -192,11 +220,11 @@ public class DailyGoals {
                 day.atStartOfDay(zone).toInstant().toEpochMilli(), day.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli());
 
         var goals = new ArrayList<Progress>();
-        for (var goal : active) {
-            var ids = members.getOrDefault(goal.id(), List.of());
+        for (var goal : selection.active()) {
+            var ids = selection.members().getOrDefault(goal.id(), List.of());
             var entries = ids.stream().flatMap(id -> byTopic.getOrDefault(id, List.of()).stream()).toList();
-            goals.add(goal.evaluate(day, today, !byTopic.isEmpty(), labels.get(goal.id()), ids, entries));
+            goals.add(goal.evaluate(day, today, !byTopic.isEmpty(), selection.dailyLabel(goal), ids, entries));
         }
-        return new Report(goals, inactive);
+        return new Report(goals, selection.inactive());
     }
 }

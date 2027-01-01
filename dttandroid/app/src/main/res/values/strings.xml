@@ -650,6 +650,9 @@
     <string name="r_retry">Routines were not imported. Check the topic list and try again.</string>
     <string name="stat_title">Statistics</string>
     <string name="stat_tags">Time by tag</string>
+    <string name="stat_summary">Daily totals</string>
+    <string name="stat_periods">Period goals</string>
+    <string name="stat_goals_online">Web · Server records only. Sync pending changes first.</string>
     <string name="stat_goals">Daily goals</string>
     <string name="stat_coverage">Time coverage</string>
     <string name="stat_source">Local entries · %1$d pending changes · %2$d conflicts</string>

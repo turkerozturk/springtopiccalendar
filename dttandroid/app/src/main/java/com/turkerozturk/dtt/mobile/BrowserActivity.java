@@ -21,6 +21,9 @@ public final class BrowserActivity extends Screen {
         if (id.isEmpty()) { finish(); return; }
         var server = new Journal(vault, id).config();
         origin = Endpoint.normalize(server.optString("url"), server.optBoolean("http"));
+        var link = new GoalLink(getIntent().getStringExtra("goalDay"),
+                getIntent().getBooleanExtra("periodGoals", false));
+        String initial = origin + link.path;
         LinearLayout bar = row();
         grow(bar, button(getString(R.string.web_back), DEEP, PAPER, this::finish));
         grow(bar, button(getString(R.string.tab_today), DEEP, PAPER, () -> web.loadUrl(origin + "/entry-filter/upcoming")));
@@ -45,6 +48,10 @@ public final class BrowserActivity extends Screen {
         CookieManager cookies = CookieManager.getInstance();
         cookies.setAcceptThirdPartyCookies(web, false);
         web.setWebViewClient(new WebViewClient() {
+            @Override public void onPageFinished(WebView view, String url) {
+                if (url != null && Endpoint.sameOrigin(origin, url)
+                        && link.resumeAfterLogin(Uri.parse(url).getPath())) view.loadUrl(initial);
+            }
             @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 if (Endpoint.sameOrigin(origin, request.getUrl().toString())) return false;
                 toast(getString(R.string.web_outside));
@@ -75,9 +82,9 @@ public final class BrowserActivity extends Screen {
             cookies.removeAllCookies(ignored -> {
                 if (isFinishing() || isDestroyed()) return;
                 vault.put("browser", Json.obj("last", key));
-                web.loadUrl(origin + "/");
+                web.loadUrl(initial);
             });
-        } else web.loadUrl(origin + "/");
+        } else web.loadUrl(initial);
     }
 
     @Override protected void onActivityResult(int code, int result, Intent data) {

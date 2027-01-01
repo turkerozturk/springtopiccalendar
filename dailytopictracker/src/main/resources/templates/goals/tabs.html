@@ -1,0 +1,10 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+    <nav th:fragment="tabs(active)" class="goal-tabs mb-3">
+        <a th:href="@{/goals(date=${day})}" th:classappend="${active == 'day'} ? 'active'" th:text="#{gp.daily}"></a>
+        <a th:href="@{/goals/summary(date=${day})}" th:classappend="${active == 'summary'} ? 'active'" th:text="#{gp.summary}"></a>
+        <a th:href="@{/goals/periods(date=${day})}" th:classappend="${active == 'periods'} ? 'active'" th:text="#{gp.periods}"></a>
+    </nav>
+</body>
+</html>

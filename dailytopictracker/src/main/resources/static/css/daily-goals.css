@@ -54,3 +54,16 @@
 @media (max-width: 82rem) {
     .goals-page .dtt-timer-panels { position: static; margin-bottom: 1rem; }
 }
+
+.goal-tabs { display:flex; gap:.25rem; flex-wrap:wrap; border-bottom:1px solid #cdd8e4 }
+.goal-tabs a { color:#415771; padding:.45rem .7rem; font-weight:600; font-size:.9rem; text-decoration:none; border-bottom:3px solid transparent }
+.goal-tabs a.active, .goal-tabs a:hover { color:#1457a2; border-color:currentColor }
+.goal-facts { display:flex; flex-wrap:wrap; gap:.2rem 1rem; color:#51617a; font-size:.82rem }
+.goal-metric { min-width:0; overflow-wrap:anywhere }
+.goal-pace { display:flex; flex-wrap:wrap; justify-content:space-between; gap:.3rem; color:var(--goal-ink); background:var(--goal-tint); padding:.38rem .6rem; border-radius:.4rem }
+.goal-entries .table-responsive { max-height:24rem }
+.goal-entries thead { position:sticky; top:0 }
+@media(max-width:36rem) {
+    .goal-tabs a { flex:1; font-size:.8rem; padding:.3rem .25rem; text-align:center }
+    .goal-tabs { align-items:stretch }
+}

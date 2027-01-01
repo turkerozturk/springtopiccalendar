@@ -15,7 +15,7 @@ import java.util.function.Consumer;
 import static com.turkerozturk.dtt.mobile.Screen.*;
 import static com.turkerozturk.dtt.mobile.Times.hms;
 
-/** Viewing is local. Only an explicit timeline save contacts the server. */
+/** Journal reports stay local. Multi-day views open explicitly in the server browser. */
 final class ReportsPage {
     private final MainActivity a;
     final Journal journal;
@@ -85,6 +85,11 @@ final class ReportsPage {
         if (r.unclassified>0) a.info(body,s(R.string.stat_unknown,r.unclassified)).setTextColor(RED);
         boolean available = r.catalog.hasTags && r.catalog.goals != null;
         if (section != R.string.stat_coverage && !available) a.info(body,s(R.string.stat_catalog));
+        if (section == R.string.stat_goals) {
+            a.pair(body, a.soft(s(R.string.stat_summary), () -> openGoals(day, false)),
+                    a.soft(s(R.string.stat_periods), () -> openGoals(day, true)));
+            a.info(body, s(R.string.stat_goals_online));
+        }
         if (section == 0) {
             var list = r.goals();
             link(R.string.stat_goals,available ? goalSummary(r,list) : "—");
@@ -98,6 +103,11 @@ final class ReportsPage {
             long last = journal.vault.get("sync/"+journal.profile).optLong("at");
             if (last>0) a.info(body,s(R.string.stat_sync,a.stamp(last)));
         }
+    }
+
+    private void openGoals(String day, boolean periods) {
+        a.startActivity(new android.content.Intent(a, BrowserActivity.class)
+                .putExtra("goalDay", day).putExtra("periodGoals", periods));
     }
 
     private void link(int title,String detail) {

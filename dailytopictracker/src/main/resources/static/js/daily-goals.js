@@ -3,7 +3,7 @@
     date?.addEventListener("change", () => {
         if (date.validity.valid) date.form.requestSubmit();
     });
-    if (date) {
+    if (date || document.querySelector("[data-goal-report]")) {
         window.addEventListener("pageshow", event => { if (event.persisted) location.reload(); });
         for (const event of ["stopwatch-saved", "countdown-saved"]) {
             document.addEventListener(event, () => location.reload());
@@ -11,6 +11,18 @@
     }
     const form = document.getElementById("goal-editor");
     if (!form) return;
+    const period = form.dataset.period === "true";
+    if (period) {
+        const { starts, ends } = form.elements;
+        const constrain = () => { ends.min = starts.value || "0001-01-01"; };
+        starts.addEventListener("input", constrain);
+        constrain();
+        for (const preset of form.querySelectorAll("[data-through]")) preset.onclick = () => {
+            starts.value = preset.dataset.from;
+            ends.value = preset.dataset.through;
+            constrain();
+        };
+    }
     const scope = document.getElementById("goal-scope");
     const rule = document.getElementById("goal-rule");
     const filter = document.getElementById("goal-filter");
@@ -34,17 +46,18 @@
         filterTargets();
     }
     function showTags() {
-        form.querySelector("[data-tag-count]").textContent = tags.querySelectorAll("input:checked").length + " selected";
+        form.querySelector("[data-tag-count]").textContent = tags.querySelectorAll("input:checked").length + " " + form.dataset.selected;
         filterTargets();
     }
     function showRule() {
         const limit = rule.value === "LIMIT";
-        for (const field of fields) field.min = limit ? "0" : "1";
-        document.getElementById("goal-help").textContent = (limit
-            ? "At the limit you\u2019ll see a reminder. Going over is allowed. Rewards are calculated after the day ends."
-            : rule.value === "ALL" ? "Meet all filled targets to earn this goal." : "Meet any one target to earn this goal.")
-            + " Leave unused fields empty.";
-        fields[0].setCustomValidity(fields.some(field => field.value !== "") ? "" : "Enter at least one threshold.");
+        for (const field of fields) {
+            const time = period && ["hours","minutes"].includes(field.name);
+            field.min = limit || time ? "0" : "1";
+        }
+        const d = form.dataset;
+        document.getElementById("goal-help").textContent = limit ? d.limit : rule.value === "ALL" ? d.every : d.any;
+        fields[0].setCustomValidity(fields.some(field => field.value !== "") ? "" : d.need);
     }
     scope.addEventListener("change", showScope);
     rule.addEventListener("change", showRule);

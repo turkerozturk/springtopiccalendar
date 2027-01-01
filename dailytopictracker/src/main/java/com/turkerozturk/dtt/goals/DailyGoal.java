@@ -35,12 +35,14 @@ public record DailyGoal(Long id, String name, Scope scope, Long target, List<Str
     }
 
     public record Measure(String label, BigInteger actual, BigInteger target, boolean duration) {
+        public String formatted() { return display(actual); }
+        public String key() { return duration ? "time" : label.equals("Done") ? "done" : "additions"; }
         private int comparison() { return actual.compareTo(target); }
         public int percent() {
             if (target.signum() == 0) return actual.signum() == 0 ? 0 : 100;
             return actual.multiply(BigInteger.valueOf(100)).divide(target).min(BigInteger.valueOf(100)).intValue();
         }
-        private String display(BigInteger value) {
+        String display(BigInteger value) {
             return duration ? DurationDisplay.formatTotal(value) : value.toString();
         }
         public String ratio() { return display(actual) + " / " + display(target); }
@@ -57,23 +59,39 @@ public record DailyGoal(Long id, String name, Scope scope, Long target, List<Str
         public String joiner() { return goal.rule == Rule.ANY ? "OR" : "AND"; }
     }
 
+    static final class Totals {
+        private BigInteger checked = BigInteger.ZERO, seconds = BigInteger.ZERO, additions = BigInteger.ZERO;
+
+        void add(boolean done, long time, long count) {
+            if (done) checked = checked.add(BigInteger.ONE);
+            seconds = seconds.add(BigInteger.valueOf(time));
+            additions = additions.add(BigInteger.valueOf(count));
+        }
+    }
+
+    List<Measure> measures(Totals totals, long repetitions) {
+        var measures = new ArrayList<Measure>();
+        var factor = BigInteger.valueOf(repetitions);
+        if (done != null) measures.add(new Measure("Done", totals.checked,
+                BigInteger.valueOf(done).multiply(factor), false));
+        if (minutes != null) measures.add(new Measure("Saved time", totals.seconds,
+                BigInteger.valueOf(minutes * 60L).multiply(factor), true));
+        if (additions != null) measures.add(new Measure("Time additions", totals.additions,
+                BigInteger.valueOf(additions).multiply(factor), false));
+        return measures;
+    }
+
     Progress evaluate(LocalDate day, LocalDate today, boolean logged, String scopeName,
                       List<Long> members, List<Entry> entries) {
-        var measures = new ArrayList<Measure>();
-        if (done != null) measures.add(new Measure("Done", BigInteger.valueOf(entries.stream().filter(Entry::done).count()),
-                BigInteger.valueOf(done), false));
-        if (minutes != null) measures.add(new Measure("Saved time",
-                entries.stream().map(e -> BigInteger.valueOf(e.seconds)).reduce(BigInteger.ZERO, BigInteger::add),
-                BigInteger.valueOf(minutes * 60L), true));
-        if (additions != null) measures.add(new Measure("Time additions",
-                entries.stream().map(e -> BigInteger.valueOf(e.additions)).reduce(BigInteger.ZERO, BigInteger::add),
-                BigInteger.valueOf(additions), false));
+        var totals = new Totals();
+        entries.forEach(e -> totals.add(e.done, e.seconds, e.additions));
+        var measures = measures(totals, 1);
         State state = members.isEmpty() ? State.MISSING : day.isAfter(today) ? State.FUTURE
                 : result(measures, day.isBefore(today), logged);
         return new Progress(this, scopeName, members, entries, measures, state);
     }
 
-    private State result(List<Measure> measures, boolean past, boolean logged) {
+    State result(List<Measure> measures, boolean past, boolean logged) {
         if (limited()) {
             if (measures.stream().anyMatch(m -> m.comparison() > 0)) return State.OVER;
             // An empty day says nothing about adherence. An open day can still exceed the cap.
