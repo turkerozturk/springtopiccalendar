@@ -11,6 +11,7 @@
         <li th:each="file : ${page.files()}" class="text-break mb-1">
             <a th:href="@{/attachments/file/{id}(id=${file.id()})}" target="_blank" rel="noopener"
                th:text="${file.filename()}" title="Open attachment viewer in a new tab"></a>
+            <button th:replace="~{attachments/ocr :: button(${file})}"></button>
         </li>
     </ul>
     <div class="d-flex flex-wrap align-items-center gap-2 small">

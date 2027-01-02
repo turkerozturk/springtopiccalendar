@@ -2,3 +2,8 @@
     <link rel="stylesheet" th:href="@{/css/entry-colors.css}">
     <style th:with="entryColorCss=${@trackerAppearance.css()}" th:utext="${entryColorCss}"></style>
 </th:block>
+
+<th:block xmlns:th="http://www.thymeleaf.org" th:fragment="formColors">
+    <style th:with="formCss=${@trackerAppearance.css()}" th:utext="${formCss}"></style>
+    <link rel="stylesheet" th:href="@{/css/form-surface.css}">
+</th:block>

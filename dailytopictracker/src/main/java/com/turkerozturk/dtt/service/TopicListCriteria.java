@@ -12,10 +12,10 @@ public record TopicListCriteria(String q, Sort sort, Integer page, Long id, Stri
                                 Integer weight, Long predictionDays, String intervalRule, String parser, String image,
                                 @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate baseDate,
                                 @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate,
-                                Purpose purpose, Boolean hasStep) {
+                                Purpose purpose, Boolean hasStep, Boolean contiguous) {
 
     public static TopicListCriteria search(String q, Integer page) {
-        return new TopicListCriteria(q, null, page, null, null, null, null, null, null, null, null, null, null, null, null);
+        return new TopicListCriteria(q, null, page, null, null, null, null, null, null, null, null, null, null, null, null, false);
     }
 
     public TopicListCriteria {
@@ -42,6 +42,7 @@ public record TopicListCriteria(String q, Sort sort, Integer page, Long id, Stri
         var values = new LinkedHashMap<String, Object>();
         values.put("categoryId", categoryId);
         values.put("q", q);
+        if (Boolean.TRUE.equals(contiguous)) values.put("contiguous", true);
         values.put("sort", sort == Sort.RELEVANCE ? null : sort);
         values.put("page", pageIndex == 0 ? null : pageIndex);
         values.put("id", id);

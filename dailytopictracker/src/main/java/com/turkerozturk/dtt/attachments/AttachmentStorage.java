@@ -64,14 +64,35 @@ public class AttachmentStorage {
                 ? owner.label() + " #" + ownerId : titles.get(0);
     }
 
+    public record EntryOwner(long topic, String title, long day) {}
+
+    public EntryOwner entryOwner(long id) {
+        return jdbc.query("""
+                SELECT e.topic_id,t.name,e.date_millis_ymd FROM entries e
+                JOIN topics t ON t.id=e.topic_id WHERE e.id=?
+                """, (rs,i) -> new EntryOwner(rs.getLong(1), rs.getString(2), rs.getLong(3)), id)
+                .stream().findFirst().orElse(null);
+    }
+
     public record ImageRow(long id, String kind, long owner, String title, String filename,
-                           long size, String mime, long uploaded, Long day) {}
+                           long size, String mime, long uploaded, Long day, Long modified, List<String> tags) {
+        public String getOwnerPath() { return AttachmentOwner.parse(kind).page(owner); }
+    }
 
     /** Index metadata only. The editor fetches image bytes through the normal media endpoint. */
     public List<ImageRow> images() {
+        Map<Long, List<String>> tags = new HashMap<>();
+        jdbc.query("""
+                SELECT topic_id, tag FROM topic_tags WHERE topic_id IN (
+                    SELECT CASE WHEN a.owner_kind='topic' THEN a.owner_id ELSE e.topic_id END
+                    FROM attachments a LEFT JOIN entries e ON a.owner_kind='entry' AND a.owner_id=e.id
+                    WHERE a.mime_type LIKE 'image/%'
+                ) ORDER BY tag
+                """, (org.springframework.jdbc.core.RowCallbackHandler) rs ->
+                tags.computeIfAbsent(rs.getLong(1), id -> new java.util.ArrayList<>()).add(rs.getString(2)));
         return jdbc.query("""
                 SELECT a.id,a.owner_kind,a.owner_id,coalesce(t.name,c.name,g.name,'') AS title,
-                       a.filename,a.size_bytes,a.mime_type,a.uploaded_at_ms,e.date_millis_ymd
+                       a.filename,a.size_bytes,a.mime_type,a.uploaded_at_ms,e.date_millis_ymd,a.file_modified_at_ms,t.id
                 FROM attachments a
                 LEFT JOIN entries e ON a.owner_kind='entry' AND a.owner_id=e.id
                 LEFT JOIN topics t ON t.id=CASE WHEN a.owner_kind='topic' THEN a.owner_id ELSE e.topic_id END
@@ -81,7 +102,9 @@ public class AttachmentStorage {
                 ORDER BY a.id DESC
                 """, (rs,i) -> new ImageRow(rs.getLong(1), rs.getString(2), rs.getLong(3), rs.getString(4),
                 rs.getString(5), rs.getLong(6), rs.getString(7), rs.getLong(8),
-                rs.getObject(9) == null ? null : rs.getLong(9)));
+                rs.getObject(9) == null ? null : rs.getLong(9),
+                rs.getObject(10) == null ? null : rs.getLong(10),
+                rs.getObject(11) == null ? List.of() : tags.getOrDefault(rs.getLong(11), List.of())));
     }
 
     public List<Attachment> list(AttachmentOwner owner, long ownerId, long before) {

@@ -15,10 +15,6 @@
 .food-steps { background:#008d7510; border-radius:.6rem; padding:.5rem }
 .food-steps div { display:grid; grid-template-columns:repeat(5,1fr); gap:.3rem; margin-top:.3rem }
 .food-steps button { padding-inline:.1rem; font-size:.95rem }
-.food-viewport { overflow:auto; max-height:48vh; background:#f2f4f6; border-radius:.5rem }
-.food-viewport [data-frame] { position:relative }
-.food-viewport canvas { width:100%; display:block; touch-action:none; cursor:crosshair }
-.food-viewport [data-selection] { position:absolute; pointer-events:none; background:#7acaff33; border:2px solid #0097ff; outline:1px solid white }
 #food-fields [data-photos] { position:sticky; top:4.2rem }
 @media(max-width:850px) {
     .food-panels { grid-template-columns:1fr }

@@ -10,14 +10,20 @@
 </head>
 <body>
 <th:block th:replace="~{fragments/application-tools :: tools}"></th:block>
-<main id="studio" th:data-url="@{/attachments/}" th:data-zone="${zone}" th:data-limit="${limitMiB}"
+<main id="studio" th:data-url="@{/attachments/}" th:data-root="@{/}" th:data-modified="#{files.modified}" th:data-unavailable="#{gallery.noPreview}" th:data-zone="${zone}" th:data-limit="${limitMiB}"
       th:data-error="#{images.error}" th:data-empty="#{images.empty}" th:data-loading="#{images.loading}"
       th:data-discard="#{images.discard}" th:data-failed="#{images.failed}" th:data-big="#{images.big}"
       th:data-wait="#{images.wait}" th:data-saved="#{images.saved}" th:data-bounds="#{images.bounds}"
-      th:data-edit="#{images.edit}" th:data-download="#{images.download}">
+      th:data-read="#{ocr.title}" th:data-edit="#{images.edit}" th:data-download="#{images.download}">
     <nav><a th:href="@{/}">DailyTopicTracker</a> / <a th:href="@{/food-topics}" th:text="#{food.sheet}"></a></nav>
     <header class="studio-row">
         <h1 class="h4 m-0 me-auto" th:text="#{images.title}"></h1>
+        <div class="btn-group" role="group" aria-label="View">
+            <button id="tableView" class="btn btn-outline-primary" aria-pressed="true" th:text="#{gallery.table}"></button>
+            <button id="gridView" class="btn btn-outline-primary" aria-pressed="false" th:text="#{gallery.title}"></button>
+        </div>
+    </header>
+    <div class="studio-row">
         <input type="search" id="query" class="form-control" autocomplete="off"
                th:aria-label="#{images.search}" th:placeholder="#{images.search}">
         <select id="kind" class="form-select w-auto" th:aria-label="#{images.source}">
@@ -28,17 +34,41 @@
             <option value="category-group" th:text="#{images.group}"></option>
             <option value="item" hidden th:text="#{images.owner}"></option>
         </select>
+        <select id="imageTag" class="form-select w-auto" th:aria-label="#{gallery.tags}">
+            <option value="" th:text="#{gallery.tags}"></option>
+        </select>
         <select id="order" class="form-select w-auto" th:aria-label="#{images.alpha}">
             <option value="recent" th:text="#{images.recent}"></option>
+            <option value="oldest" th:text="#{gallery.oldest}"></option>
+            <option value="file" th:text="#{gallery.file}"></option>
             <option value="alpha" th:text="#{images.alpha}"></option>
         </select>
-    </header>
+    </div>
     <div class="studio-row">
+        <label id="infoToggle" hidden><input type="checkbox" data-info checked> <span th:text="#{gallery.info}"></span></label>
         <span class="me-auto" id="count" role="status" th:text="#{images.loading}"></span>
         <button id="retry" class="btn btn-outline-secondary btn-sm" hidden th:text="#{images.retry}"></button>
         <button id="prev" class="btn btn-outline-secondary btn-sm" disabled th:text="#{images.prev}"></button>
         <button id="next" class="btn btn-outline-secondary btn-sm" disabled th:text="#{images.next}"></button>
     </div>
+    <section id="gallery" hidden th:aria-label="#{gallery.title}"></section>
+    <dialog id="viewer" th:aria-label="#{gallery.title}">
+        <div class="studio-row">
+            <button id="backImage" class="btn btn-outline-secondary" th:aria-label="#{gallery.previous}">←</button>
+            <strong id="position"></strong>
+            <button id="forwardImage" class="btn btn-outline-secondary" th:aria-label="#{gallery.next}">→</button>
+            <label><input type="checkbox" data-info checked> <span th:text="#{gallery.info}"></span></label>
+            <button class="btn-close ms-auto" th:aria-label="#{images.close}"></button>
+        </div>
+        <div id="lightbox"><img id="large" alt=""><span hidden th:text="#{gallery.noPreview}"></span></div>
+        <div id="details" class="gallery-info"></div>
+        <div class="studio-row">
+            <button id="zoomImage" class="btn btn-sm btn-outline-secondary" th:text="#{gallery.zoom}"></button>
+            <button id="readImage" class="btn btn-sm btn-outline-primary" th:title="#{ocr.title}">OCR</button>
+            <button id="editImage" class="btn btn-sm btn-outline-primary" th:text="#{images.edit}"></button>
+            <a id="getImage" class="ms-auto" th:text="#{images.download}"></a>
+        </div>
+    </dialog>
     <div class="image-list">
         <table class="table align-middle mb-0">
             <thead><tr>
@@ -65,6 +95,7 @@
                     <button id="right" th:title="#{images.right}" th:aria-label="#{images.right}">↷ 90°</button>
                     <button id="undo" th:text="#{images.undo}"></button>
                     <button id="reset" th:text="#{images.reset}"></button>
+                    <button id="readEdit" th:title="#{ocr.title}">OCR</button>
                     <button id="fit" class="ms-auto" th:text="#{images.fit}"></button>
                     <button id="minus">−</button>
                     <button id="plus">+</button>
@@ -108,6 +139,6 @@
     </dialog>
 </main>
 <script defer th:src="@{/js/image-export.js}"></script>
-<script defer th:src="@{/js/image-studio.js}"></script>
+<script defer th:src="@{/js/image-studio.js(v=2)}"></script>
 </body>
 </html>

@@ -1,0 +1,10 @@
+.form-surface, .dtt-edit-page .topic-form-header, .dtt-edit-page .topic-form-card, dialog#place-fields, dialog#food-fields, dialog#topic-action-dialog,
+dialog#food-fields header, dialog#food-fields footer, .modal-content {
+    color: var(--dtt-tracker-surface-ink) !important;
+    background-color: var(--dtt-tracker-surface) !important;
+}
+:is(.form-surface, .dtt-edit-page .topic-form-header, .dtt-edit-page .topic-form-card, #place-fields, #food-fields, .modal-content)
+:is(.form-text, .text-body-secondary, .text-muted, .btn-outline-secondary:not(:hover), .btn-outline-primary:not(:hover)) {
+    color: var(--dtt-tracker-surface-ink) !important;
+    opacity: .9;
+}

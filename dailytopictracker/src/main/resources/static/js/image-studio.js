@@ -17,16 +17,141 @@
     };
     const fold = text => text.toLowerCase().normalize("NFD").replace(/\p{M}/gu,"").replaceAll("ı","i");
     let catalog = [], page = 0;
-    const pageSize = 20;
+    let grid = cfg.get("view") === "gallery", visible = [], selected;
+    const viewer = el("viewer"), large = el("large");
+    const stamp = new Intl.DateTimeFormat(document.documentElement.lang, {
+        timeZone:t.zone, dateStyle:"medium", timeStyle:"medium"
+    });
+    function info(show) {
+        el("studio").classList.toggle("hide-info", !show);
+        for (const control of document.querySelectorAll("[data-info]")) control.checked = show;
+    }
+    try { info(localStorage.getItem("dtt.gallery.details") !== "off"); } catch {}
+    for (const control of document.querySelectorAll("[data-info]")) control.onchange = () => {
+        info(control.checked);
+        try { localStorage.setItem("dtt.gallery.details", control.checked ? "on" : "off"); } catch {}
+    };
+
+    function details(row, host) {
+        const file = make("a",row.filename), owner = make("a",row.title || "#"+row.owner);
+        file.href = url+"file/"+row.id;
+        owner.href = t.root + row.ownerPath.slice(1);
+        host.replaceChildren(owner, make("small", kinds[row.kind]+" #"+row.owner+
+            (row.day != null ? " · "+day.format(row.day) : "")),file,
+            make("small","#"+row.id+" · "+Math.ceil(row.size/1024)+" KiB · "+stamp.format(row.uploaded)));
+        if (row.modified != null) host.append(make("small",t.modified+" · "+stamp.format(row.modified)));
+        if (row.tags.length) host.append(make("small",row.tags.join(" · ")));
+    }
+
+    // Decode only visible originals, at most two at once. Retain just small canvases in the grid.
+    let pending = [], loading = 0;
+    const observe = new IntersectionObserver(entries => {
+        for (const e of entries) if (e.isIntersecting) {
+            observe.unobserve(e.target);
+            pending.push(e.target);
+        }
+        pump();
+    }, {rootMargin:"200px"});
+    function pump() {
+        while (loading < 2 && pending.length) {
+            const button = pending.shift();
+            if (!button.isConnected) continue;
+            const img = new Image();
+            loading++;
+            img.onload = img.onerror = () => {
+                try {
+                    if (!button.isConnected || !img.naturalWidth) return;
+                    const thumb = make("canvas"), scale = Math.min(1,400/Math.max(img.naturalWidth,img.naturalHeight));
+                    thumb.width = Math.max(1,Math.round(img.naturalWidth*scale));
+                    thumb.height = Math.max(1,Math.round(img.naturalHeight*scale));
+                    thumb.getContext("2d").drawImage(img,0,0,thumb.width,thumb.height);
+                    button.replaceChildren(thumb);
+                } finally {
+                    if (!button.firstElementChild) button.textContent = t.unavailable;
+                    loading--;
+                    pump();
+                }
+            };
+            img.src = button.dataset.source;
+        }
+    }
+    function tile(row,index) {
+        const card = make("article"), preview = make("button",t.loading), meta = make("div","","gallery-info");
+        preview.title = row.filename;
+        preview.setAttribute("aria-label", row.filename+" #"+row.id);
+        preview.dataset.source = url+"file/"+row.id+"/content";
+        preview.onclick = () => inspect(index);
+        details(row,meta);
+        card.append(preview,meta);
+        el("gallery").append(card);
+        observe.observe(preview);
+    }
+
+    function zoomViewer(on) {
+        large.classList.toggle("zoomed",on);
+        el("lightbox").scrollTo(0,0);
+        el("zoomImage").textContent = on ? el("fit").textContent : "100%";
+    }
+    function inspect(index) {
+        const row = visible[index];
+        if (!row) return;
+        selected = index;
+        const path = url+"file/"+row.id;
+        el("position").textContent = (index+1)+" / "+visible.length;
+        el("backImage").disabled = !index;
+        el("forwardImage").disabled = index === visible.length-1;
+        el("getImage").href = path+"/download";
+        el("editImage").onclick = () => open(row);
+        el("readImage").onclick = e => window.openAttachmentReader(e.currentTarget,large,row.filename);
+        el("readImage").disabled = el("zoomImage").disabled = true;
+        large.nextElementSibling.hidden = true;
+        large.hidden = true;
+        large.onload = () => { large.hidden = el("readImage").disabled = el("zoomImage").disabled = false; };
+        large.onerror = () => { large.nextElementSibling.hidden = false; };
+        large.alt = row.filename;
+        large.src = path+"/content";
+        zoomViewer(false);
+        details(row,el("details"));
+        if (!viewer.open) viewer.showModal();
+    }
+    viewer.querySelector(".btn-close").onclick = () => viewer.close();
+    viewer.onclose = () => large.removeAttribute("src");
+    el("zoomImage").onclick = large.onclick = () => zoomViewer(!large.classList.contains("zoomed"));
+    el("backImage").onclick = () => inspect(selected-1);
+    el("forwardImage").onclick = () => inspect(selected+1);
+    viewer.onkeydown = e => {
+        if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+            e.preventDefault();
+            inspect(selected+(e.key === "ArrowLeft" ? -1 : 1));
+        }
+    };
+    for (const id of ["gridView","tableView"]) el(id).onclick = () => {
+        grid = id === "gridView";
+        page = 0;
+        const address = new URL(location.href);
+        if (grid) address.searchParams.set("view","gallery"); else address.searchParams.delete("view");
+        address.searchParams.delete("id");
+        window.history.replaceState(null,"",address);
+        list();
+    };
 
     function list() {
+        const pageSize = grid ? 36 : 20;
+        const tag = el("imageTag").value;
+        el("gridView").setAttribute("aria-pressed",String(grid));
+        el("tableView").setAttribute("aria-pressed",String(!grid));
+        el("infoToggle").hidden = el("gallery").hidden = !grid;
+        document.querySelector(".image-list").hidden = grid;
         const term = fold(el("query").value.trim()), kind = el("kind").value;
         const found = catalog.filter(row => (kind === "item" ?
             row.kind === cfg.get("kind") && String(row.owner) === cfg.get("owner") : !kind || kind === row.kind)
-            && fold(row.title+" "+row.filename).includes(term));
-        if (el("order").value === "alpha") {
+            && (!tag || row.tags.includes(tag)) && fold(row.title+" "+row.filename).includes(term));
+        const order = el("order").value;
+        if (order === "oldest") found.reverse();
+        if (order === "alpha" || order === "file") {
             const names = new Intl.Collator(document.documentElement.lang, {numeric:true,sensitivity:"base"});
-            found.sort((a,b) => names.compare(a.title,b.title));
+            const key = order === "file" ? "filename" : "title";
+            found.sort((a,b) => names.compare(a[key],b[key]));
         }
         const start = page*pageSize, end = Math.min(start+pageSize,found.length);
         el("count").textContent = found.length ? (start+1)+"–"+end+" / "+found.length : t.empty;
@@ -35,7 +160,12 @@
         const rows = el("rows");
         rows.replaceChildren();
         rows.closest(".image-list").scrollTop = 0;
-        for (const row of found.slice(start,end)) {
+        observe.disconnect();
+        pending = [];
+        el("gallery").replaceChildren();
+        visible = found.slice(start,end);
+        if (grid) return visible.forEach(tile);
+        for (const row of visible) {
             const tr = rows.insertRow(), preview = make("button"), thumb = make("img");
             thumb.loading = "lazy";
             thumb.alt = t.edit+" · "+row.filename;
@@ -57,7 +187,11 @@
             link.href = url+"file/"+row.id+"/download";
             link.title = t.download;
             link.setAttribute("aria-label",t.download);
-            tr.insertCell().append(edit,link);
+            const read = make("button","OCR","btn btn-sm btn-outline-secondary ms-1");
+            read.title = t.read;
+            read.dataset.readImage = thumb.src;
+            read.dataset.name = row.filename;
+            tr.insertCell().append(edit,read,link);
         }
     }
 
@@ -67,6 +201,9 @@
             const response = await fetch(url+"images/catalog",{cache:"no-store"});
             if (!response.ok) throw new Error();
             catalog = await response.json();
+            const tags = [...new Set(catalog.flatMap(row => row.tags))];
+            tags.sort((a,b) => a.localeCompare(b,document.documentElement.lang));
+            for (const tag of tags) el("imageTag").add(new Option(tag,tag));
             list();
             if (cfg.has("id")) {
                 const row = catalog.find(r => String(r.id) === cfg.get("id"));
@@ -79,11 +216,19 @@
         }
     }
     el("retry").onclick = load;
-    for (const key of ["query","kind","order"]) el(key).oninput = () => { page=0; list(); };
+    for (const key of ["query","kind","order","imageTag"]) el(key).oninput = () => { page=0; list(); };
     el("prev").onclick = () => { page--; list(); };
     el("next").onclick = () => { page++; list(); };
 
     const canvas = el("surface"), stage = el("stage");
+    el("readEdit").onclick = event => {
+        const snapshot = make("canvas");
+        const scale = Math.min(1,6000/Math.max(width,height),Math.sqrt(16000000/(width*height)));
+        snapshot.width = Math.max(1,Math.floor(width*scale));
+        snapshot.height = Math.max(1,Math.floor(height*scale));
+        paint(snapshot,false,true);
+        window.openAttachmentReader(event.currentTarget,snapshot,current.filename);
+    };
     const modes = dialog.querySelectorAll("[data-mode]");
     let source, current, mode, history, frame, drag, width, height, zoom, changed, saving;
     const clamp = (n,lo,hi) => Math.min(Math.max(n,lo),hi);
@@ -380,9 +525,13 @@
             if (response.status !== 201) throw new Error();
             const saved = await response.json();
             catalog.unshift({...current,id:saved.id,filename:saved.filename,mime:file.type,
-                uploaded:Date.now(),size:file.size});
+                uploaded:Date.now(),modified:Date.now(),size:file.size});
             changed = false;
             list();
+            if (viewer.open) {
+                const index = visible.findIndex(item => item.id === current.id);
+                if (index >= 0) inspect(index); else viewer.close();
+            }
             const link = make("a",t.saved+" · "+saved.filename);
             link.href = url+"file/"+saved.id;
             link.target = "_blank";

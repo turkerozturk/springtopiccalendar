@@ -41,12 +41,20 @@ class AttachmentStorageTest {
             storage.upload(kind,1,"a.jpg",null,4,new ByteArrayInputStream(photo));
         }
         storage.upload(AttachmentOwner.TOPIC,1,"text.jpg",null,4,new ByteArrayInputStream(new byte[4]));
+        db.update("INSERT INTO topic_tags(topic_id,tag) VALUES(1,'work'),(1,'workshop')");
         var images = storage.images();
         assertEquals(4,images.size());
         assertEquals(java.util.List.of("Group","Category","Topic","Topic"),
                 images.stream().map(AttachmentStorage.ImageRow::title).toList());
         assertEquals(1000L,images.get(3).day());
         assertNull(images.get(2).day());
+        assertEquals(java.util.List.of("Category", "work", "workshop"), images.get(3).tags());
+        assertEquals(images.get(2).tags(), images.get(3).tags());
+        assertTrue(images.get(1).tags().isEmpty());
+        assertTrue(images.get(0).tags().isEmpty());
+        assertEquals("/entries/edit/1", images.get(3).getOwnerPath());
+        assertEquals("/topics/1", images.get(2).getOwnerPath());
+        assertEquals(new AttachmentStorage.EntryOwner(1, "Topic", 1000), storage.entryOwner(1));
     }
 
     @Test

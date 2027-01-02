@@ -23,6 +23,7 @@
 
 
     <link rel="stylesheet" th:href="@{/css/entity-icons.css}">
+    <th:block th:replace="~{fragments/entry-colors :: formColors}"></th:block>
 </head>
 <body>
 <th:block th:replace="~{fragments/application-tools :: tools}"></th:block>
@@ -45,7 +46,7 @@
     <h1 th:if="${categoryDTO.id == null}" class="mb-4">Create Category</h1>
 
     <!-- Form -->
-    <form data-session-protected th:object="${categoryDTO}"
+    <form class="form-surface rounded border p-3" data-session-protected th:object="${categoryDTO}"
           th:action="${categoryDTO.id != null} ? @{/categories/update/{id}(id=${categoryDTO.id})} : @{/categories}"
           method="post">
 

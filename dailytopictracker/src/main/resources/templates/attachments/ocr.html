@@ -1,0 +1,49 @@
+<button xmlns:th="http://www.thymeleaf.org" th:fragment="button(file)" th:if="${file.image()}"
+        type="button" class="btn btn-sm btn-outline-primary" aria-haspopup="dialog" th:title="#{ocr.title}"
+        th:data-read-image="@{/attachments/file/{id}/content(id=${file.id()})}" th:data-name="${file.filename()}">OCR</button>
+
+<div xmlns:th="http://www.thymeleaf.org" th:fragment="reader(food)" data-reader th:data-url="@{/food-topics/ocr}" th:data-locale="${#locale.language}"
+     th:data-no-ocr="#{food.fields.noOcr}" th:data-no-text="#{food.fields.noText}" th:data-wait="#{food.sheet.wait}"
+     th:data-copied="#{ocr.copied}" th:data-manual="#{ocr.manual}" th:data-failed="#{food.sheet.failed}">
+    <div data-photo hidden>
+        <div class="d-flex gap-2 align-items-center mb-2">
+            <input type="range" min="100" max="400" step="25" value="100" class="form-range" th:aria-label="#{food.fields.zoom}">
+            <button type="button" data-rotate class="btn btn-sm btn-light border" th:title="#{food.fields.rotate}">↻</button>
+        </div>
+        <div class="food-viewport"><div data-frame>
+            <canvas th:aria-label="#{food.fields.preview}"></canvas>
+            <div data-selection hidden></div>
+        </div></div>
+        <small th:text="#{food.fields.ocrTip}"></small>
+        <div class="d-flex gap-2 mt-2 flex-wrap">
+            <select data-language class="form-select form-select-sm w-auto" th:aria-label="#{food.fields.language}">
+                <option value="tur">Türkçe</option><option value="eng">English</option><option value="tur+eng">TR + EN</option>
+            </select>
+            <button type="button" class="btn btn-sm btn-outline-primary" data-whole th:text="#{ocr.whole}"></button>
+            <button type="button" class="btn btn-sm btn-outline-primary" data-ocr disabled th:text="#{food.fields.ocr}"></button>
+        </div>
+    </div>
+    <div data-review hidden>
+        <label class="w-100"><span th:text="#{food.fields.review}"></span>
+            <textarea rows="4" class="form-control"></textarea>
+        </label>
+        <button type="button" data-copy class="btn btn-sm btn-primary" th:text="#{ocr.copy}"></button>
+        <button type="button" th:if="${food}" data-append class="btn btn-sm btn-outline-primary" th:text="#{food.fields.append}"></button>
+    </div>
+    <div class="small mt-1" data-read-status role="status"></div>
+</div>
+
+<th:block xmlns:th="http://www.thymeleaf.org" th:fragment="tools">
+    <link rel="stylesheet" th:href="@{/css/attachment-ocr.css}">
+    <template id="attachment-ocr">
+        <dialog class="attachment-reader" aria-label="OCR" hx-disable>
+            <header class="d-flex gap-2 align-items-center mb-2">
+                <strong th:text="#{ocr.title}"></strong>
+                <span class="text-truncate flex-fill" data-name></span>
+                <button type="button" class="btn-close" th:aria-label="#{images.close}"></button>
+            </header>
+            <div th:replace="~{attachments/ocr :: reader(false)}"></div>
+        </dialog>
+    </template>
+    <script defer th:src="@{/js/attachment-ocr.js}"></script>
+</th:block>

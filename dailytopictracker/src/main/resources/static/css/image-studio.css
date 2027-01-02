@@ -41,3 +41,30 @@
     #tools aside { gap: .55rem; }
     #editor { padding: .45rem; }
 }
+
+#studio .studio-row > * { max-width:100% }
+#studio [aria-pressed="true"].btn { background:#14605b; border-color:#14605b; color:white }
+#gallery { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(100%,195px),1fr)); gap:1rem }
+#gallery article { min-width:0; border:1px solid #d9e3e7; border-radius:.8rem; overflow:hidden }
+#gallery button { width:100%; display:grid; place-items:center; aspect-ratio:4/3; border:0; padding:0;
+    color:#36576b; background:#eff4f6; overflow:hidden }
+#gallery canvas { height:100%; width:100%; object-fit:contain; transition:transform .16s }
+#gallery button:hover canvas { transform:scale(1.05) }
+#gallery button:focus-visible { outline:3px solid #007767; outline-offset:-3px }
+.gallery-info { padding:.65rem .8rem; overflow-wrap:anywhere; line-height:1.35 }
+.gallery-info > * { display:block }
+.gallery-info > a:first-child { font-weight:600 }
+#studio.hide-info .gallery-info { display:none }
+#viewer { padding:0 .85rem; border:none; border-radius:1rem; color:inherit; width:min(1160px,98vw); max-height:96dvh }
+#viewer::backdrop { background:#081524cc }
+#viewer .gallery-info { padding:.5rem 0 0 }
+#lightbox { background:#111f2a; color:white; height:60dvh; overflow:auto; display:flex; border-radius:.6rem }
+#lightbox > * { margin:auto }
+#large { max-width:100%; max-height:100%; cursor:zoom-in }
+#large.zoomed { max-width:none; max-height:none; flex:none; cursor:zoom-out }
+@media(max-width:520px) {
+    #gallery { grid-template-columns:repeat(2,minmax(0,1fr)); gap:.5rem }
+    #gallery .gallery-info { font-size:.85rem; padding:.4rem }
+    #studio #gallery small { font-size:.75rem }
+    #lightbox { height:50dvh }
+}

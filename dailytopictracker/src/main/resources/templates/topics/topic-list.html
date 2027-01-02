@@ -18,19 +18,20 @@
         .topic-identity { min-width: 0; }
     </style>
     <link rel="stylesheet" th:href="@{/css/entity-icons.css}">
+    <th:block th:replace="~{fragments/entry-colors :: formColors}"></th:block>
 </head>
 <body>
 <div class="container topics-page mt-2">
     <div th:replace="~{fragments/fragnavigation :: fragnavigation}"></div>
 </div>
 <main class="container topics-page my-3">
-    <header class="bg-body border rounded p-3 mb-3">
+    <header class="form-surface bg-body border rounded p-3 mb-3">
         <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
             <h1 class="h3 mb-0">Topics</h1>
             <a class="btn btn-sm btn-outline-secondary" th:href="@{/topics/tags}">Topic Tags</a>
         </div>
         <form method="get" th:action="@{/topics}" th:attr="hx-get=@{/topics}"
-              hx-trigger="submit, input changed delay:350ms from:#topic-query, change from:#topic-category, change from:#topic-sort"
+              hx-trigger="submit, input changed delay:350ms from:#topic-query, change from:#contiguous, change from:#topic-category, change from:#topic-sort"
               hx-target="#topic-results" hx-swap="outerHTML" hx-sync="this:replace">
             <div class="row g-2">
                 <div class="col-12 col-lg-5">
@@ -38,7 +39,12 @@
                     <input id="topic-query" name="q" type="search" class="form-control"
                            th:value="${criteria.q}" autocomplete="off" maxlength="160"
                            aria-describedby="topic-query-help">
-                    <div id="topic-query-help" class="form-text">Letters can have gaps, in the same order. Try “tmg” for “Tomato Garden”.</div>
+                    <label class="form-check mt-1 mb-0 small">
+                        <input id="contiguous" class="form-check-input" type="checkbox" name="contiguous" value="true"
+                               th:checked="${criteria.contiguous == true}">
+                        <span th:text="#{catalog.contiguous}"></span>
+                    </label>
+                    <div id="topic-query-help" class="form-text">With this off, “tmg” also matches “Tomato Garden”.</div>
                 </div>
                 <div class="col-sm-6 col-lg-4">
                     <label for="topic-category" class="form-label mb-1">Category</label>

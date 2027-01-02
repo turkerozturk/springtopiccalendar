@@ -16,9 +16,14 @@ final class CatalogText {
     }
 
     static int rank(String name, String query) {
+        return rank(name, query, false);
+    }
+
+    static int rank(String name, String query, boolean contiguous) {
         if (query.isBlank() || name.equals(query)) return 0;
         if (name.startsWith(query)) return 1;
         if (name.contains(query)) return 2;
+        if (contiguous) return -1;
 
         int from = 0;
         for (int offset = 0; offset < query.length();) {

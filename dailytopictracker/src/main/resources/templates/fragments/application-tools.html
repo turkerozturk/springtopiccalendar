@@ -3,6 +3,7 @@
             th:data-failed="#{topic.links.failed}" th:data-choose="#{topic.links.choose}"></script>
     <span hidden data-session-writes th:data-token="@{/session/write-token}" th:data-login="@{/login}"></span>
     <script defer th:src="@{/js/session-writes.js(v=3)}"></script>
+    <th:block th:replace="~{attachments/ocr :: tools}"></th:block>
     <script defer th:src="@{/js/entry-drafts.js}" th:with="saved=${session.savedEntryDraft}"
             th:data-saved-entry="${saved}"></script>
     <th:block th:replace="~{fragments/entry-split :: tools}"></th:block>

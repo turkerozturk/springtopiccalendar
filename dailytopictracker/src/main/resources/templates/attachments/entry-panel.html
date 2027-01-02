@@ -28,7 +28,7 @@
             <div data-file-preview style="max-height:45vh;overflow:auto"></div>
         </div>
     </dtt-entry-files>
-    <script type="module" th:src="@{/js/entry-attachments.js}"></script>
+    <script type="module" th:src="@{/js/entry-attachments.js(v=2)}"></script>
 </th:block>
 
 <div xmlns:th="http://www.thymeleaf.org" th:fragment="listing" th:data-file-count="${total}">
@@ -39,8 +39,11 @@
                class="d-flex flex-grow-1 align-items-center gap-2 text-break" style="min-width:0">
                 <img th:if="${file.image()}" th:src="@{/attachments/file/{id}/content(id=${file.id()})}" loading="lazy"
                      class="rounded object-fit-contain" width="50" height="50" alt="">
-                <span th:text="${file.filename()}"></span>
+                <span><span data-name th:text="${file.filename()}"></span>
+                    <small th:replace="~{attachments/entry-panel :: times(${file})}"></small>
+                </span>
             </a>
+            <button th:replace="~{attachments/ocr :: button(${file})}"></button>
             <a th:href="@{/attachments/file/{id}/download(id=${file.id()})}" title="Download" download>Download</a>
         </li>
     </ul>
@@ -51,3 +54,9 @@
                 th:data-file-page="${page.older()}">Older files</button>
     </div>
 </div>
+
+<small xmlns:th="http://www.thymeleaf.org" th:fragment="times(file)" th:with="stamp=${fileTimes[file.id()]}"
+       class="d-block text-body-secondary text-break">
+    <span class="d-block" th:text="|#${file.id()} · #{files.uploaded} ${stamp.uploaded()}|"></span>
+    <span th:if="${stamp.modified()!=null}" th:text="|#{files.modified} ${stamp.modified()}|"></span>
+</small>

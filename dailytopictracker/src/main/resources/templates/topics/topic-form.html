@@ -26,6 +26,7 @@
     <link rel="stylesheet" th:href="@{/css/entity-icons.css}">
     <link rel="stylesheet" th:href="@{/css/edit-forms.css}">
     <link th:if="${topic.id != null}" rel="stylesheet" th:href="@{/css/topic-overview.css(v=3)}">
+    <th:block th:replace="~{fragments/entry-colors :: formColors}"></th:block>
 </head>
 <body class="dtt-edit-page">
 <th:block th:replace="~{fragments/application-tools :: tools}"></th:block>

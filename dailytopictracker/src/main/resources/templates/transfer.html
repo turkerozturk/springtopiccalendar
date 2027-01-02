@@ -7,6 +7,7 @@
     <link rel="stylesheet" th:href="@{/webjars/bootstrap/css/bootstrap.min.css}">
     <link rel="stylesheet" th:href="@{/webjars/font-awesome/css/all.min.css}">
     <script defer th:src="@{/webjars/bootstrap/js/bootstrap.bundle.min.js}"></script>
+    <th:block th:replace="~{fragments/entry-colors :: formColors}"></th:block>
 </head>
 <body>
 <main class="container py-3 pb-5">
@@ -23,7 +24,7 @@
         </div>
         <p class="alert alert-warning" th:text="#{transfer.hint}"></p>
         <div class="row g-3 align-items-start">
-            <div class="col-md-5">
+            <div class="col-md-5 form-surface rounded border py-3">
                 <label for="message" class="form-label" th:text="#{transfer.text}"></label>
                 <textarea id="message" class="form-control" rows="6" spellcheck="false" autocomplete="off"></textarea>
                 <button type="button" id="send" class="btn btn-primary mt-2" th:text="#{transfer.send}"></button>

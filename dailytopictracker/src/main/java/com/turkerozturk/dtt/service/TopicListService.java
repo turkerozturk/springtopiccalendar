@@ -114,7 +114,7 @@ public class TopicListService {
             Function.create(sqlite, MATCH, new Function() {
                 @Override
                 protected void xFunc() throws SQLException {
-                    result(query.isBlank() ? 0 : CatalogText.rank(CatalogText.fold(value_text(0), locale), query));
+                    result(query.isBlank() ? 0 : CatalogText.rank(CatalogText.fold(value_text(0), locale), query, Boolean.TRUE.equals(criteria.contiguous())));
                 }
             }, 1, Function.FLAG_DETERMINISTIC);
             try {

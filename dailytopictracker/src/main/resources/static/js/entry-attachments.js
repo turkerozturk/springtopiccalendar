@@ -35,7 +35,7 @@ class EntryFiles extends HTMLElement {
             if (link && !event.ctrlKey && !event.metaKey && !event.shiftKey) {
                 event.preventDefault();
                 this.file = link.href;
-                this.fileTitle.textContent = link.textContent.trim();
+                this.fileTitle.textContent = link.querySelector("[data-name]").textContent;
                 void this.showPreview("auto");
             }
             if (event.target.dataset.mode) void this.showPreview(event.target.dataset.mode);

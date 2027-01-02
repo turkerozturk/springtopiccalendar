@@ -1,0 +1,11 @@
+.food-viewport { overflow:auto; max-height:48vh; background:#f2f4f6; border-radius:.5rem }
+.food-viewport [data-frame] { position:relative }
+.food-viewport canvas { width:100%; display:block; touch-action:none; cursor:crosshair }
+.food-viewport [data-selection] { position:absolute; pointer-events:none; background:#7acaff33; border:2px solid #0097ff; outline:1px solid white }
+dialog.attachment-reader { width:min(54rem,96vw); max-height:94dvh; padding:1rem; border:1px solid #bacad2;
+    border-radius:1rem; background:var(--bs-body-bg,#fff); color:var(--bs-body-color,#182b39); }
+dialog.attachment-reader::backdrop { background:#0b213abb }
+dialog.attachment-reader header { position:sticky; top:-1rem; padding:.7rem 0; background:inherit; z-index:1 }
+.attachment-reader [data-frame] { margin:auto }
+.attachment-reader [data-rotate] { font-size:1.3rem }
+[data-reader] textarea { margin:.5rem 0 }

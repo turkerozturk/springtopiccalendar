@@ -8,6 +8,9 @@
         <figcaption>
             <span th:if="${file.estimated}" class="estimate" th:text="#{trip.estimated}"></span>
             <a target="_blank" rel="noopener" th:href="@{/attachments/file/{id}(id=${file.id})}" th:text="${file.name}"></a>
+            <button type="button" th:if="${file.image()}" class="btn btn-sm btn-outline-primary" aria-haspopup="dialog"
+                    th:data-read-image="@{/attachments/file/{id}/content(id=${file.id})}" th:data-name="${file.name}"
+                    th:title="#{ocr.title}">OCR</button>
             <a class="trip-download" th:href="@{/attachments/file/{id}/download(id=${file.id})}"
                th:aria-label="#{trip.download}" th:title="#{trip.download}"><i class="fa-solid fa-download"></i></a>
         </figcaption>

@@ -3,81 +3,25 @@ window.foodPhotos = (dialog, append) => {
     const panel = dialog.querySelector("[data-photos]");
     const $ = selector => panel.querySelector(selector);
     const picker = $("input[type=file]"), files = $("[data-files]"), status = $("[data-file-status]");
-    const frame = $("[data-frame]"), canvas = $("canvas"), selection = $("[data-selection]");
-    const zoom = $("input[type=range]"), ocr = $("[data-ocr]"), review = $("[data-review]");
-    const language = $("[data-language]"), result = $("textarea");
+    const reader = window.attachmentReader($("[data-reader]"));
+    const review = $("[data-review]"), result = $("textarea");
     const { base, attachments, failed, wait } = dialog.dataset;
     const preview = document.createElement("div");
     preview.style.cssText = "max-height:40vh;overflow:auto";
     panel.append(preview);
-    let topic, change, list, image, rotation, anchor, box, request, working = false;
-    language.value = document.documentElement.lang.startsWith("tr") || navigator.language.startsWith("tr") ? "tur" : "eng";
-
-    function resetBox() {
-        anchor = box = null;
-        selection.hidden = ocr.disabled = true;
-    }
-    function draw() {
-        resetBox();
-        const w = image.naturalWidth, h = image.naturalHeight;
-        const scale = Math.min(1, 6000 / Math.max(w,h), Math.sqrt(16000000 / (w*h)));
-        canvas.width = (rotation % 2 ? h : w) * scale;
-        canvas.height = (rotation % 2 ? w : h) * scale;
-        const ctx = canvas.getContext("2d");
-        ctx.fillStyle = "white";
-        ctx.fillRect(0,0,canvas.width,canvas.height);
-        ctx.translate(canvas.width/2,canvas.height/2);
-        ctx.rotate(rotation * Math.PI/2);
-        ctx.scale(scale,scale);
-        ctx.drawImage(image,-w/2,-h/2);
-        zoom.value = 100;
-        zoom.oninput();
-        $("[data-photo]").hidden = false;
-    }
-    zoom.oninput = () => frame.style.width = zoom.value + "%";
-    $("[data-rotate]").onclick = () => { rotation = (rotation + 1) % 4; draw(); };
-    function point(event) {
-        const rect = canvas.getBoundingClientRect();
-        const clamp = p => Math.max(0, Math.min(1,p));
-        return [clamp((event.clientX-rect.left)/rect.width),clamp((event.clientY-rect.top)/rect.height)];
-    }
-    canvas.onpointerdown = e => {
-        if (!e.isPrimary || working) return;
-        resetBox();
-        canvas.setPointerCapture(e.pointerId);
-        anchor = point(e);
-    };
-    canvas.onpointermove = e => {
-        if (!anchor || !e.isPrimary) return;
-        const [x,y] = point(e);
-        const left = Math.min(x,anchor[0]), top = Math.min(y,anchor[1]);
-        const width = Math.abs(x-anchor[0]), height = Math.abs(y-anchor[1]);
-        box = [left*canvas.width,top*canvas.height,width*canvas.width,height*canvas.height].map(Math.floor);
-        selection.hidden = false;
-        selection.style.cssText = "left:"+left*100+"%;top:"+top*100+"%;width:"+width*100+"%;height:"+height*100+"%";
-        ocr.disabled = box[2] < 8 || box[3] < 8;
-    };
-    canvas.onpointerup = e => { canvas.onpointermove(e); anchor = null; };
-    canvas.onpointercancel = resetBox;
+    let topic, change, list, request, working = false;
 
     async function show() {
         status.textContent = "";
         const file = list[files.selectedIndex];
         preview.replaceChildren();
-        $("[data-photo]").hidden = true;
         $("[data-file-actions]").hidden = !file;
-        resetBox();
-        image = null;
-        rotation = 0;
+        reader.clear();
         if (!file) return;
         const url = attachments + "/file/" + file.id;
         $("[data-download]").href = url + "/download";
         if (file.image) {
-            image = new Image();
-            const current = image;
-            image.onload = () => { if (image === current) draw(); };
-            image.onerror = () => { if (image === current) status.textContent = failed; };
-            image.src = url + "/content";
+            reader.display(url + "/content");
         } else {
             const source = list;
             try {
@@ -158,26 +102,6 @@ window.foodPhotos = (dialog, append) => {
         });
     };
 
-    ocr.onclick = () => run(async () => {
-        const [x,y,w,h] = box;
-        const scale = Math.min(1, Math.sqrt(4_000_000/(w*h)));
-        const crop = document.createElement("canvas");
-        crop.width = Math.floor(w*scale);
-        crop.height = Math.floor(h*scale);
-        const ctx = crop.getContext("2d");
-        ctx.drawImage(canvas,x,y,w,h,0,0,crop.width,crop.height);
-        const data = ctx.getImageData(0,0,crop.width,crop.height).data;
-        const gray = new Uint8Array(data.length/4);
-        for (let i=0; i<gray.length; i++)
-            gray[i] = (77*data[i*4] + 150*data[i*4+1] + 29*data[i*4+2]) >> 8;
-        const params = new URLSearchParams({width:crop.width,height:crop.height,ocrLanguage:language.value});
-        const response = await post(base+"/ocr?"+params,gray,{"Content-Type":"application/octet-stream"});
-        const text = await response.text();
-        if (!text.trim()) { status.textContent = panel.dataset.noText; return; }
-        result.value += (result.value ? "\n" : "") + text;
-        review.hidden = false;
-        result.focus();
-    },panel.dataset.noOcr);
     $("[data-append]").onclick = () => {
         if (result.value.trim()) append(result.value);
         review.hidden = true;
@@ -187,12 +111,11 @@ window.foodPhotos = (dialog, append) => {
     function close() {
         request?.abort();
         list = [];
-        image = null;
+        reader.clear();
         preview.replaceChildren();
         result.value = "";
         files.replaceChildren();
-        canvas.width = canvas.height = 1;
-        review.hidden = $("[data-photo]").hidden = $("[data-file-actions]").hidden = true;
+        review.hidden = $("[data-file-actions]").hidden = true;
         status.textContent = "";
     }
     return {
@@ -205,6 +128,6 @@ window.foodPhotos = (dialog, append) => {
             const signal = request.signal;
             initial.catch(() => { if (!signal.aborted) status.textContent = failed; });
         },
-        close, busy: () => working, unused: () => !!result.value.trim()
+        close, busy: () => working || reader.busy(), unused: () => !!result.value.trim()
     };
 };

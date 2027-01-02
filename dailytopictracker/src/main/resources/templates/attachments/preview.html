@@ -12,8 +12,15 @@
     <div th:replace="~{fragments/fragnavigation :: fragnavigation}"></div>
     <a class="btn btn-sm btn-outline-secondary mb-3"
        th:href="@{/attachments/{kind}/{id}(kind=${file.owner.key()},id=${file.ownerId},editReturn=${editReturn})}">All attachments</a>
+    <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+        <a class="btn btn-outline-primary text-break" th:href="@{${file.owner.page(file.ownerId)}}"
+           th:text="${entryOwner != null} ? |#{images.entry} #${file.ownerId} · ${entryDay}| : |${file.owner.label()} · ${ownerTitle}|"></a>
+        <a th:if="${entryOwner != null}" class="btn btn-outline-primary text-break"
+           th:href="@{/topics/{id}(id=${entryOwner.topic})}" th:text="|#{images.topic} · ${entryOwner.title}|"></a>
+    </div>
     <h1 class="h4 text-break" th:text="${file.filename}">Attachment</h1>
     <nav class="d-flex flex-wrap gap-2 mb-3" aria-label="Attachment preview modes">
+        <button th:replace="~{attachments/ocr :: button(${file})}"></button>
         <a th:if="${file.image()}" class="btn btn-sm btn-outline-primary"
            th:href="@{/attachments/images(id=${file.id})}" th:text="#{images.title}"></a>
         <a class="btn btn-sm btn-primary" th:href="@{/attachments/file/{id}/download(id=${file.id})}">Download</a>

@@ -37,8 +37,7 @@
                     <textarea class="form-control" name="notes" rows="5"></textarea>
                 </label>
             </section>
-            <section data-photos th:data-delete="#{food.fields.confirm}" th:data-empty="#{food.fields.empty}"
-                     th:data-no-ocr="#{food.fields.noOcr}" th:data-no-text="#{food.fields.noText}">
+            <section data-photos th:data-delete="#{food.fields.confirm}" th:data-empty="#{food.fields.empty}">
                 <div class="d-flex align-items-center gap-2 mb-2">
                     <strong th:text="#{food.fields.files}"></strong>
                     <button type="button" class="btn btn-sm btn-outline-primary ms-auto" data-add th:text="#{food.fields.add}"></button>
@@ -51,29 +50,7 @@
                     <button type="button" class="btn btn-sm btn-outline-danger" data-remove th:text="#{food.fields.remove}"></button>
                 </div>
                 <div class="small my-1" data-file-status role="status"></div>
-                <div data-photo hidden>
-                    <div class="d-flex gap-2 align-items-center mb-2">
-                        <input type="range" min="100" max="400" step="25" value="100" class="form-range" th:aria-label="#{food.fields.zoom}">
-                        <button type="button" data-rotate class="btn btn-sm btn-light border" th:title="#{food.fields.rotate}">↻</button>
-                    </div>
-                    <div class="food-viewport"><div data-frame>
-                        <canvas th:aria-label="#{food.fields.preview}"></canvas>
-                        <div data-selection hidden></div>
-                    </div></div>
-                    <small th:text="#{food.fields.ocrTip}"></small>
-                    <div class="d-flex gap-2 mt-2">
-                        <select data-language class="form-select form-select-sm w-auto" th:aria-label="#{food.fields.language}">
-                            <option value="tur">Türkçe</option><option value="eng">English</option><option value="tur+eng">TR + EN</option>
-                        </select>
-                        <button type="button" class="btn btn-sm btn-outline-primary" data-ocr disabled th:text="#{food.fields.ocr}"></button>
-                    </div>
-                </div>
-                <div data-review hidden>
-                    <label class="w-100"><span th:text="#{food.fields.review}"></span>
-                        <textarea rows="4" class="form-control"></textarea>
-                    </label>
-                    <button type="button" data-append class="btn btn-sm btn-outline-primary" th:text="#{food.fields.append}"></button>
-                </div>
+                <div th:replace="~{attachments/ocr :: reader(true)}"></div>
             </section>
         </div>
         <footer>
@@ -83,6 +60,6 @@
         </footer>
     </form>
 </dialog>
-<script defer th:src="@{/js/food-photos.js}"></script>
+<script defer th:src="@{/js/food-photos.js(v=2)}"></script>
 <script defer th:src="@{/js/food-fields.js(v=3)}"></script>
 </th:block>

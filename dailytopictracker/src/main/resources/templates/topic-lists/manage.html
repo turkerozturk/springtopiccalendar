@@ -9,6 +9,7 @@
     <link rel="stylesheet" th:href="@{/css/entity-icons.css}">
     <link rel="stylesheet" th:href="@{/css/custom-topic-lists.css}">
     <script defer th:src="@{/js/topic-list-parent-search.js}"></script>
+    <th:block th:replace="~{fragments/entry-colors :: formColors}"></th:block>
 </head>
 <body class="bg-body-tertiary">
 <th:block th:replace="~{fragments/application-tools :: tools}"></th:block>
@@ -20,14 +21,14 @@
     <p th:if="${notice != null}" class="alert alert-success py-2" role="status" th:text="${notice}"></p>
     <div class="row g-3">
         <nav class="col-lg-4" aria-label="List tree">
-            <div class="border rounded bg-body p-3">
+            <div class="form-surface border rounded bg-body p-3">
                 <h2 class="h6">Lists</h2>
                 <p th:if="${listTree.empty}" class="small text-body-secondary">No custom lists yet.</p>
                 <ul th:replace="~{topic-lists/tree :: tree(${listTree})}"></ul>
             </div>
         </nav>
         <div class="col-lg-8">
-            <details class="border rounded bg-body p-3 mb-3" th:open="${selectedList == null}">
+            <details class="form-surface border rounded bg-body p-3 mb-3" th:open="${selectedList == null}">
                 <summary class="fw-semibold">New list</summary>
                 <form method="post" th:action="@{/topic-lists}" class="mt-3">
                     <label for="new-list-name" class="form-label">Name</label>
@@ -59,7 +60,7 @@
                     <a th:href="@{/entry-filter/list(listId=${selectedList.id})}" class="btn btn-primary">Open tracker</a>
                 </div>
                 <form method="post" th:action="@{/topic-lists/{id}/order(id=${selectedList.id})}"
-                      class="border rounded bg-body p-3 mb-3 d-flex flex-wrap align-items-center gap-2"
+                      class="form-surface border rounded bg-body p-3 mb-3 d-flex flex-wrap align-items-center gap-2"
                       aria-label="Sibling order" id="list-sibling-order">
                     <span class="fw-semibold">Sibling order</span>
                     <span class="small text-body-secondary" th:text="|${siblingPosition.number} / ${siblingPosition.total}|"></span>
@@ -68,7 +69,7 @@
                     <button type="submit" name="direction" value="DOWN" class="btn btn-sm btn-outline-secondary"
                             th:disabled="${!siblingPosition.canMoveDown()}">↓ Move down</button>
                 </form>
-                <details class="border rounded bg-body p-3 mb-3">
+                <details class="form-surface border rounded bg-body p-3 mb-3">
                     <summary class="fw-semibold">List settings</summary>
                     <form th:action="@{/topic-lists/{id}/edit(id=${selectedList.id})}" method="post" class="mt-3">
                         <label for="edit-list-name" class="form-label">Name</label>
@@ -97,7 +98,7 @@
                         <button class="btn btn-outline-danger btn-sm" type="submit">Delete list</button>
                     </form>
                 </details>
-                <div class="border rounded bg-body p-3 mb-3">
+                <div class="form-surface border rounded bg-body p-3 mb-3">
                     <h3 class="h6" th:text="|Topics in this list (${members.totalElements})|"></h3>
                     <p th:if="${members.empty}" class="small text-body-secondary mb-0">This list is empty.</p>
                     <form th:unless="${members.empty}" th:action="@{/topic-lists/{id}/members/remove(id=${selectedList.id})}" method="post">
@@ -120,7 +121,7 @@
                         <a th:if="${members.hasNext()}" th:href="@{/topic-lists(listId=${selectedList.id},memberPage=${members.number + 1},q=${q},searchPage=${search.number})}">Next</a>
                     </nav>
                 </div>
-                <div class="border rounded bg-body p-3">
+                <div class="form-surface border rounded bg-body p-3">
                     <h3 class="h6">Add topics</h3>
                     <form method="get" th:action="@{/topic-lists}" class="d-flex gap-2 mb-2">
                         <input type="hidden" name="listId" th:value="${selectedList.id}">

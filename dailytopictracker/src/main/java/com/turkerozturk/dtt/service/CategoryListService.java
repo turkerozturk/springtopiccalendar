@@ -28,7 +28,7 @@ public class CategoryListService {
 
     public record Row(long id, String name, long groupId, String groupName, boolean archived, long topicCount, String iconKey) {}
 
-    public record Filter(String q, Long groupId, Boolean archived, Sort sort, Integer page) {
+    public record Filter(String q, Long groupId, Boolean archived, Sort sort, Integer page, Boolean contiguous) {
         public Filter {
             q = q == null ? "" : q.strip();
             sort = sort == null ? Sort.RELEVANCE : sort;
@@ -39,6 +39,7 @@ public class CategoryListService {
             var uri = UriComponentsBuilder.fromPath("/categories")
                     .queryParamIfPresent("groupId", Optional.ofNullable(groupId))
                     .queryParamIfPresent("archived", Optional.ofNullable(archived));
+            if (Boolean.TRUE.equals(contiguous)) uri.queryParam("contiguous", true);
             if (!q.isEmpty()) uri.queryParam("q", "{query}");
             if (sort != Sort.RELEVANCE) uri.queryParam("sort", sort);
             if (pageIndex > 0) uri.queryParam("page", pageIndex);
@@ -100,7 +101,7 @@ public class CategoryListService {
             case OLDEST -> Comparator.comparingLong(match -> match.row().id());
         };
         var matches = summaries.stream()
-                .map(row -> new Match(row, query.isBlank() ? 0 : CatalogText.rank(CatalogText.fold(row.name(), locale), query)))
+                .map(row -> new Match(row, query.isBlank() ? 0 : CatalogText.rank(CatalogText.fold(row.name(), locale), query, Boolean.TRUE.equals(filter.contiguous()))))
                 .filter(match -> match.rank() >= 0)
                 .sorted(order.thenComparingLong(match -> match.row().id()))
                 .map(Match::row)

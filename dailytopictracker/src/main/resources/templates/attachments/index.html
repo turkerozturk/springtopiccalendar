@@ -49,6 +49,8 @@
                         <a th:href="@{/attachments/file/{id}(id=${file.id},editReturn=${editReturn})}" th:text="${file.filename}"></a>
                     </h2>
                     <p class="small text-body-secondary" th:text="|${file.size} bytes · ${file.mime}|"></p>
+                    <small th:replace="~{attachments/entry-panel :: times(${file})}"></small>
+                    <button th:replace="~{attachments/ocr :: button(${file})}"></button>
                     <a class="btn btn-sm btn-outline-secondary" th:href="@{/attachments/file/{id}/download(id=${file.id})}">Download</a>
                 </div>
             </article>
