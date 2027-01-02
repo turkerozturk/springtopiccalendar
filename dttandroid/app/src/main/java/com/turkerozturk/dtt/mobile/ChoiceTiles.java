@@ -1,9 +1,7 @@
 package com.turkerozturk.dtt.mobile;
 
-import android.app.AlertDialog;
 import android.graphics.Typeface;
 import android.view.View;
-import android.view.inputmethod.EditorInfo;
 import android.widget.*;
 import java.text.Collator;
 import java.util.*;
@@ -80,6 +78,27 @@ final class ChoiceTiles {
         return result;
     }
 
+    // Measure wrapped text at the final column width before stretching shorter tiles.
+    // MATCH_PARENT here would let a 6 dp spacer determine the entire row height.
+    private static final class TileRow extends LinearLayout {
+        TileRow(MainActivity a) {
+            super(a);
+            setBaselineAligned(false);
+        }
+
+        @Override protected void onMeasure(int widthSpec, int heightSpec) {
+            super.onMeasure(widthSpec,heightSpec);
+            int height = getMeasuredHeight();
+            for (int i=0;i<getChildCount();i++) {
+                View child = getChildAt(i);
+                if (child instanceof Button && child.getMeasuredHeight() < height) {
+                    child.measure(MeasureSpec.makeMeasureSpec(child.getMeasuredWidth(),MeasureSpec.EXACTLY),
+                            MeasureSpec.makeMeasureSpec(height,MeasureSpec.EXACTLY));
+                }
+            }
+        }
+    }
+
     private final class Grid {
         final LinearLayout rows;
         final Map<String,String> labels;
@@ -102,7 +121,9 @@ final class ChoiceTiles {
         }
 
         // Long catalogs can be narrowed down without opening the software keyboard.
-        void alphabet(LinearLayout parent, EditText input) {
+        void alphabet(TilePicker picker) {
+            LinearLayout parent = picker.panel;
+            EditText input = picker.search;
             if (keys.size() <= columns * 12) return;
             Locale locale = a.getResources().getConfiguration().getLocales().get(0);
             Set<String> letters = new LinkedHashSet<>();
@@ -117,12 +138,17 @@ final class ChoiceTiles {
             var scroll = new HorizontalScrollView(a);
             var strip = a.row();
             scroll.addView(strip);
-            parent.addView(scroll,parent.indexOfChild(rows),new LinearLayout.LayoutParams(-1,-2));
+            var stripLayout = new LinearLayout.LayoutParams(-1,-2);
+            stripLayout.bottomMargin = a.dp(6);
+            parent.addView(scroll,parent.indexOfChild(rows),stripLayout);
+            scroll.setVisibility(input.length() == 0 ? View.VISIBLE : View.GONE);
+            a.watch(input,text -> scroll.setVisibility(text.isEmpty() ? View.VISIBLE : View.GONE));
             for (String letter : letters) {
                 var key = a.soft(letter,() -> {});
                 key.setTextSize(font);
                 key.setMinWidth(a.dp(48));
                 key.setOnClickListener(v -> {
+                    picker.finishSearch();
                     boolean clear = selected == key;
                     if (input.length() > 0) input.setText("");
                     else resetLetter();
@@ -170,7 +196,7 @@ final class ChoiceTiles {
         void more() {
             int end = Math.min(matches.size(),shown+columns*12);
             while (shown < end) {
-                var row = a.row();
+                var row = new TileRow(a);
                 rows.addView(row,-1,-2);
                 for (int col=0;col<columns;col++) {
                     if (col>0) a.gap(row,6);
@@ -184,7 +210,7 @@ final class ChoiceTiles {
                     tile.setTextSize(font);
                     tile.setMinHeight(height);
                     tile.setMinimumHeight(height);
-                    row.addView(tile,new LinearLayout.LayoutParams(0,-1,1));
+                    a.grow(row,tile);
                 }
                 a.gap(rows,6);
             }
@@ -197,33 +223,23 @@ final class ChoiceTiles {
         }
     }
 
-    // Build the filter before showing the window so Android enables the keyboard.
-    AlertDialog show(String title, Map<String,String> options, String initial, Consumer<String> pick,
-                     Consumer<String> create) {
+    TilePicker show(String title, Map<String,String> options, String initial, Consumer<String> pick,
+                    Consumer<String> create) {
         return show(title,options,initial,pick,create,false);
     }
 
-    AlertDialog show(String title, Map<String,String> options, String initial, Consumer<String> pick,
-                             Consumer<String> create, boolean keepOpen) {
-        var panel = a.inset(10);
-        EditText input = a.input(panel,a.getString(R.string.filter),initial,false);
-        input.setTextSize(font);
-        input.setSelectAllOnFocus(true);
-        input.setImeOptions(EditorInfo.IME_ACTION_DONE);
-        var dialog = a.dialog(title,panel,null,null);
-        if (create != null) {
-            var add = a.primary(a.getString(R.string.tiles_new_food),() -> {
-                dialog.dismiss();
-                create.accept(input.getText().toString().trim());
-            });
-            add.setTextSize(font);
-            panel.addView(add,-1,-2);
-            a.gap(panel,6);
-        }
-        var grid = new Grid(panel,options,id -> { if (!keepOpen) dialog.dismiss(); pick.accept(id); });
-        grid.alphabet(panel,input);
-        a.watch(input,grid::render);
+    TilePicker show(String title, Map<String,String> options, String initial, Consumer<String> pick,
+                    Consumer<String> create, boolean keepOpen) {
+        var dialog = new TilePicker(a,font,title,initial,create);
+        var grid = new Grid(dialog.panel,options,id -> {
+            dialog.finishSearch();
+            if (!keepOpen) dialog.dismiss();
+            pick.accept(id);
+        });
+        grid.alphabet(dialog);
+        a.watch(dialog.search,grid::render);
         grid.render(initial);
+        a.showDialog(dialog);
         return dialog;
     }
 
@@ -241,11 +257,10 @@ final class ChoiceTiles {
             else show(name,direct,"",pick,null);
             return;
         }
-        var panel = a.inset(10);
-        var search = a.input(panel,a.getString(R.string.filter),"",false);
-        search.setTextSize(font);
-        var dialog = a.dialog(a.getString(R.string.qf_related),panel,null,null);
-        Consumer<String> finish = key -> { dialog.dismiss(); pick.accept(key); };
+        var dialog = new TilePicker(a,font,a.getString(R.string.qf_related),"",null);
+        var panel = dialog.panel;
+        var search = dialog.search;
+        Consumer<String> finish = key -> { dialog.finishSearch(); dialog.dismiss(); pick.accept(key); };
         if (!direct.isEmpty()) {
             a.title(panel,name);
             var topics = new Grid(panel,direct,finish);
@@ -254,12 +269,14 @@ final class ChoiceTiles {
         }
         a.title(panel,a.getString(R.string.tiles_tags));
         var group = new Grid(panel,tags,tag -> {
+            dialog.finishSearch();
             var matches = TopicChoices.related(catalog,id,tag,foods);
             if (matches.isEmpty()) a.toast(a.getString(R.string.qf_no_tags));
             else show(tag,matches,"",finish,null);
         });
         a.watch(search,group::render);
         group.render("");
+        a.showDialog(dialog);
     }
 
     static Map<String,String> children(Catalog catalog, String group, String category) {

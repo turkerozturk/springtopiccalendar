@@ -825,6 +825,9 @@
     <string name="share_read_error">Cannot read the share. Share again and check access and free space.</string>
     <string name="share_local_error">Cannot save the file. Check file access and available space.</string>
     <string name="share_partial">Discard any incomplete copy.</string>
+    <string name="tiles_search">Search by name</string>
+    <string name="tiles_add">＋ New</string>
+    <string name="tiles_clear">Clear search</string>
     <string name="tiles_browse">Browse by category</string>
     <string name="tiles_tags">Tags</string>
     <string name="tiles_settings">Selection tiles</string>

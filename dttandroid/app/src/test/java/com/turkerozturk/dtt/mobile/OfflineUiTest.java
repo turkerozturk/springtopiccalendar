@@ -17,6 +17,7 @@ import org.robolectric.Robolectric;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.annotation.Config;
 import org.robolectric.shadows.ShadowAlertDialog;
+import org.robolectric.shadows.ShadowDialog;
 import org.robolectric.util.ReflectionHelpers;
 
 import java.util.Random;
@@ -772,7 +773,7 @@ public class OfflineUiTest {
         settle();
         assertFalse(find(a.root, a.getString(R.string.food_commit)).isEnabled());
         click(a.root, a.getString(R.string.food_fix));
-        View results = dialog().getWindow().getDecorView();
+        View results = body();
         click(results, "Elma · #3");
         assertEquals("100", editor(dialog().getWindow().getDecorView()).getText().toString());
         ok();
@@ -787,7 +788,7 @@ public class OfflineUiTest {
         controller.pause().stop().destroy();
     }
 
-    private static View body() { return dialog().getWindow().getDecorView(); }
+    private static View body() { return ShadowDialog.getLatestDialog().getWindow().getDecorView(); }
 
     private static FavoriteGrid.Tile tile(MainActivity a, String label) {
         View v = find(a.root, label);
@@ -1098,7 +1099,7 @@ public class OfflineUiTest {
         a.journal.savePlan("Elma 50");
         a.show(MainActivity.FOOD);
         click(a.root,a.getString(R.string.tiles_food_today));
-        var chooser = dialog();
+        var chooser = ShadowDialog.getLatestDialog();
         click(body(),"Yoğurt");
         click(body(),"a");
         click(body(),"2");
@@ -1115,7 +1116,7 @@ public class OfflineUiTest {
         settle();
         assertEquals("a20+b5x2", Journal.view(a.journal.day(a.journal.today()).optJSONObject("1")).optString("note"));
         assertEquals("Elma 50",a.journal.foodPlan());
-        click(chooser.getWindow().getDecorView(),a.getString(R.string.tiles_new_food));
+        click(chooser.getWindow().getDecorView(),a.getString(R.string.tiles_add));
         editor(body()).setText("Snack 70 g");
         click(body(),"3");
         click(body(),"0");
@@ -1123,6 +1124,92 @@ public class OfflineUiTest {
         settle();
         var id = new FoodPlan.Index(a.catalog).matches("snack 70 g").get(0);
         assertEquals("30",Journal.view(a.journal.day(a.journal.today()).optJSONObject(id)).optString("note"));
+        controller.pause().stop().destroy();
+    }
+
+    @Test @Config(sdk={26,27,35}, qualifiers="w360dp-h720dp")
+    @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
+    public void tileRowsRespectHeightAndWrapLabelsInTwoColumns() throws Exception {
+        setupMenu();
+        var controller = Robolectric.buildActivity(MainActivity.class).setup();
+        MainActivity a = controller.get();
+        var prefs = a.getSharedPreferences("display",0);
+        String longName = "Badem ve fındık içeren sütlü çikolata kaplamalı tahıllı bisküvi";
+        var choices = new java.util.LinkedHashMap<String,String>();
+        choices.put("1","A");
+        choices.put("2",longName);
+        choices.put("3","C");
+        for (int count : new int[]{2,1,3}) {
+            int height = count == 1 ? 144 : 88;
+            prefs.edit().putInt("tileColumns",count).putInt("tileHeight",height).putInt("tileFont",20).apply();
+            var picker = new ChoiceTiles(a).show("Foods",choices,"",id -> {},null);
+            View screen = picker.getWindow().getDecorView();
+            Button first = (Button)find(screen,"A");
+            Button second = (Button)find(screen,longName);
+            View third = find(screen,"C");
+            View row = (View)first.getParent();
+            int exact = View.MeasureSpec.EXACTLY;
+            row.measure(View.MeasureSpec.makeMeasureSpec(a.dp(336),exact),
+                    View.MeasureSpec.makeMeasureSpec(0,View.MeasureSpec.UNSPECIFIED));
+            row.layout(0,0,row.getMeasuredWidth(),row.getMeasuredHeight());
+            assertTrue("columns=" + count + " tile height=" + first.getHeight() + " minimum=" + a.dp(height),
+                    first.getHeight() >= a.dp(height));
+            if (count > 1) {
+                assertSame(row,second.getParent());
+                assertEquals(first.getHeight(),second.getHeight());
+                assertTrue(second.getLineCount() > 1);
+                assertTrue(second.getHeight() >= second.getLayout().getHeight() + second.getPaddingTop() + second.getPaddingBottom());
+                assertTrue(second.getLeft() >= first.getRight());
+            }
+            if (count == 3) assertSame(row,third.getParent());
+            else assertNotSame(row,third.getParent());
+            picker.dismiss();
+        }
+        controller.pause().stop().destroy();
+    }
+
+    @Test @Config(sdk = 35, qualifiers="tr-w360dp-h720dp-mdpi")
+    @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
+    public void tilePickerUsesTheWindowAndSearchIsOptIn() throws Exception {
+        setupMenu();
+        org.robolectric.RuntimeEnvironment.getApplication().getSharedPreferences("display",0)
+                .edit().putString("language","tr").apply();
+        var controller = Robolectric.buildActivity(MainActivity.class).setup();
+        MainActivity a = controller.get();
+        var choices = new java.util.LinkedHashMap<String,String>();
+        for (String s : new String[]{"100 g Susamlı Simit","7 Çeşit Baharat, Kahvaltılık","Adaçayı","Ahududu",
+                "Antep Fıstığı","Armut","Badem","Beyaz Peynir","Ceviz","Çikolata","Domates","Ekmek"})
+            choices.put(""+choices.size(),s);
+        for (int i=0;i<330;i++) choices.put("x"+i,"Z"+i);
+        var picker = new ChoiceTiles(a).show(a.getString(R.string.tiles_food_today),choices,"",id -> {},name -> {});
+        var window = picker.getWindow();
+        assertFalse(window.isFloating());
+        assertEquals(-1,window.getAttributes().width);
+        assertEquals(-1,window.getAttributes().height);
+        assertTrue(protectedWindow(window));
+        assertEquals(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN,
+                window.getAttributes().softInputMode & WindowManager.LayoutParams.SOFT_INPUT_MASK_STATE);
+        assertFalse(picker.search.hasFocus());
+        View page = (View) picker.panel.getParent().getParent();
+        int exact = View.MeasureSpec.EXACTLY;
+        page.measure(View.MeasureSpec.makeMeasureSpec(a.dp(360),exact),View.MeasureSpec.makeMeasureSpec(a.dp(720),exact));
+        page.layout(0,0,page.getMeasuredWidth(),page.getMeasuredHeight());
+        assertTrue(find(page,"100 g Susamlı Simit").getWidth() >= a.dp(160));
+        assertTrue(((View)picker.panel.getParent()).getHeight() > a.dp(550));
+        assertEquals("Ada göre ara",picker.search.getHint().toString());
+        assertTrue(picker.search.requestFocus());
+        picker.search.setText("ciko");
+        assertFalse(find(page,"Ç").isShown());
+        assertNotNull(find(page,"Çikolata"));
+        assertNull(find(page,"Adaçayı"));
+        picker.search.onEditorAction(android.view.inputmethod.EditorInfo.IME_ACTION_DONE);
+        assertEquals("ciko",picker.search.getText().toString());
+        assertFalse(picker.search.hasFocus());
+        click(page,"×");
+        assertNotNull(find(page,"Adaçayı"));
+        assertTrue(find(page,"Ç").isShown());
+        click(page,"‹");
+        assertFalse(picker.isShowing());
         controller.pause().stop().destroy();
     }
 

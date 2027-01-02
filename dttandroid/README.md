@@ -398,6 +398,8 @@ Kategori seçimine dokununca grup ve kategori adlarında arama yapabilirsiniz. L
 
 **Favoriler → ▦** veya **Konular → Kategorilerde gezin** ile grup, kategori ve konu kutularını sırayla açın. Geri ile bir üst düzeye dönün. Uzun listelerde ilk harf şeridini yana kaydırabilirsiniz. Aynı harfe tekrar dokununca filtre kalkar. Arama alanına yazmak da harf filtresini kaldırır.
 
+Etiket, gıda ve kategori kutucukları tam ekranda açılır. Klavye için **Ada göre ara** alanına dokunun. Yazmaya başlayınca harf şeridi gizlenir. **Tamam** klavyeyi kapatır ve sonuçları korur. **×** filtreyi temizler, **‹** önceki ekrana döner. Bugüne gıda eklerken sağ üstteki **＋ Yeni** ile aradığınız adı yeni gıda formuna taşıyabilirsiniz.
+
 **Ayarlar → Seçim kutucukları** altında etiket, kategori ve gıda seçimlerinde kullanılan ortak sütun sayısı, yükseklik ve yazı boyutunu ayarlayın. Otomatik boyut Favorilerde açık sayfanın yazı boyutunu en az 20 sp olacak şekilde kullanır. Diğer sayfalarda 20 sp kullanılır.
 
 **123 Değer gir** ile ilk satıra bir tutar yazın. Ondalık için virgül veya nokta kullanın, binlik ayırıcı kullanmayın. İlk satır yalnızca sayıysa değiştirebilir, üzerine ekleyebilir veya çıkarabilirsiniz. İlk satırda metin varsa sayı üstüne yeni satır olarak eklenir. Önizlemeyi kontrol edip kaydedin. Yeni kayıt tamamlanmış olarak açılır. Mevcut durum ve süre korunur, boşta geçen süre kullanılmaz. Normal kayıt formunda **Nota uygula** sonrasında formu da kaydedin.

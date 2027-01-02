@@ -51,7 +51,7 @@ abstract class Screen extends Activity {
         else window.addFlags(WindowManager.LayoutParams.FLAG_SECURE);
     }
 
-    void showDialog(AlertDialog dialog) {
+    void showDialog(android.app.Dialog dialog) {
         capturePolicy(dialog.getWindow());
         dialog.show();
     }
@@ -62,6 +62,11 @@ abstract class Screen extends Activity {
         vault = DeviceVault.open(this);
         root = column();
         root.setBackgroundColor(DEEP);
+        fitSystemBars(root);
+        setContentView(root);
+    }
+
+    void fitSystemBars(View root) {
         if (Build.VERSION.SDK_INT >= 35) {
             root.setOnApplyWindowInsetsListener((view, insets) -> {
                 android.graphics.Insets i = insets.getInsets(android.view.WindowInsets.Type.systemBars()
@@ -70,7 +75,6 @@ abstract class Screen extends Activity {
                 return android.view.WindowInsets.CONSUMED;
             });
         }
-        setContentView(root);
     }
 
     int dp(int n) { return Math.round(n * getResources().getDisplayMetrics().density); }

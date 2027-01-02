@@ -825,6 +825,9 @@
     <string name="share_read_error">Paylaşım okunamadı. Erişimi ve boş alanı kontrol edip yeniden paylaşın.</string>
     <string name="share_local_error">Dosya kaydedilemedi. Erişimi ve boş alanı kontrol edin.</string>
     <string name="share_partial">Eksik kalan kopyayı silin.</string>
+    <string name="tiles_search">Ada göre ara</string>
+    <string name="tiles_add">＋ Yeni</string>
+    <string name="tiles_clear">Aramayı temizle</string>
     <string name="tiles_browse">Kategorilerde gezin</string>
     <string name="tiles_tags">Etiketler</string>
     <string name="tiles_settings">Seçim kutucukları</string>
