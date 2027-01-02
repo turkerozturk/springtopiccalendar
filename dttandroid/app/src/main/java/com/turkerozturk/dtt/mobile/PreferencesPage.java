@@ -35,6 +35,7 @@ final class PreferencesPage {
         var start = a.check(language, a.getString(R.string.r_home), a.homePage() == MainActivity.FAVORITES);
         start.setOnCheckedChangeListener((view, on) ->
                 a.getSharedPreferences("display",0).edit().putBoolean("startFavorites",on).apply());
+        language.addView(a.soft(a.getString(R.string.tiles_settings), () -> ChoiceTiles.settings(a)),-1,-2);
         LinearLayout servers = a.card(a.content);
         a.title(servers, a.getString(R.string.servers));
         if (!a.paired()) {

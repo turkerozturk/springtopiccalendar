@@ -26,6 +26,8 @@ final class FoodPage {
     private final LinearLayout summary, breakdown, preview, recorded;
     private final EditText input;
     private final TextView notice, dateLabel;
+    private final LinearLayout planPanel;
+    private final Button planToggle;
     private final Button commit;
     private FoodPlan.Index index;
     private FoodPlan plan;
@@ -51,14 +53,23 @@ final class FoodPage {
         board.addView(summary);
         breakdown = a.column();
         board.addView(breakdown);
-        LinearLayout editor = a.card(a.content);
-        a.pair(editor, a.primary(a.getString(R.string.qf_title), () -> quick = new QuickFoodDialog(a, () -> quick = null)),
-                a.soft(a.getString(R.string.qf_facts), () -> {
-                    var choices = new java.util.LinkedHashMap<String,String>();
-                    for (String id : a.catalog.foods.keySet())
-                        choices.put(id, a.editor.name(id) + " · #" + id);
-                    TopicChoices.choose(a, a.getString(R.string.qf_facts), choices, id -> new TopicEditor(a, id).open());
-                }));
+        LinearLayout actions = a.card(a.content);
+        var pick = a.primary(a.getString(R.string.tiles_food_today),this::todayPicker);
+        pick.setTextSize(ChoiceTiles.size(a));
+        actions.addView(pick,-1,-2);
+        a.gap(actions,6);
+        a.pair(actions, a.soft(a.getString(R.string.qf_title), () -> quick = new QuickFoodDialog(a, () -> quick = null)),
+                a.soft(a.getString(R.string.qf_facts), () -> new ChoiceTiles(a).show(a.getString(R.string.qf_facts),
+                        foodNames(),"",id -> new TopicEditor(a,id).open(),null)));
+        a.gap(actions,6);
+        var toggle = a.soft("", () -> {});
+        toggle.setTextSize(18);
+        actions.addView(toggle,-1,-2);
+        LinearLayout editor = a.column();
+        actions.addView(editor,-1,-2);
+        planPanel = editor;
+        planToggle = toggle;
+        toggle.setOnClickListener(v -> expandPlan(editor.getVisibility() != View.VISIBLE));
         saved = journal.foodPlan();
         selected = saved.trim().isEmpty() ? 0 : 1;
         input = a.input(editor, a.getString(R.string.food_input), saved, true);
@@ -83,7 +94,14 @@ final class FoodPage {
             handler.removeCallbacks(update);
             handler.postDelayed(update, 240);
         });
+        expandPlan(!saved.trim().isEmpty());
         refresh();
+    }
+
+    private void expandPlan(boolean open) {
+        planPanel.setVisibility(open ? View.VISIBLE : View.GONE);
+        planToggle.setText((open ? "▾ " : "▸ ") + a.getString(R.string.tiles_plan));
+        planToggle.setSelected(open);
     }
 
     private String n(double value) { return format.format(value); }
@@ -205,7 +223,7 @@ final class FoodPage {
             if (i > 0) a.gap(summary, 4);
             Button b = a.button(a.getString(sections[i]) + "\n" + kcal(data[i].energy()),
                     i == selected ? DEEP : LIGHT, i == selected ? PAPER : GREEN,
-                    () -> { selected = tab; renderSummary(); });
+                    () -> { selected = tab; if (tab==1) expandPlan(true); renderSummary(); });
             b.setTextSize(13);
             b.setSelected(i == selected);
             a.grow(summary, b);
@@ -257,47 +275,49 @@ final class FoodPage {
         a.dialog(a.getString(title), body, null, null);
     }
 
+    private java.util.Map<String,String> foodNames() {
+        var names = new java.util.LinkedHashMap<String,String>();
+        for (String id : a.catalog.foods.keySet()) names.put(id,a.editor.name(id));
+        return names;
+    }
+
+    private void todayPicker() {
+        var picker = new ChoiceTiles(a);
+        picker.show(a.getString(R.string.tiles_food_today),foodNames(),"",
+                id -> {
+                    if (closed || a.journal != journal || !a.catalog.foods.containsKey(id)) {
+                        a.toast(a.getString(R.string.food_changed));
+                        return;
+                    }
+                    ValueDialog.open(a,id,() -> {
+                        selected = 0;
+                        a.toast(a.getString(R.string.tiles_logged));
+                    });
+                }, a.catalog.foodCatalog && !a.catalog.unavailable ? this::newFood : null,true);
+    }
+
+    private void newFood(String initial) {
+        String when = journal.today();
+        var panel = a.inset(12);
+        var name = a.input(panel,a.getString(R.string.tiles_food_name),initial,false);
+        name.setTextSize(20);
+        a.info(panel,a.getString(R.string.tiles_food_hint));
+        var amount = a.input(panel,a.getString(R.string.food_amount),"",false);
+        AmountPad.add(a,panel,amount,true);
+        var dialog = a.dialog(a.getString(R.string.tiles_new_food),panel,a.getString(R.string.save),d -> {
+            if (closed || a.journal != journal) throw Issue.EDIT_CHANGED.state();
+            journal.createFood(when,name.getText().toString(),amount.getText().toString());
+            d.dismiss();
+            a.catalog = new Catalog(journal.catalog());
+            selected = 0;
+            a.changed();
+        });
+        dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setTextSize(20);
+    }
+
     private void pick(FoodPlan.Line line) {
-        LinearLayout body = a.inset(16);
-        EditText search = a.input(body, a.getString(R.string.food_search), line == null ? "" : line.name, false);
-        search.setSelectAllOnFocus(true);
-        LinearLayout results = a.column();
-        body.addView(results);
-        var dialog = a.dialog(a.getString(R.string.food_pick), body, null, null);
-        class Results {
-            final java.util.List<String> ids = new java.util.ArrayList<>();
-            int shown;
-            void render(String query) {
-                String[] terms = Catalog.fold(query.trim()).split("\\s+");
-                results.removeAllViews();
-                ids.clear();
-                for (String id : index.catalog.foods.keySet())
-                    if (Catalog.matches(index.catalog.topics.get(id).titleKey, terms)) ids.add(id);
-                shown = 0;
-                a.info(results, a.getString(R.string.found, ids.size()));
-                more();
-            }
-            void more() {
-                int until = Math.min(ids.size(), shown + 24);
-                for (; shown < until; shown++) {
-                    String id = ids.get(shown);
-                    var topic = index.catalog.topics.get(id);
-                    Button b = a.soft(topic.title + "  ·  " + kcal(index.catalog.foods.get(id).optDouble("kcal", 0))
-                            + " / 100 g\n" + topic.path + "  ·  #" + id, () -> { dialog.dismiss(); portion(id, line); });
-                    b.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
-                    results.addView(b, -1, -2);
-                    a.gap(results, 5);
-                }
-                if (shown < ids.size()) {
-                    Button next = a.soft(a.getString(R.string.more), () -> {});
-                    next.setOnClickListener(v -> { results.removeView(v); more(); });
-                    results.addView(next);
-                }
-            }
-        }
-        Results list = new Results();
-        a.watch(search, list::render);
-        list.render(search.getText().toString());
+        new ChoiceTiles(a).show(a.getString(R.string.food_to_plan),foodNames(),line == null ? "" : line.name,
+                id -> portion(id,line),null);
     }
 
     private void portion(String id, FoodPlan.Line line) {
@@ -309,6 +329,7 @@ final class FoodPage {
         LinearLayout body = a.inset(16);
         EditText amount = a.input(body, a.getString(R.string.food_amount), initial, false);
         amount.setSelection(amount.length());
+        AmountPad.add(a, body, amount, true);
         FoodSteps.add(a, body, amount, index.catalog.foods.get(id));
         amount.setHint("100   ·   a40+b50   ·   b2x30");
         TextView result = a.info(body, "");
@@ -319,9 +340,10 @@ final class FoodPage {
         };
         a.watch(amount, calculate);
         calculate.accept(amount.getText().toString());
-        var related = a.soft(a.getString(R.string.qf_related), () -> {});
+        var related = ChoiceTiles.related(a);
         var edit = a.soft(a.getString(R.string.qf_facts), () -> {});
-        a.pair(body, related, edit);
+        body.addView(related,-1,-2);
+        body.addView(edit,-1,-2);
         var dialog = a.dialog(a.editor.name(id), body, a.getString(R.string.food_to_plan), d -> {
             var value = Food.input(amount.getText().toString());
             if (value == null) throw Issue.FOOD_AMOUNT.invalid();
@@ -346,6 +368,7 @@ final class FoodPage {
         input.setText(text);
         input.setSelection(text.length());
         selected = text.isEmpty() ? 0 : 1;
+        expandPlan(true);
         readInput();
     }
 

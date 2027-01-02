@@ -25,6 +25,7 @@ final class Catalog {
     final Map<String, Topic> topics = new LinkedHashMap<>();
     final Map<String, JSONObject> foods = new LinkedHashMap<>();
     final JSONObject mealLabels, emoji, places;
+    final Map<String,String> categoryNames = new LinkedHashMap<>();
     final Map<String,String> categoryOf = new LinkedHashMap<>(), groupOf = new LinkedHashMap<>();
     final Map<String,java.util.Set<String>> tags = new LinkedHashMap<>();
     final JSONArray goals;
@@ -54,6 +55,7 @@ final class Catalog {
         each(data.optJSONArray("groups"), g -> groups.put(g.optString("id"), g.optString("name")));
         each(data.optJSONArray("categories"), c -> {
             groupOf.put(c.optString("id"),c.optString("groupId"));
+            categoryNames.put(c.optString("id"),c.optString("name"));
             categories.put(c.optString("id"),groups.getOrDefault(c.optString("groupId"), "—") + "  /  " + c.optString("name"));
         });
         each(data.optJSONArray("topics"), t -> {

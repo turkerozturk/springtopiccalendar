@@ -109,6 +109,7 @@ final class Entries {
         EditText amount = food ? a.input(body, a.getString(R.string.food_extra), "", false) : null;
         if (food) {
             amount.setHint("50   ·   b50   ·   2x30");
+            AmountPad.add(a,body,amount,true);
             FoodSteps.add(a, body, amount, a.catalog.foods.get(id));
             String old = Food.first(before.optString("note"));
             if (!old.isEmpty()) a.info(body, a.getString(R.string.food_previous, old));
@@ -119,6 +120,12 @@ final class Entries {
             notes.setVisibility(View.GONE);
             body.addView(a.soft(a.getString(R.string.food_edit_note), () ->
                     notes.setVisibility(notes.getVisibility() == View.VISIBLE ? View.GONE : View.VISIBLE)), -1, -2);
+        }
+        if (!food) {
+            var number = a.button(a.getString(R.string.amount_open),0xff115689,PAPER,
+                    () -> ValueDialog.draft(a,id,note));
+            number.setTextSize(ChoiceTiles.size(a));
+            notes.addView(number,-1,-2);
         }
         a.gps.tools(notes, note);
         notes.addView(a.soft(a.getString(R.string.scan_code), () -> a.topicFiles.scan(note, false, food)));
@@ -175,6 +182,7 @@ final class Entries {
             a.info(panel, String.join("\n", c.categories.values()));
             a.dialog(a.getString(R.string.local_catalog), panel, null, null);
         }));
+        details.addView(a.primary(a.getString(R.string.tiles_browse), () -> new ChoiceTiles(a).browse()),-1,-2);
         list(a.content, search(a.content), null, null);
     }
 

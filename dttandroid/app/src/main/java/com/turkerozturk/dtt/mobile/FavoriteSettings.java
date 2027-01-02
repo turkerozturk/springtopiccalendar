@@ -51,6 +51,7 @@ final class FavoriteSettings {
         Spinner columns = choice(left, R.string.fav_columns, board.columns - 1, numbers(1, Favorites.MAX_SPAN, ""));
         Spinner font = choice(right, R.string.fav_font, board.font - 14, numbers(14, 32, " sp"));
         a.pair(panel, left, right);
+        panel.addView(a.soft(a.getString(R.string.tiles_settings), () -> ChoiceTiles.settings(a)),-1,-2);
         Spinner order = choice(panel, R.string.fav_order, board.order, a.getString(R.string.fav_added),
                 a.getString(R.string.fav_alpha), a.getString(R.string.fav_manual));
         a.info(panel, a.getString(R.string.fav_order_help));

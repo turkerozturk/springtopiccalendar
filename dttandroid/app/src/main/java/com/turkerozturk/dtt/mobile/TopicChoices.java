@@ -57,28 +57,13 @@ final class TopicChoices {
             boolean generic = fromTag && topic.titleKey.trim().equals(key);
             if (generic || catalog.tags.getOrDefault(topic.id, Collections.emptySet())
                     .stream().anyMatch(t -> Catalog.fold(t.trim()).equals(key)))
-                matches.put(topic.id, topic.title + "\n" + topic.path + " · #" + topic.id);
+                matches.put(topic.id, topic.title);
         }
         return matches;
     }
 
     static void byTag(MainActivity a, String id, boolean foods, Consumer<String> pick) {
-        var catalog = a.catalog;
-        var tags = catalog.tags.getOrDefault(id, Collections.emptySet());
-        var matches = related(catalog, id, a.editor.name(id), foods);
-        if (matches.isEmpty() && tags.isEmpty()) { a.toast(a.getString(R.string.qf_no_tags)); return; }
-        var panel = a.inset(16);
-        var dialog = a.dialog(a.getString(R.string.qf_related), panel, null, null);
-        dialog.getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM);
-        for (String tag : tags) panel.addView(a.soft("# " + tag, () -> {
-            var others = related(catalog, id, tag, foods);
-            if (others.isEmpty()) { a.toast(a.getString(R.string.qf_no_tags)); return; }
-            choose(a, tag, others, selected -> { dialog.dismiss(); pick.accept(selected); });
-        }), -1, -2);
-        if (!matches.isEmpty()) list(a, panel, a.editor.name(id), matches, selected -> {
-            dialog.dismiss();
-            pick.accept(selected);
-        });
+        new ChoiceTiles(a).related(id,foods,pick);
     }
 
     static void choose(MainActivity a, String title, Map<String,String> options, Consumer<String> pick) {

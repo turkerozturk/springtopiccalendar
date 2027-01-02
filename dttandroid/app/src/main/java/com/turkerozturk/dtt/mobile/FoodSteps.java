@@ -68,6 +68,7 @@ final class FoodSteps {
             var body = a.inset(16);
             EditText number = a.input(body, label, field.getText().toString(), false);
             number.setSelection(number.length());
+            AmountPad.add(a,body,number,false);
             add(a, body, number, null);
             a.dialog(label, body, a.getString(R.string.save), dialog -> {
                 field.setText(number.getText());

@@ -773,7 +773,7 @@ public class OfflineUiTest {
         assertFalse(find(a.root, a.getString(R.string.food_commit)).isEnabled());
         click(a.root, a.getString(R.string.food_fix));
         View results = dialog().getWindow().getDecorView();
-        click(results, "Elma  ·  60 kcal / 100 g\n—  ·  #3");
+        click(results, "Elma · #3");
         assertEquals("100", editor(dialog().getWindow().getDecorView()).getText().toString());
         ok();
         settle();
@@ -1053,6 +1053,126 @@ public class OfflineUiTest {
         controller.pause().stop().destroy();
     }
 
+    @Test public void quickNumberKeepsIdleStatusAndNotesAndChecksTheRevision() throws Exception {
+        setupFavorites();
+        var controller = Robolectric.buildActivity(MainActivity.class).setup();
+        MainActivity a = controller.get();
+        var j = a.journal;
+        var favorites = Favorites.load(j);
+        favorites.font = 26;
+        favorites.add("2");
+        favorites.save(j);
+        var date = j.today();
+        var clock = j.clock().toString();
+        j.edit(date,"2","new",obj("kind","SET","seconds",61,"status",2,"note","12,30\nmemo"));
+        a.show(MainActivity.FAVORITES);
+        tile(a,"İş").performClick();
+        var related = (Button)find(body(),a.getString(R.string.qf_related));
+        assertEquals(26f,related.getTextSize()/a.getResources().getDisplayMetrics().scaledDensity,.1f);
+        click(body(),a.getString(R.string.amount_open));
+        click(body(),a.getString(R.string.amount_plus));
+        click(body(),"4");
+        click(body(),"⌫");
+        click(body(),"3");
+        ok();
+        settle();
+        var slot = j.day(date).optJSONObject("2");
+        var value = Journal.view(slot);
+        assertEquals("15,30\nmemo",value.optString("note"));
+        assertEquals(61,value.optInt("seconds"));
+        assertEquals(2,value.optInt("status"));
+        tile(a,"İş").performClick();
+        click(body(),a.getString(R.string.amount_open));
+        click(body(),"5");
+        j.edit(date,"2",Journal.version(slot),obj("kind","SET","note","updated elsewhere"));
+        ok();
+        assertEquals("updated elsewhere",Journal.view(j.day(date).optJSONObject("2")).optString("note"));
+        assertEquals(clock,j.clock().toString());
+        controller.pause().stop().destroy();
+    }
+
+    @Test public void foodTilesAddTwoServingsWithoutCommittingThePlan() throws Exception {
+        setupMenu();
+        var controller = Robolectric.buildActivity(MainActivity.class).setup();
+        MainActivity a = controller.get();
+        a.journal.savePlan("Elma 50");
+        a.show(MainActivity.FOOD);
+        click(a.root,a.getString(R.string.tiles_food_today));
+        var chooser = dialog();
+        click(body(),"Yoğurt");
+        click(body(),"a");
+        click(body(),"2");
+        click(body(),"0");
+        ok();
+        settle();
+        assertTrue(chooser.isShowing());
+        click(chooser.getWindow().getDecorView(),"Yoğurt");
+        click(body(),"b");
+        click(body(),"5");
+        click(body(),"×");
+        click(body(),"2");
+        ok();
+        settle();
+        assertEquals("a20+b5x2", Journal.view(a.journal.day(a.journal.today()).optJSONObject("1")).optString("note"));
+        assertEquals("Elma 50",a.journal.foodPlan());
+        click(chooser.getWindow().getDecorView(),a.getString(R.string.tiles_new_food));
+        editor(body()).setText("Snack 70 g");
+        click(body(),"3");
+        click(body(),"0");
+        ok();
+        settle();
+        var id = new FoodPlan.Index(a.catalog).matches("snack 70 g").get(0);
+        assertEquals("30",Journal.view(a.journal.day(a.journal.today()).optJSONObject(id)).optString("note"));
+        controller.pause().stop().destroy();
+    }
+
+    @Test public void alphabetFiltersLongBoardsAndGivesWayToTypedSearch() throws Exception {
+        setupMenu();
+        var controller = Robolectric.buildActivity(MainActivity.class).setup();
+        MainActivity a = controller.get();
+        var choices = new java.util.LinkedHashMap<String,String>();
+        for (int i=0;i<80;i++) choices.put(""+i,"A"+i);
+        choices.put("z","Çay");
+        new ChoiceTiles(a).show("Foods",choices,"",id -> {},null);
+        assertNull(find(body(),"Çay"));
+        click(body(),"Ç");
+        assertNotNull(find(body(),"Çay"));
+        assertNull(find(body(),"A0"));
+        click(body(),"Ç");
+        assertNotNull(find(body(),"A0"));
+        click(body(),"Ç");
+        editor(body()).setText("a7");
+        assertNotNull(find(body(),"A7"));
+        assertNull(find(body(),"Çay"));
+        controller.pause().stop().destroy();
+    }
+
+    @Test public void groupToCategoryToTopicTilesWorkOffline() throws Exception {
+        setupFavorites();
+        var vault = DeviceVault.open(org.robolectric.RuntimeEnvironment.getApplication());
+        var data = vault.get("catalog/home");
+        Json.set(data,"groups",new JSONArray().put(obj("id",1,"name","Finance")));
+        Json.set(data,"categories",new JSONArray().put(obj("id",2,"name","Bank","groupId",1)));
+        Json.set(data.optJSONArray("topics").optJSONObject(1),"categoryId",2);
+        vault.put("catalog/home",data);
+        var controller = Robolectric.buildActivity(MainActivity.class).setup();
+        MainActivity a = controller.get();
+        a.show(MainActivity.TOPICS);
+        click(a.root,a.getString(R.string.tiles_browse));
+        click(body(),"Finance");
+        click(body(),"Bank");
+        click(body(),"İş");
+        click(body(),a.getString(R.string.amount_open));
+        click(body(),"5");
+        ok();
+        settle();
+        var value = Journal.view(a.journal.day(a.journal.today()).optJSONObject("2"));
+        assertEquals("5",value.optString("note"));
+        assertEquals(0,value.optInt("seconds"));
+        assertFalse(Favorites.load(a.journal).contains("2"));
+        controller.pause().stop().destroy();
+    }
+
     @Test public void temporaryFavoriteTargetDoesNotChangeTheTile() throws Exception {
         setupFavorites();
         var vault = DeviceVault.open(org.robolectric.RuntimeEnvironment.getApplication());
@@ -1068,7 +1188,7 @@ public class OfflineUiTest {
         click(a.root,"★");
         tile(a,"Yürüyüş").performClick();
         click(body(), a.getString(R.string.qf_related));
-        click(body(),"İş\n— · #2");
+        click(body(),"İş");
         click(body(),a.getString(R.string.finish));
         assertTrue(journal.day(journal.today()).has("2"));
         assertFalse(journal.day(journal.today()).has("1"));
@@ -1105,7 +1225,10 @@ public class OfflineUiTest {
         ok();
         tile(a, "Yürüyüş").performClick();
         assertNotNull(find(body(), "park"));
-        child(body(), Button.class, 0).performClick();
+        var actions = new java.util.ArrayList<Button>();
+        collect(body(),Button.class,actions);
+        actions.stream().filter(b -> b.getText().toString().startsWith(a.getString(R.string.add_time)))
+                .findFirst().orElseThrow().performClick();
         ok();
         settle();
         var latest = Journal.view(j.day(date).optJSONObject("1"));

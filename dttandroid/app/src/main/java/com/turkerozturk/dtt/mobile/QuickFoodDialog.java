@@ -59,6 +59,7 @@ final class QuickFoodDialog {
                     : (line.id == null ? a.getString(R.string.qf_new) + " · " : "")
                     + (line.portion == null ? a.getString(R.string.qf_only) : line.portion.expression + " g");
             var button = a.soft(name + "\n" + status, () -> edit(line));
+            button.setTextSize(ChoiceTiles.size(a));
             if (line.error != 0) button.setTextColor(Screen.RED);
             rows.addView(button, -1, -2);
             a.gap(rows, 4);
@@ -70,16 +71,17 @@ final class QuickFoodDialog {
         if (line.choices.size() > 1) {
             var labels = new LinkedHashMap<String,String>();
             for (String id : line.choices)
-                labels.put(id, a.editor.name(id) + "\n" + a.catalog.topics.get(id).path + " · #" + id);
-            TopicChoices.choose(a, a.getString(R.string.qf_choose), labels, id -> replace(line, id, line.amount));
+                labels.put(id, a.editor.name(id));
+            new ChoiceTiles(a).show(a.getString(R.string.qf_choose),labels,"",id -> replace(line,id,line.amount),null);
             return;
         }
         var body = a.inset(16);
         String id = line.id;
         var amount = a.input(body, a.getString(R.string.food_amount), line.amount, false);
         amount.setSelection(amount.length());
+        AmountPad.add(a, body, amount, true);
         FoodSteps.add(a, body, amount, a.catalog.foods.get(id));
-        var related = a.soft(a.getString(R.string.qf_related), () -> {});
+        var related = ChoiceTiles.related(a);
         var topic = a.soft(a.getString(R.string.te_edit), () -> {});
         if (id != null) {
             body.addView(related, -1, -2);

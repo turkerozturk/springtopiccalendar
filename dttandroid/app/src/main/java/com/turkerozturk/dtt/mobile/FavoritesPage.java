@@ -1,6 +1,5 @@
 package com.turkerozturk.dtt.mobile;
 
-import android.app.AlertDialog;
 import android.view.Gravity;
 import android.widget.Button;
 import android.widget.LinearLayout;
@@ -13,7 +12,6 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 
-import static com.turkerozturk.dtt.mobile.Json.obj;
 import static com.turkerozturk.dtt.mobile.Screen.*;
 
 /** Quick access to today's journal entries. Only tile preferences live outside the journal. */
@@ -59,6 +57,7 @@ final class FavoritesPage {
         routine = a.soft("", () -> menu().open(pages));
         routine.setMaxLines(2);
         routine.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        tool(nav, "▦", R.string.tiles_browse, () -> new ChoiceTiles(a).browse());
         nav.addView(previous,a.dp(48),a.dp(48));
         a.grow(nav, routine);
         nav.addView(next,a.dp(48),a.dp(48));
@@ -255,80 +254,13 @@ final class FavoritesPage {
         }
     }
 
-    private void quick(Favorites.Tile tile) {
-        quick(tile, tile.id);
-    }
+    int font() { return board == null ? 18 : board.font; }
 
-    private void quick(Favorites.Tile tile, String id) {
-        if (journal != a.journal || !a.catalog.topics.containsKey(id)) {
-            a.toast(a.getString(R.string.edit_changed));
-            return;
-        }
+    private void quick(Favorites.Tile tile) {
         String target = current;
-        String name = a.editor.name(id), today = journal.today();
-        JSONObject slot = journal.day(today).optJSONObject(id);
-        JSONObject value = Journal.view(slot);
-        boolean done = value != null && value.optInt("status") == 1;
-        LinearLayout body = a.inset(16);
-        a.title(body, name);
-        Button related = a.soft(a.getString(R.string.qf_related), () -> {});
-        a.info(body, a.catalog.topics.get(id).path + "  ·  #" + id);
-        String state = value == null ? a.getString(R.string.missing_entry)
-                : a.editor.state(value.optInt("status")) + "  ·  " + Times.hms(value.optLong("seconds"));
-        a.info(body, today + "  ·  " + state);
-        if (value != null && !value.optString("note").isEmpty()) {
-            TextView note = a.info(body, value.optString("note"));
-            note.setMaxLines(4);
-            note.setTextSize(16);
-        }
-        long now = System.currentTimeMillis();
-        long start = Journal.idleStart(journal.clock(), now, journal.zone());
-        Button time = a.button(a.getString(R.string.add_time) + "  " + Times.hms((now - start) / 1000), AMBER, INK, () -> {});
-        time.setTextSize(18);
-        body.addView(time, -1, -2);
-        a.gap(body, 6);
-        body.addView(related, -1, -2);
-        a.gap(body, 8);
-        Button status = a.primary(a.getString(done ? R.string.fav_reopen : R.string.finish), () -> {});
-        Button edit = a.soft(a.getString(R.string.fav_entry), () -> {});
-        a.pair(body, status, edit);
-        a.gap(body, 8);
-        Button tileSettings = a.soft(a.getString(R.string.fav_edit), () -> {});
-        Button watch = a.soft("⏱ " + a.getString(R.string.watch_title), () -> {});
-        if (!id.startsWith("-")) a.pair(body, watch, tileSettings);
-        else body.addView(tileSettings, -1, -2);
-        AlertDialog dialog = a.dialog(a.getString(R.string.tab_today), body, null, null);
-        if (!id.equals(tile.id)) tileSettings.setVisibility(android.view.View.GONE);
-        related.setOnClickListener(v -> TopicChoices.byTag(a, id, false, choice -> {
-            dialog.dismiss();
-            quick(tile, choice);
-        }));
-        watch.setOnClickListener(v -> {
-            dialog.dismiss();
-            if (journal == a.journal) a.watches.choose(id);
-        });
-        time.setOnClickListener(v -> {
-            dialog.dismiss();
-            if (journal == a.journal) a.editor.oneTopic(id, name);
-            else a.toast(a.getString(R.string.edit_changed));
-        });
-        edit.setOnClickListener(v -> {
-            dialog.dismiss();
-            if (journal == a.journal && today.equals(journal.today())) a.editor.edit(id, today);
-            else a.toast(a.getString(R.string.edit_changed));
-        });
-        tileSettings.setOnClickListener(v -> {
-            dialog.dismiss();
-            if (target.equals(current)) for (var t : displayed) if (t.id.equals(id)) { controls().edit(t); return; }
+        QuickEntry.open(a,tile.id,() -> {
+            if (target.equals(current)) for (var t : displayed) if (t.id.equals(tile.id)) { controls().edit(t); return; }
             a.toast(a.getString(R.string.edit_changed));
-        });
-        status.setOnClickListener(v -> {
-            dialog.dismiss();
-            try {
-                if (!journal.today().equals(today) || journal != a.journal) throw Issue.EDIT_CHANGED.state();
-                journal.edit(today, id, Journal.version(slot), obj("kind", "SET", "status", done ? 0 : 1));
-                a.changed();
-            } catch (IllegalStateException e) { a.toast(a.message(e)); }
         });
     }
 }

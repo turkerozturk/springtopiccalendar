@@ -396,9 +396,17 @@ Kategori seçimine dokununca grup ve kategori adlarında arama yapabilirsiniz. L
 
 **Favoriler → Etiketle konu seç** ile örneğin Banka kutusundan banka etiketli Para çekme konusunu açın. Süre, durum ve not işlemleri seçtiğiniz konuya uygulanır. Kutunun kendisi değişmez. Konunun kendi etiketlerine dokunarak aynı etiketi taşıyan diğer konulara da ulaşabilirsiniz.
 
-### Hızlı gıda listesi
+**Favoriler → ▦** veya **Konular → Kategorilerde gezin** ile grup, kategori ve konu kutularını sırayla açın. Geri ile bir üst düzeye dönün. Uzun listelerde ilk harf şeridini yana kaydırabilirsiniz. Aynı harfe tekrar dokununca filtre kalkar. Arama alanına yazmak da harf filtresini kaldırır.
 
-Sunucu ve telefonu güncelledikten sonra **Konular → Listeleri yenile** seçin. **Gıda → Hızlı gıda listesi** her sunucu profili için normal plandan ayrı saklanır. Her satıra bir ad ve isteğe bağlı miktar yazın.
+**Ayarlar → Seçim kutucukları** altında etiket, kategori ve gıda seçimlerinde kullanılan ortak sütun sayısı, yükseklik ve yazı boyutunu ayarlayın. Otomatik boyut Favorilerde açık sayfanın yazı boyutunu en az 20 sp olacak şekilde kullanır. Diğer sayfalarda 20 sp kullanılır.
+
+**123 Değer gir** ile ilk satıra bir tutar yazın. Ondalık için virgül veya nokta kullanın, binlik ayırıcı kullanmayın. İlk satır yalnızca sayıysa değiştirebilir, üzerine ekleyebilir veya çıkarabilirsiniz. İlk satırda metin varsa sayı üstüne yeni satır olarak eklenir. Önizlemeyi kontrol edip kaydedin. Yeni kayıt tamamlanmış olarak açılır. Mevcut durum ve süre korunur, boşta geçen süre kullanılmaz. Normal kayıt formunda **Nota uygula** sonrasında formu da kaydedin.
+
+### Gıdayı kutucuklarla seçme ve toplu giriş
+
+**Gıda → Bugüne gıda ekle** ile bir kutuya dokunun, gramı veya öğün ifadesini (örneğin `a20+b5x2`) girip kaydedin. Aynı gıdaya tekrar miktar ekleyebilirsiniz. **Yeni gıda oluştur** ile adını ve isteğe bağlı miktarı girin. Gram alanını boş bırakırsanız yalnızca konu oluşturulur. Paket adındaki sayılar miktar olarak yorumlanmaz. **Yemek planı · yerel taslak** ayrı tutulur.
+
+Sunucu ve telefonu güncelledikten sonra **Konular → Listeleri yenile** seçin. **Gıda → Toplu giriş · metin** her sunucu profili için normal plandan ayrı saklanır. Her satıra bir ad ve isteğe bağlı miktar yazın.
 
 ```text
 çikolata 40
@@ -415,7 +423,7 @@ ekmek
 
 Sunucuyu güncelledikten sonra telefonda **Konular → Listeleri yenile** seçin. İlk normal eşitleme de eski katalogda eksik olan besin verilerini alır. Bir gıdanın tanımını değiştirirseniz listeyi tekrar yenileyin. Sunucuda açıklamasının ilk satırında tek başına `#food` bulunan konular kullanılır. Web raporlarının kullandığı eski sıralı değerler ve etiketli biçim desteklenir. Besin değerleri 100 g içindir. Mobil kataloğa hesaplanmış değerler ve öğün etiketleri eklenir. Açıklamanın kalan metni gönderilmez.
 
-**Gıda** sekmesinde **Gıda seç** ile aratarak miktar girebilir veya doğrudan satır satır yazabilirsiniz. Örnekteki konu adları kendi kataloğunuzda bulunmalıdır.
+**Gıda → Yemek planı · yerel taslak** altında **Gıda seç** ile aratarak miktar girebilir veya doğrudan satır satır yazabilirsiniz. Örnekteki konu adları kendi kataloğunuzda bulunmalıdır.
 
 ```text
 yoğurt a40

@@ -326,17 +326,43 @@ final class Journal {
                 throw Issue.FOOD_CHANGED.state();
             JSONObject all = drafts();
             for (var item : latest.create.entrySet()) {
-                String id = Long.toString(-1 - (UUID.randomUUID().getMostSignificantBits() & 0x1ffffffffffffL));
-                if (all.has(id)) throw Issue.EDIT_CHANGED.state();
-                String name = item.getValue();
-                set(all, id, obj("name", name, "operation", UUID.randomUUID().toString(), "publish", true,
-                        "fields", obj("name", name, "description", "#food", "tags", "")));
+                String id = newFoodDraft(all,item.getValue());
                 String amount = latest.portions.remove(item.getKey());
                 if (amount != null) latest.portions.put(id, amount);
             }
             if (!latest.create.isEmpty()) vault.put("drafts/" + profile, all);
             addPortions(date, latest.portions);
             saveQuick("");
+        });
+    }
+
+    private String newFoodDraft(JSONObject all, String name) {
+        String id = Long.toString(-1 - (UUID.randomUUID().getMostSignificantBits() & 0x1ffffffffffffL));
+        if (all.has(id)) throw Issue.EDIT_CHANGED.state();
+        set(all,id,obj("name",name,"operation",UUID.randomUUID().toString(),"publish",true,
+                "fields",obj("name",name,"description","#food","tags","")));
+        return id;
+    }
+
+    // Name and grams are separate so a package name ending in "80 g" stays intact.
+    void createFood(String date, String title, String raw) {
+        String name = title.trim();
+        if (name.isEmpty() || name.length()>255 || name.startsWith("#") || name.chars().anyMatch(Character::isISOControl))
+            throw Issue.FOOD_NAME.invalid();
+        var serving = Food.input(raw);
+        if (!raw.trim().isEmpty() && serving == null) throw Issue.FOOD_AMOUNT.invalid();
+        vault.atomic(() -> {
+            if (!profile.equals(active(vault)) || !today().equals(date)) throw Issue.FOOD_CHANGED.state();
+            var latest = new Catalog(catalog());
+            if (latest.unavailable || !latest.foodCatalog) throw Issue.FOOD_CHANGED.state();
+            String folded = Catalog.fold(name);
+            for (var t : latest.topics.values()) {
+                if (t.titleKey.trim().equals(folded)) throw Issue.DUPLICATE_NAME.invalid();
+            }
+            var all = drafts();
+            String id = newFoodDraft(all,name);
+            vault.put("drafts/"+profile,all);
+            if (serving != null) addPortions(date,java.util.Collections.singletonMap(id,serving.expression));
         });
     }
 

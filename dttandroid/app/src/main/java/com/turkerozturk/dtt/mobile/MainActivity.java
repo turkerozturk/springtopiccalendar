@@ -287,6 +287,10 @@ public final class MainActivity extends Screen {
         food.refresh();
     }
 
+    int favoriteFont() {
+        return favorites == null ? 18 : favorites.font();
+    }
+
     private void refreshFavorites() {
         if (!paired()) { show(SETTINGS); return; }
         if (favorites == null || favorites.journal != journal) { show(FAVORITES); return; }
